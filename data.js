@@ -1,5 +1,5 @@
 export const TILE_SIZE = 48;
-export const MAP_SIZE = 50;
+export const MAP_SIZE = 54;
 
 export const ITEMS = {
   wood: {
@@ -20,30 +20,34 @@ export const ITEMS = {
     type: 'food',
     color: '#c0392b',
     hunger: 24,
+    thirst: 6,
     heal: 8
   },
   wood_axe: {
     id: 'wood_axe',
-    name: 'Hache Bois',
+    name: 'Hache',
     type: 'tool',
     toolType: 'axe',
-    power: 28,
+    power: 30,
+    slashColor: 'rgba(245, 200, 130, 0.75)',
     color: '#a67c52'
   },
   wood_pick: {
     id: 'wood_pick',
-    name: 'Pioche Bois',
+    name: 'Pioche',
     type: 'tool',
     toolType: 'pick',
-    power: 28,
+    power: 30,
+    slashColor: 'rgba(190, 205, 220, 0.75)',
     color: '#9c7853'
   },
   stone_sword: {
     id: 'stone_sword',
-    name: 'Epee Pierre',
+    name: 'Epee',
     type: 'tool',
     toolType: 'sword',
-    power: 35,
+    power: 38,
+    slashColor: 'rgba(255, 235, 200, 0.85)',
     color: '#bdc3c7'
   },
   wood_wall: {
@@ -59,6 +63,19 @@ export const ITEMS = {
     type: 'placeable',
     placeType: 'campfire',
     color: '#e67e22'
+  },
+  canteen_empty: {
+    id: 'canteen_empty',
+    name: 'Gourde Vide',
+    type: 'canteen_empty',
+    color: '#9e6b40'
+  },
+  canteen_full: {
+    id: 'canteen_full',
+    name: 'Gourde Pleine',
+    type: 'drink',
+    thirst: 55,
+    color: '#3498db'
   }
 };
 
@@ -67,30 +84,36 @@ export const RECIPES = [
     output: 'wood_axe',
     amount: 1,
     cost: { wood: 3 },
-    desc: 'Coupe les arbres beaucoup plus vite'
+    desc: 'Coupe les arbres rapidement'
   },
   {
     output: 'wood_pick',
     amount: 1,
     cost: { wood: 3 },
-    desc: 'Casse les rochers beaucoup plus vite'
+    desc: 'Brise les rochers efficacement'
   },
   {
     output: 'stone_sword',
     amount: 1,
     cost: { wood: 2, stone: 3 },
-    desc: 'Gros degats contre les monstres'
+    desc: 'Lame solide contre les monstres'
+  },
+  {
+    output: 'canteen_empty',
+    amount: 1,
+    cost: { wood: 2, stone: 2 },
+    desc: 'A remplir pres de l eau pour boire partout'
   },
   {
     output: 'wood_wall',
     amount: 1,
     cost: { wood: 2 },
-    desc: 'Bloc solide pour construire un abri'
+    desc: 'Palissade solide pour batir un abri'
   },
   {
     output: 'campfire',
     amount: 1,
     cost: { wood: 3, stone: 2 },
-    desc: 'Eclaire une grande zone la nuit'
+    desc: 'Repousse les tenebres pendant la nuit'
   }
 ];

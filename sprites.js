@@ -1,0 +1,466 @@
+// Dessins 100% vectoriels Canvas dans la DA de CINDER (zero emoji)
+
+export function drawItemSprite(ctx, itemId, size = 32) {
+  ctx.save();
+  const s = size / 32;
+  ctx.scale(s, s);
+  ctx.translate(16, 16);
+
+  switch (itemId) {
+    case 'wood': {
+      // Buche de bois avec ecorce et anneaux
+      ctx.rotate(-0.35);
+      ctx.fillStyle = '#5c381c';
+      ctx.strokeStyle = '#2b180b';
+      ctx.lineWidth = 1.6;
+      roundRect(ctx, -12, -5.5, 22, 11, 3);
+      ctx.fill();
+      ctx.stroke();
+
+      // Rainures d'ecorce
+      ctx.strokeStyle = '#3d2410';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(-8, -2); ctx.lineTo(2, -2);
+      ctx.moveTo(-6, 2.5); ctx.lineTo(4, 2.5);
+      ctx.stroke();
+
+      // Tranche claire
+      ctx.fillStyle = '#d9b182';
+      ctx.beginPath();
+      ctx.ellipse(9.5, 0, 3.2, 5.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#5c381c';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(9.5, 0, 1.3, 2.4, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      break;
+    }
+
+    case 'stone': {
+      // Pierre taillee a facettes
+      ctx.fillStyle = '#6c767d';
+      ctx.strokeStyle = '#2b3033';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-10, 4);
+      ctx.lineTo(-7, -8);
+      ctx.lineTo(4, -10);
+      ctx.lineTo(11, -1);
+      ctx.lineTo(7, 9);
+      ctx.lineTo(-6, 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#9aa5ad';
+      ctx.beginPath();
+      ctx.moveTo(-6, -6);
+      ctx.lineTo(3, -8);
+      ctx.lineTo(7, -1);
+      ctx.lineTo(-2, 1);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#525b61';
+      ctx.beginPath();
+      ctx.moveTo(-2, 1);
+      ctx.lineTo(7, -1);
+      ctx.lineTo(6, 7);
+      ctx.lineTo(-5, 7);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    }
+
+    case 'berry': {
+      // Feuilles vertes
+      ctx.fillStyle = '#2e7d32';
+      ctx.strokeStyle = '#173d19';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(-4, -7, 6, 3.2, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(4, -7, 6, 3.2, 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Grappe de baies rouges brillantes
+      const berries = [[-5, 2], [5, 2], [0, 6], [0, -1]];
+      for (const [bx, by] of berries) {
+        ctx.fillStyle = '#c0392b';
+        ctx.strokeStyle = '#591610';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(bx, by, 4.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ff8a7a';
+        ctx.beginPath();
+        ctx.arc(bx - 1.5, by - 1.5, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+
+    case 'wood_axe': {
+      // Hache : manche en bois + lame courbe + laniere
+      ctx.rotate(-0.65);
+      // Manche
+      ctx.fillStyle = '#8a5a32';
+      ctx.strokeStyle = '#331d0c';
+      ctx.lineWidth = 1.5;
+      roundRect(ctx, -13, -2, 23, 4.2, 1.5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Lame
+      ctx.fillStyle = '#9aa5ad';
+      ctx.strokeStyle = '#2b3136';
+      ctx.beginPath();
+      ctx.moveTo(4, -2);
+      ctx.lineTo(11, -9);
+      ctx.quadraticCurveTo(14, -1, 10, 7);
+      ctx.lineTo(3, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Tranchant clair
+      ctx.strokeStyle = '#e6eef5';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(10.5, -7.5);
+      ctx.quadraticCurveTo(13, -1, 9.5, 5.5);
+      ctx.stroke();
+
+      // Laniere cuir
+      ctx.fillStyle = '#c97a36';
+      ctx.fillRect(3, -2.5, 3, 5.2);
+      break;
+    }
+
+    case 'wood_pick': {
+      // Pioche : manche + fer recourbe a deux pointes
+      ctx.rotate(-0.65);
+      ctx.fillStyle = '#8a5a32';
+      ctx.strokeStyle = '#331d0c';
+      ctx.lineWidth = 1.5;
+      roundRect(ctx, -13, -2, 22, 4, 1.5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#8f9ba3';
+      ctx.strokeStyle = '#262b2e';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(5, -12);
+      ctx.quadraticCurveTo(12, 0, 5, 12);
+      ctx.lineTo(2, 10);
+      ctx.quadraticCurveTo(7.5, 0, 2, -10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#c97a36';
+      ctx.fillRect(4.5, -2.5, 3.2, 5);
+      break;
+    }
+
+    case 'stone_sword': {
+      // Epee : pommeau, garde, lame a arete centrale
+      ctx.rotate(-0.7);
+      // Poignee
+      ctx.fillStyle = '#6e4123';
+      ctx.strokeStyle = '#291509';
+      ctx.lineWidth = 1.4;
+      ctx.fillRect(-13, -2, 7, 4);
+      ctx.strokeRect(-13, -2, 7, 4);
+
+      // Garde
+      ctx.fillStyle = '#b88844';
+      ctx.fillRect(-6, -6.5, 3.2, 13);
+      ctx.strokeRect(-6, -6.5, 3.2, 13);
+
+      // Lame
+      ctx.fillStyle = '#b4c0c9';
+      ctx.strokeStyle = '#2c3338';
+      ctx.beginPath();
+      ctx.moveTo(-2.8, -3.5);
+      ctx.lineTo(9.5, -2.6);
+      ctx.lineTo(14, 0);
+      ctx.lineTo(9.5, 2.6);
+      ctx.lineTo(-2.8, 3.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Reflet central
+      ctx.strokeStyle = '#edf4fa';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-1, 0);
+      ctx.lineTo(11, 0);
+      ctx.stroke();
+      break;
+    }
+
+    case 'wood_wall': {
+      // Palissade bois vue de dessus/isometrique leger
+      ctx.fillStyle = '#5c3a1a';
+      ctx.strokeStyle = '#261608';
+      ctx.lineWidth = 1.6;
+      roundRect(ctx, -11, -10, 22, 20, 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#7d5027';
+      ctx.fillRect(-9, -8, 18, 7);
+      ctx.fillRect(-9, 1, 18, 7);
+
+      ctx.fillStyle = '#3b240f';
+      ctx.fillRect(-6, -5.5, 2, 2);
+      ctx.fillRect(4, -5.5, 2, 2);
+      ctx.fillRect(-6, 3.5, 2, 2);
+      ctx.fillRect(4, 3.5, 2, 2);
+      break;
+    }
+
+    case 'campfire': {
+      // Cercle de pierres + buches croisees + flamme
+      ctx.fillStyle = '#6c767d';
+      ctx.strokeStyle = '#282d30';
+      ctx.lineWidth = 1.1;
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * 9.5, Math.sin(a) * 9.5 + 2, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      // Flamme exterieure
+      ctx.fillStyle = '#e86420';
+      ctx.beginPath();
+      ctx.moveTo(0, -11);
+      ctx.quadraticCurveTo(8, -2, 5, 5);
+      ctx.quadraticCurveTo(0, 8, -5, 5);
+      ctx.quadraticCurveTo(-8, -2, 0, -11);
+      ctx.fill();
+      // Coeur de flamme
+      ctx.fillStyle = '#ffd15c';
+      ctx.beginPath();
+      ctx.moveTo(0, -6);
+      ctx.quadraticCurveTo(4, 0, 2.5, 4);
+      ctx.quadraticCurveTo(0, 6, -2.5, 4);
+      ctx.quadraticCurveTo(-4, 0, 0, -6);
+      ctx.fill();
+      break;
+    }
+
+    case 'canteen_empty':
+    case 'canteen_full': {
+      const full = itemId === 'canteen_full';
+      // Bouchon
+      ctx.fillStyle = '#c49a6c';
+      ctx.strokeStyle = '#332011';
+      ctx.lineWidth = 1.3;
+      ctx.fillRect(-2.5, -12, 5, 4);
+      ctx.strokeRect(-2.5, -12, 5, 4);
+
+      // Corps cuir de la gourde
+      ctx.fillStyle = full ? '#784826' : '#63432c';
+      ctx.beginPath();
+      ctx.arc(0, 2, 9.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Sangle diagonale
+      ctx.strokeStyle = '#3b2210';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-6, -5);
+      ctx.lineTo(6, 9);
+      ctx.stroke();
+
+      // Pastille centrale (eau si pleine, sombre si vide)
+      ctx.fillStyle = full ? '#38a3f1' : '#3a291d';
+      ctx.strokeStyle = '#24170e';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(0, 2, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      if (full) {
+        ctx.fillStyle = '#b3e5fc';
+        ctx.beginPath();
+        ctx.arc(-1.2, 0.8, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+  }
+
+  ctx.restore();
+}
+
+export function drawHudIcon(canvas, type) {
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  ctx.save();
+  ctx.translate(w / 2, h / 2);
+
+  if (type === 'hp') {
+    // Coeur taille DA Cinder
+    ctx.fillStyle = '#e0483e';
+    ctx.strokeStyle = '#47100c';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, 7);
+    ctx.bezierCurveTo(-9, 1, -9, -7, -4, -7);
+    ctx.bezierCurveTo(-1, -7, 0, -4, 0, -4);
+    ctx.bezierCurveTo(0, -4, 1, -7, 4, -7);
+    ctx.bezierCurveTo(9, -7, 9, 1, 0, 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ff9a8f';
+    ctx.beginPath();
+    ctx.arc(-3.5, -3.5, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (type === 'hunger') {
+    // Cuisse / viande stylisee
+    ctx.rotate(-0.4);
+    ctx.fillStyle = '#ede0d4';
+    ctx.strokeStyle = '#3d281a';
+    ctx.lineWidth = 1.4;
+    ctx.fillRect(-8, -1.8, 7, 3.6);
+    ctx.strokeRect(-8, -1.8, 7, 3.6);
+
+    ctx.fillStyle = '#d9842b';
+    ctx.beginPath();
+    ctx.ellipse(2.5, 0, 6.2, 4.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f5be6e';
+    ctx.beginPath();
+    ctx.ellipse(1.5, -1.6, 2.8, 1.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (type === 'thirst') {
+    // Goutte d'eau
+    ctx.fillStyle = '#3a9ef0';
+    ctx.strokeStyle = '#113354';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, -8);
+    ctx.bezierCurveTo(6.5, -1, 7, 7, 0, 7.5);
+    ctx.bezierCurveTo(-7, 7, -6.5, -1, 0, -8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#b8e4ff';
+    ctx.beginPath();
+    ctx.ellipse(-2, 1.5, 1.4, 2.5, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+export function drawLogoEmblem(canvas, now) {
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  ctx.save();
+  ctx.translate(w / 2, h / 2 + 8);
+
+  // Halo de braise
+  const pulse = 1 + Math.sin(now * 0.004) * 0.06;
+  const grad = ctx.createRadialGradient(0, -6, 4, 0, -6, 42 * pulse);
+  grad.addColorStop(0, 'rgba(245, 166, 73, 0.55)');
+  grad.addColorStop(0.55, 'rgba(217, 90, 30, 0.22)');
+  grad.addColorStop(1, 'rgba(217, 90, 30, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(0, -6, 42 * pulse, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Buches croisees
+  ctx.strokeStyle = '#291509';
+  ctx.lineWidth = 2.5;
+  for (const ang of [-0.38, 0.38]) {
+    ctx.save();
+    ctx.translate(0, 14);
+    ctx.rotate(ang);
+    ctx.fillStyle = '#6b4020';
+    roundRect(ctx, -24, -4.5, 48, 9, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Flamme principale animee
+  const sway = Math.sin(now * 0.007) * 3.5;
+  ctx.fillStyle = '#d94d1a';
+  ctx.strokeStyle = '#3b1206';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(sway, -34);
+  ctx.bezierCurveTo(22, -16, 20, 12, 0, 14);
+  ctx.bezierCurveTo(-20, 12, -22, -16, sway, -34);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Flamme intermediaire
+  ctx.fillStyle = '#f59833';
+  ctx.beginPath();
+  ctx.moveTo(sway * 0.6, -22);
+  ctx.bezierCurveTo(13, -8, 12, 10, 0, 12);
+  ctx.bezierCurveTo(-12, 10, -13, -8, sway * 0.6, -22);
+  ctx.closePath();
+  ctx.fill();
+
+  // Coeur lumineux
+  ctx.fillStyle = '#fff0b3';
+  ctx.beginPath();
+  ctx.moveTo(sway * 0.3, -10);
+  ctx.bezierCurveTo(6, -1, 6, 8, 0, 10);
+  ctx.bezierCurveTo(-6, 8, -6, -1, sway * 0.3, -10);
+  ctx.closePath();
+  ctx.fill();
+
+  // Etincelles montantes
+  for (let i = 0; i < 4; i++) {
+    const phase = ((now * 0.0011 + i * 0.27) % 1);
+    const ex = Math.sin(now * 0.003 + i * 2.1) * 14;
+    const ey = 4 - phase * 46;
+    ctx.globalAlpha = 1 - phase;
+    ctx.fillStyle = i % 2 === 0 ? '#ffd166' : '#ff7b33';
+    ctx.fillRect(ex - 1.5, ey - 1.5, 3, 3);
+  }
+  ctx.globalAlpha = 1;
+
+  ctx.restore();
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}

@@ -3,44 +3,131 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Survie 2D - Prototype</title>
+  <title>CINDER - Survie 2D</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
 
-  <div id="hud-top">
-    <div class="stat-group">
-      <div class="bar-label">VIE</div>
-      <div class="bar-bg"><div id="hp-bar" class="bar-fill hp"></div></div>
+  <!-- MENU PRINCIPAL -->
+  <div id="main-menu">
+    <div class="menu-card">
+      <div class="logo-wrap">
+        <canvas id="logo-canvas" width="96" height="96"></canvas>
+        <h1 class="game-title">CINDER</h1>
+        <p class="game-subtitle">SURVIE &bull; CRAFT &bull; NUIT SAUVAGE</p>
+      </div>
+      <div class="menu-buttons">
+        <button id="btn-play" class="menu-btn primary">PLAY</button>
+        <button id="btn-settings" class="menu-btn">PARAMETRES</button>
+        <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
+      </div>
+      <div class="menu-version">v0.2 &mdash; Prototype Modulaire</div>
     </div>
-    <div class="stat-group">
-      <div class="bar-label">FAIM</div>
-      <div class="bar-bg"><div id="hunger-bar" class="bar-fill hunger"></div></div>
-    </div>
-    <div id="day-info">Jour 1 - Matin</div>
-    <button id="craft-toggle">Craft (C)</button>
   </div>
 
-  <div id="controls-hint">
-    ZQSD / Flèches : Bouger | Clic Gauche : Taper / Récolter | Clic Droit ou E : Poser / Manger | C : Craft
-  </div>
-
-  <div id="hotbar"></div>
-
-  <div id="craft-panel" class="hidden">
-    <div class="panel-header">
-      <span>ATELIER DE CRAFT</span>
-      <button id="craft-close">X</button>
+  <!-- MODAL PARAMETRES (vide pour l'instant) -->
+  <div id="settings-modal" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="panel-header">
+        <span>PARAMETRES</span>
+        <button class="close-btn" data-close="settings-modal">X</button>
+      </div>
+      <div class="modal-body empty-state">
+        <p>Les parametres seront ajoutes dans une prochaine mise a jour.</p>
+      </div>
     </div>
-    <div id="craft-list"></div>
   </div>
 
-  <div id="gameover-screen" class="hidden">
-    <div class="gameover-box">
-      <h2>VOUS ETES MORT</h2>
-      <p id="gameover-stats"></p>
-      <button id="restart-btn">Recommencer</button>
+  <!-- MODAL UPDATE LOG -->
+  <div id="changelog-modal" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="panel-header">
+        <span>UPDATE LOG &mdash; CINDER</span>
+        <button class="close-btn" data-close="changelog-modal">X</button>
+      </div>
+      <div class="modal-body changelog-content">
+        <div class="log-entry">
+          <div class="log-ver">v0.2 &mdash; Identite, Soif &amp; Game Feel</div>
+          <ul>
+            <li>Ajout du menu principal anime (Play, Parametres, Update Log) et du logo CINDER.</li>
+            <li>Refonte graphique complete : terrains detailles, ecume sur l'eau, arbres, rochers et monstres revisites.</li>
+            <li>Sprites personnalises pour tous les objets en main, dans la hotbar, le craft et le HUD (zero emoji).</li>
+            <li>Ajout de la barre de soif : buvez directement au bord de l'eau ou fabriquez une Gourde.</li>
+            <li>Amelioration des sensations de combat : arc de frappe, vibration des objets et screen shake.</li>
+            <li>Previsualisation de construction (vert/rouge) avant de poser un mur ou un feu de camp.</li>
+          </ul>
+        </div>
+        <div class="log-entry">
+          <div class="log-ver">v0.1 &mdash; Prototype Initial</div>
+          <ul>
+            <li>Generation procedurale du monde (herbe, sable, eau, forets, rochers, buissons).</li>
+            <li>Recolte de ressources, inventaire hotbar et atelier de craft de base.</li>
+            <li>Cycle Jour / Nuit avec monstres nocturnes et feux de camp lumineux.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HUD EN JEU -->
+  <div id="game-ui" class="hidden">
+    <div id="hud-top">
+      <div class="stat-row">
+        <canvas class="stat-icon" data-icon="hp" width="22" height="22"></canvas>
+        <div class="stat-group">
+          <div class="bar-label">VIE</div>
+          <div class="bar-bg"><div id="hp-bar" class="bar-fill hp"></div></div>
+        </div>
+      </div>
+
+      <div class="stat-row">
+        <canvas class="stat-icon" data-icon="hunger" width="22" height="22"></canvas>
+        <div class="stat-group">
+          <div class="bar-label">FAIM</div>
+          <div class="bar-bg"><div id="hunger-bar" class="bar-fill hunger"></div></div>
+        </div>
+      </div>
+
+      <div class="stat-row">
+        <canvas class="stat-icon" data-icon="thirst" width="22" height="22"></canvas>
+        <div class="stat-group">
+          <div class="bar-label">SOIF</div>
+          <div class="bar-bg"><div id="thirst-bar" class="bar-fill thirst"></div></div>
+        </div>
+      </div>
+
+      <div id="day-info">Jour 1 &mdash; Jour</div>
+      <button id="craft-toggle" class="hud-btn">Craft (C)</button>
+    </div>
+
+    <div id="context-prompt" class="hidden"></div>
+
+    <div id="controls-hint">
+      ZQSD / Fleches : Bouger &bull; Clic Gauche : Frapper / Recolter &bull; Clic Droit ou E : Utiliser / Boire / Poser &bull; C : Craft
+    </div>
+
+    <div id="hotbar"></div>
+
+    <!-- ATELIER DE CRAFT -->
+    <div id="craft-panel" class="hidden">
+      <div class="panel-header">
+        <span>ATELIER DE CRAFT</span>
+        <button id="craft-close" class="close-btn">X</button>
+      </div>
+      <div id="craft-list"></div>
+    </div>
+
+    <!-- ECRAN DE MORT -->
+    <div id="gameover-screen" class="hidden">
+      <div class="gameover-box">
+        <h2>LA BRAISE S'EST ETEINTE</h2>
+        <p id="gameover-stats"></p>
+        <div class="gameover-actions">
+          <button id="restart-btn" class="menu-btn primary">Rejouer</button>
+          <button id="menu-return-btn" class="menu-btn">Menu</button>
+        </div>
+      </div>
     </div>
   </div>
 
