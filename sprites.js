@@ -289,7 +289,6 @@ export function drawItemSprite(ctx, itemId, size = 32) {
     }
 
     case 'bed': {
-      // Lit vu de dessus : cadre bois + oreiller clair + couverture rouge braise
       ctx.fillStyle = '#5e3819';
       ctx.strokeStyle = '#241206';
       ctx.lineWidth = 1.6;
@@ -297,12 +296,10 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       ctx.fill();
       ctx.stroke();
 
-      // Oreiller
       ctx.fillStyle = '#efe5d8';
       roundRect(ctx, -7, -10, 14, 6, 2);
       ctx.fill();
 
-      // Couverture rouge chaud
       ctx.fillStyle = '#b8382c';
       ctx.fillRect(-7, -3, 14, 13);
       ctx.fillStyle = '#d95345';
@@ -330,26 +327,49 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       break;
     }
 
-    case 'wood_door': {
-      ctx.fillStyle = '#6e431f';
-      ctx.strokeStyle = '#261608';
+    case 'stone_wall': {
+      ctx.fillStyle = '#4e565c';
+      ctx.strokeStyle = '#202426';
+      ctx.lineWidth = 1.6;
+      roundRect(ctx, -11, -10, 22, 20, 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Briques de pierre
+      ctx.fillStyle = '#7b858d';
+      ctx.fillRect(-9, -8, 8, 7);
+      ctx.fillRect(1, -8, 8, 7);
+      ctx.fillRect(-9, 1, 5, 7);
+      ctx.fillRect(-2, 1, 11, 7);
+
+      ctx.fillStyle = '#9aa5ad';
+      ctx.fillRect(-9, -8, 8, 2);
+      ctx.fillRect(1, -8, 8, 2);
+      break;
+    }
+
+    case 'wood_door':
+    case 'stone_door': {
+      const isStone = itemId === 'stone_door';
+      ctx.fillStyle = isStone ? '#667078' : '#6e431f';
+      ctx.strokeStyle = isStone ? '#23272b' : '#261608';
       ctx.lineWidth = 1.6;
       roundRect(ctx, -8, -12, 16, 24, 2);
       ctx.fill();
       ctx.stroke();
 
-      ctx.strokeStyle = '#4a2b12';
+      ctx.strokeStyle = isStone ? '#42494f' : '#4a2b12';
       ctx.lineWidth = 1.1;
       ctx.beginPath();
       ctx.moveTo(-2.5, -11); ctx.lineTo(-2.5, 11);
       ctx.moveTo(2.5, -11); ctx.lineTo(2.5, 11);
       ctx.stroke();
 
-      ctx.fillStyle = '#3a4045';
+      ctx.fillStyle = isStone ? '#2d3338' : '#3a4045';
       ctx.fillRect(-7.5, -7, 15, 2.5);
       ctx.fillRect(-7.5, 5, 15, 2.5);
 
-      ctx.fillStyle = '#f2c15a';
+      ctx.fillStyle = isStone ? '#cfd8e3' : '#f2c15a';
       ctx.beginPath();
       ctx.arc(4.5, 0, 2, 0, Math.PI * 2);
       ctx.fill();
@@ -376,6 +396,22 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       break;
     }
 
+    case 'stone_floor': {
+      ctx.fillStyle = '#6c757d';
+      ctx.strokeStyle = '#2c3136';
+      ctx.lineWidth = 1.5;
+      roundRect(ctx, -11, -11, 22, 22, 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#858f98';
+      ctx.fillRect(-9, -9, 8, 8);
+      ctx.fillRect(1, -9, 8, 8);
+      ctx.fillRect(-9, 1, 8, 8);
+      ctx.fillRect(1, 1, 8, 8);
+      break;
+    }
+
     case 'wood_roof': {
       ctx.fillStyle = '#753b1e';
       ctx.strokeStyle = '#2e1408';
@@ -390,6 +426,28 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       ctx.fillRect(-9, 5, 18, 4);
 
       ctx.strokeStyle = '#47200e';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(-11, -3); ctx.lineTo(11, -3);
+      ctx.moveTo(-11, 4); ctx.lineTo(11, 4);
+      ctx.stroke();
+      break;
+    }
+
+    case 'stone_roof': {
+      ctx.fillStyle = '#4c545c';
+      ctx.strokeStyle = '#1e2226';
+      ctx.lineWidth = 1.6;
+      roundRect(ctx, -11, -11, 22, 22, 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#68737d';
+      ctx.fillRect(-9, -9, 18, 5);
+      ctx.fillRect(-9, -2, 18, 5);
+      ctx.fillRect(-9, 5, 18, 4);
+
+      ctx.strokeStyle = '#2e343a';
       ctx.lineWidth = 1.1;
       ctx.beginPath();
       ctx.moveTo(-11, -3); ctx.lineTo(11, -3);
@@ -541,31 +599,26 @@ export function drawDayNightClock(canvas, timeOfDay) {
   ctx.save();
   ctx.translate(w / 2, h / 2);
 
-  // Fond ciel (jour bleu-or, nuit bleu sombre)
   const isNight = timeOfDay > 0.54 && timeOfDay < 0.90;
   ctx.fillStyle = isNight ? '#15203b' : '#2d6a9f';
   ctx.beginPath();
   ctx.arc(0, 0, r, 0, Math.PI * 2);
   ctx.fill();
 
-  // Clip dans le cadran
   ctx.save();
   ctx.beginPath();
   ctx.arc(0, 0, r - 1, 0, Math.PI * 2);
   ctx.clip();
 
-  // Angle du soleil et de la lune
   const angle = timeOfDay * Math.PI * 2 - Math.PI / 2;
   const sx = Math.cos(angle) * (r * 0.55);
   const sy = Math.sin(angle) * (r * 0.55);
 
-  // Soleil
   ctx.fillStyle = '#ffd15c';
   ctx.beginPath();
   ctx.arc(sx, sy, 4.5, 0, Math.PI * 2);
   ctx.fill();
 
-  // Lune a l'oppose
   ctx.fillStyle = '#d8e6f5';
   ctx.beginPath();
   ctx.arc(-sx, -sy, 4, 0, Math.PI * 2);
@@ -575,12 +628,10 @@ export function drawDayNightClock(canvas, timeOfDay) {
   ctx.arc(-sx + 1.8, -sy - 1, 3.2, 0, Math.PI * 2);
   ctx.fill();
 
-  // Horizon bas
   ctx.fillStyle = '#382518';
   ctx.fillRect(-r, 4, r * 2, r);
   ctx.restore();
 
-  // Bordure cadran
   ctx.strokeStyle = '#9c744c';
   ctx.lineWidth = 2;
   ctx.beginPath();

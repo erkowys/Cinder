@@ -28,7 +28,7 @@ export function renderGame(ctx, canvas, state) {
   const startY = Math.max(0, Math.floor((camera.y - halfH) / TILE_SIZE) - 1);
   const endY = Math.min(MAP_SIZE - 1, Math.ceil((camera.y + halfH) / TILE_SIZE) + 1);
 
-  // 1. Tuiles + Sols
+  // 1. Tuiles + Sols (bois / pierre)
   for (let y = startY; y <= endY; y++) {
     for (let x = startX; x <= endX; x++) {
       const t = world.tiles[y][x];
@@ -62,8 +62,11 @@ export function renderGame(ctx, canvas, state) {
       }
 
       const key = `${x},${y}`;
-      if (world.floors[key]) {
-        drawWoodFloor(ctx, px, py);
+      const fl = world.floors[key];
+      if (fl) {
+        const fType = typeof fl === 'string' ? fl : fl.type;
+        if (fType === 'stone_floor') drawStoneFloor(ctx, px, py);
+        else drawWoodFloor(ctx, px, py);
       } else {
         const d = world.decor[y][x];
         if (d) {
@@ -95,12 +98,30 @@ export function renderGame(ctx, canvas, state) {
     }
   }
 
-  // 2. Previsualisation sol/objet
+  // 2. Traces de pas dans le sable (joueur + zombies)
+  for (const fp of world.footprints) {
+    if (
+      fp.x < camera.x - halfW - 20 || fp.x > camera.x + halfW + 20 ||
+      fp.y < camera.y - halfH - 20 || fp.y > camera.y + halfH + 20
+    ) continue;
+    ctx.save();
+    ctx.translate(fp.x, fp.y);
+    ctx.rotate(fp.angle);
+    ctx.globalAlpha = Math.max(0, (fp.life / fp.maxLife) * 0.42);
+    ctx.fillStyle = fp.isMob ? '#6e5c3b' : '#856f46';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 4.2, 2.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+
+  // 3. Previsualisation sol/objet
   if (!isMenu && preview && preview.layer !== 'roof') {
     drawPreview(ctx, preview);
   }
 
-  // 3. Cadavres au sol
+  // 4. Cadavres au sol
   for (const corpse of world.corpses) {
     if (
       corpse.x < camera.x - halfW - 50 || corpse.x > camera.x + halfW + 50 ||
@@ -109,7 +130,7 @@ export function renderGame(ctx, canvas, state) {
     drawCorpse(ctx, corpse, now);
   }
 
-  // 4. Objets tries par Y
+  // 5. Objets tries par Y
   const visibleObjects = world.objects.filter(obj =>
     obj.x >= camera.x - halfW - 70 && obj.x <= camera.x + halfW + 70 &&
     obj.y >= camera.y - halfH - 70 && obj.y <= camera.y + halfH + 70
@@ -120,7 +141,7 @@ export function renderGame(ctx, canvas, state) {
     drawObject(ctx, obj, now, player.spawnBedId);
   }
 
-  // 5. Monstres
+  // 6. Monstres
   for (const mob of world.mobs) {
     if (
       mob.x < camera.x - halfW - 50 || mob.x > camera.x + halfW + 50 ||
@@ -129,12 +150,12 @@ export function renderGame(ctx, canvas, state) {
     drawMob(ctx, mob, now);
   }
 
-  // 6. Joueur
+  // 7. Joueur
   if (!isMenu) {
     drawPlayer(ctx, player);
   }
 
-  // 7. Arcs de frappe
+  // 8. Arcs de frappe
   for (const sl of world.slashes) {
     const prog = 1 - sl.life / sl.maxLife;
     ctx.save();
@@ -150,19 +171,22 @@ export function renderGame(ctx, canvas, state) {
     ctx.restore();
   }
 
-  // 8. Toits dynamiques
+  // 9. Toits dynamiques (bois / pierre)
   for (let y = startY; y <= endY; y++) {
     for (let x = startX; x <= endX; x++) {
       const key = `${x},${y}`;
-      if (!world.roofs[key]) continue;
+      const rf = world.roofs[key];
+      if (!rf) continue;
 
       const isInsideCluster = activeRoofKeys && activeRoofKeys.has(key);
       const alpha = isInsideCluster ? roofAlpha : 1;
+      const rType = typeof rf === 'string' ? rf : rf.type;
 
       if (alpha > 0.02) {
         ctx.save();
         ctx.globalAlpha = alpha;
-        drawWoodRoof(ctx, x * TILE_SIZE, y * TILE_SIZE);
+        if (rType === 'stone_roof') drawStoneRoof(ctx, x * TILE_SIZE, y * TILE_SIZE);
+        else drawWoodRoof(ctx, x * TILE_SIZE, y * TILE_SIZE);
         ctx.restore();
       } else if (holdingRoof) {
         ctx.strokeStyle = 'rgba(245, 166, 73, 0.35)';
@@ -176,7 +200,7 @@ export function renderGame(ctx, canvas, state) {
     drawPreview(ctx, preview);
   }
 
-  // 9. Particules
+  // 10. Particules
   for (const p of world.particles) {
     ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
     ctx.fillStyle = p.color;
@@ -184,10 +208,10 @@ export function renderGame(ctx, canvas, state) {
   }
   ctx.globalAlpha = 1;
 
-  // 10. Textes flottants
-  ctx.font = '800 12px "Trebuchet MS", sans-serif';
+  // 11. Textes flottants
   ctx.textAlign = 'center';
   for (const ft of world.floatingTexts) {
+    ctx.font = ft.small ? '700 10px "Trebuchet MS", sans-serif' : '800 12px "Trebuchet MS", sans-serif';
     ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
     ctx.fillStyle = '#120c08';
     ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
@@ -198,7 +222,7 @@ export function renderGame(ctx, canvas, state) {
 
   ctx.restore();
 
-  // 11. Obscurite nocturne + halos de lumiere
+  // 12. Obscurite nocturne + halos de lumiere
   const darkness = isMenu ? 0.34 : computeDarkness(timeOfDay);
   if (darkness > 0.02) {
     if (lightCanvas.width !== canvas.width || lightCanvas.height !== canvas.height) {
@@ -231,13 +255,11 @@ export function renderGame(ctx, canvas, state) {
     ctx.drawImage(lightCanvas, 0, 0);
   }
 
-  // 12. Boussole discrete au bord de l'ecran vers le Lit (spawn) et les Cadavres
+  // 13. Boussole Lit & Cadavres
   if (!isMenu) {
     if (player.spawnBedId) {
       const bed = world.objects.find(o => o.id === player.spawnBedId);
-      if (bed) {
-        drawEdgeIndicator(ctx, canvas, camera, bed.x, bed.y, '#e85545', 'LIT');
-      }
+      if (bed) drawEdgeIndicator(ctx, canvas, camera, bed.x, bed.y, '#e85545', 'LIT');
     }
     for (const corpse of world.corpses) {
       drawEdgeIndicator(ctx, canvas, camera, corpse.x, corpse.y, '#f5c378', 'STUFF');
@@ -271,15 +293,20 @@ export function renderMinimap(minimapCanvas, world, player) {
       else if (t === 2) col = '#558c44';
       else if (t === 3) col = '#3d6e31';
 
-      if (world.floors[key]) col = '#8f6034';
-      if (world.roofs[key]) col = '#753b1e';
+      if (world.floors[key]) {
+        const ft = typeof world.floors[key] === 'string' ? world.floors[key] : world.floors[key].type;
+        col = ft === 'stone_floor' ? '#7b858d' : '#8f6034';
+      }
+      if (world.roofs[key]) {
+        const rt = typeof world.roofs[key] === 'string' ? world.roofs[key] : world.roofs[key].type;
+        col = rt === 'stone_roof' ? '#576068' : '#753b1e';
+      }
 
       mctx.fillStyle = col;
       mctx.fillRect((dx + radiusTiles) * cellSize, (dy + radiusTiles) * cellSize, Math.ceil(cellSize), Math.ceil(cellSize));
     }
   }
 
-  // Murs & Lit sur la minimap
   for (const obj of world.objects) {
     const rx = (obj.x / TILE_SIZE - pgx + radiusTiles) * cellSize;
     const ry = (obj.y / TILE_SIZE - pgy + radiusTiles) * cellSize;
@@ -287,6 +314,9 @@ export function renderMinimap(minimapCanvas, world, player) {
 
     if (obj.type === 'wood_wall' || obj.type === 'wood_door') {
       mctx.fillStyle = '#3b240f';
+      mctx.fillRect(rx - 2, ry - 2, 4, 4);
+    } else if (obj.type === 'stone_wall' || obj.type === 'stone_door') {
+      mctx.fillStyle = '#9aa5ad';
       mctx.fillRect(rx - 2, ry - 2, 4, 4);
     } else if (obj.type === 'campfire') {
       mctx.fillStyle = '#ff9f43';
@@ -302,7 +332,6 @@ export function renderMinimap(minimapCanvas, world, player) {
     }
   }
 
-  // Cadavres
   for (const corpse of world.corpses) {
     const rx = (corpse.x / TILE_SIZE - pgx + radiusTiles) * cellSize;
     const ry = (corpse.y / TILE_SIZE - pgy + radiusTiles) * cellSize;
@@ -317,7 +346,6 @@ export function renderMinimap(minimapCanvas, world, player) {
     }
   }
 
-  // Joueur au centre
   mctx.fillStyle = '#ffffff';
   mctx.beginPath();
   mctx.arc(w / 2, h / 2, 3.5, 0, Math.PI * 2);
@@ -351,7 +379,6 @@ function drawEdgeIndicator(ctx, canvas, camera, wx, wy, color, label) {
   ctx.save();
   ctx.translate(ix, iy);
 
-  // Fleche directionnelle
   ctx.save();
   ctx.rotate(angle);
   ctx.fillStyle = color;
@@ -381,7 +408,6 @@ function drawCorpse(ctx, corpse, now) {
   ctx.save();
   ctx.translate(corpse.x, corpse.y);
 
-  // Halo discret doré pour reperer facilement le cadavre
   const pulse = 0.25 + Math.sin(now * 0.005) * 0.12;
   ctx.strokeStyle = `rgba(245, 195, 120, ${pulse + 0.25})`;
   ctx.lineWidth = 2;
@@ -389,13 +415,11 @@ function drawCorpse(ctx, corpse, now) {
   ctx.arc(0, 0, 22, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Ombre
   ctx.fillStyle = 'rgba(0,0,0,0.32)';
   ctx.beginPath();
   ctx.ellipse(0, 6, 18, 9, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Corps allonge (tunique + tete + sac a dos ouvert)
   ctx.fillStyle = '#2d4b66';
   ctx.strokeStyle = '#141e26';
   ctx.lineWidth = 1.8;
@@ -404,7 +428,6 @@ function drawCorpse(ctx, corpse, now) {
   ctx.fill();
   ctx.stroke();
 
-  // Sac de stuff a cote
   ctx.fillStyle = '#784a26';
   ctx.strokeStyle = '#291608';
   ctx.fillRect(-14, -7, 10, 12);
@@ -412,7 +435,6 @@ function drawCorpse(ctx, corpse, now) {
   ctx.fillStyle = '#f5c378';
   ctx.fillRect(-11, -3, 4, 3);
 
-  // Tete
   ctx.fillStyle = '#d9ad8b';
   ctx.beginPath();
   ctx.arc(10, -2, 7.5, 0, Math.PI * 2);
@@ -461,6 +483,26 @@ function drawWoodFloor(ctx, px, py) {
   ctx.strokeRect(px + 0.5, py + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
 }
 
+function drawStoneFloor(ctx, px, py) {
+  ctx.fillStyle = '#5e676e';
+  ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+
+  ctx.fillStyle = '#758088';
+  ctx.fillRect(px + 2, py + 2, 20, 20);
+  ctx.fillRect(px + 26, py + 2, 20, 20);
+  ctx.fillRect(px + 2, py + 26, 20, 20);
+  ctx.fillRect(px + 26, py + 26, 20, 20);
+
+  ctx.fillStyle = '#8b969e';
+  ctx.fillRect(px + 2, py + 2, 20, 3);
+  ctx.fillRect(px + 26, py + 2, 20, 3);
+  ctx.fillRect(px + 2, py + 26, 20, 3);
+  ctx.fillRect(px + 26, py + 26, 20, 3);
+
+  ctx.strokeStyle = 'rgba(30, 35, 40, 0.45)';
+  ctx.strokeRect(px + 0.5, py + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
+}
+
 function drawWoodRoof(ctx, px, py) {
   ctx.fillStyle = '#6e361b';
   ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
@@ -477,6 +519,26 @@ function drawWoodRoof(ctx, px, py) {
   }
 
   ctx.strokeStyle = '#381809';
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(px + 0.5, py + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
+}
+
+function drawStoneRoof(ctx, px, py) {
+  ctx.fillStyle = '#444b52';
+  ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+
+  const rows = [0, 16, 32];
+  for (let i = 0; i < rows.length; i++) {
+    const ry = py + rows[i];
+    ctx.fillStyle = i % 2 === 0 ? '#626c75' : '#58626b';
+    ctx.fillRect(px + 1, ry + 1, TILE_SIZE - 2, 13);
+    ctx.fillStyle = '#7e8994';
+    ctx.fillRect(px + 1, ry + 1, TILE_SIZE - 2, 3);
+    ctx.fillStyle = '#2d3238';
+    ctx.fillRect(px, ry + 14, TILE_SIZE, 2);
+  }
+
+  ctx.strokeStyle = '#24292e';
   ctx.lineWidth = 1.2;
   ctx.strokeRect(px + 0.5, py + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
 }
@@ -601,30 +663,49 @@ function drawObject(ctx, obj, now, spawnBedId) {
     ctx.strokeStyle = '#291709';
     ctx.lineWidth = 2;
     ctx.strokeRect(-24, -24, 48, 48);
-  } else if (obj.type === 'wood_door') {
-    ctx.fillStyle = '#4a2d13';
+  } else if (obj.type === 'stone_wall') {
+    ctx.fillStyle = '#42494f';
+    ctx.fillRect(-24, -24, 48, 48);
+    ctx.fillStyle = '#757f87';
+    ctx.fillRect(-21, -21, 19, 18);
+    ctx.fillRect(2, -21, 19, 18);
+    ctx.fillRect(-21, 2, 11, 18);
+    ctx.fillRect(-6, 2, 27, 18);
+
+    ctx.fillStyle = '#9aa5ad';
+    ctx.fillRect(-21, -21, 19, 4);
+    ctx.fillRect(2, -21, 19, 4);
+    ctx.fillRect(-21, 2, 11, 4);
+    ctx.fillRect(-6, 2, 27, 4);
+
+    ctx.strokeStyle = '#1f2326';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-24, -24, 48, 48);
+  } else if (obj.type === 'wood_door' || obj.type === 'stone_door') {
+    const isStone = obj.type === 'stone_door';
+    ctx.fillStyle = isStone ? '#454c52' : '#4a2d13';
     ctx.fillRect(-24, -24, 7, 48);
     ctx.fillRect(17, -24, 7, 48);
 
     if (obj.open) {
-      ctx.fillStyle = '#855327';
-      ctx.strokeStyle = '#291608';
+      ctx.fillStyle = isStone ? '#76808a' : '#855327';
+      ctx.strokeStyle = isStone ? '#1f2326' : '#291608';
       ctx.lineWidth = 1.6;
       ctx.fillRect(-18, -22, 8, 34);
       ctx.strokeRect(-18, -22, 8, 34);
-      ctx.fillStyle = '#f2c15a';
+      ctx.fillStyle = isStone ? '#dce5ed' : '#f2c15a';
       ctx.fillRect(-13, 4, 3, 3);
     } else {
-      ctx.fillStyle = '#7a4b22';
-      ctx.strokeStyle = '#291608';
+      ctx.fillStyle = isStone ? '#6d7780' : '#7a4b22';
+      ctx.strokeStyle = isStone ? '#1f2326' : '#291608';
       ctx.lineWidth = 1.8;
       ctx.fillRect(-17, -8, 34, 16);
       ctx.strokeRect(-17, -8, 34, 16);
 
-      ctx.fillStyle = '#3a4045';
+      ctx.fillStyle = isStone ? '#2d3338' : '#3a4045';
       ctx.fillRect(-15, -3, 30, 6);
 
-      ctx.fillStyle = '#f2c15a';
+      ctx.fillStyle = isStone ? '#dce5ed' : '#f2c15a';
       ctx.beginPath();
       ctx.arc(9, 0, 3, 0, Math.PI * 2);
       ctx.fill();
@@ -655,31 +736,26 @@ function drawObject(ctx, obj, now, spawnBedId) {
     ctx.fillStyle = '#593314';
     ctx.fillRect(-15, 11, 10, 3);
   } else if (obj.type === 'bed') {
-    // Ombre
     ctx.fillStyle = 'rgba(0,0,0,0.28)';
     ctx.fillRect(-16, -20, 36, 44);
 
-    // Cadre en bois
     ctx.fillStyle = '#5c3618';
     ctx.strokeStyle = '#241206';
     ctx.lineWidth = 2;
     ctx.fillRect(-16, -22, 32, 44);
     ctx.strokeRect(-16, -22, 32, 44);
 
-    // Oreiller
     ctx.fillStyle = '#efe5d8';
     ctx.fillRect(-12, -18, 24, 10);
     ctx.strokeStyle = '#b8a898';
     ctx.lineWidth = 1;
     ctx.strokeRect(-12, -18, 24, 10);
 
-    // Couverture
     ctx.fillStyle = '#b8382c';
     ctx.fillRect(-13, -5, 26, 24);
     ctx.fillStyle = '#d95345';
     ctx.fillRect(-13, -5, 26, 5);
 
-    // Contour dore si c'est le point de spawn actif
     if (obj.id === spawnBedId) {
       ctx.strokeStyle = '#f5c378';
       ctx.lineWidth = 2;
@@ -819,7 +895,8 @@ function drawMob(ctx, mob, now) {
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = '#ff4d3d';
+  // Yeux plus vifs quand le zombie vous a repere
+  ctx.fillStyle = mob.aiState === 'chase' ? '#ff3b30' : '#b86b35';
   ctx.fillRect(5, -5 + bob, 4, 3.5);
   ctx.fillRect(5, 1.5 + bob, 4, 3.5);
 

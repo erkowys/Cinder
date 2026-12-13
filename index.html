@@ -26,7 +26,7 @@
         <button id="btn-settings" class="menu-btn">PARAMETRES</button>
         <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
       </div>
-      <div class="menu-version">v0.4 &mdash; Quality of Life Update</div>
+      <div class="menu-version">v0.5 &mdash; Stone Fortress Update</div>
     </div>
   </div>
 
@@ -65,30 +65,34 @@
       </div>
       <div class="modal-body changelog-content">
         <div class="log-entry">
+          <div class="log-ver">v0.5 &mdash; Stone Fortress Update</div>
+          <ul>
+            <li>Constructions en Pierre a l'Etabli : Mur, Porte, Sol et Toit en pierre (3x plus resistants que le bois).</li>
+            <li>Nouvelle IA Zombies : spawn hors camera, errance libre, detection visuelle et siege de base (attaquent les portes en priorite, puis les murs).</li>
+            <li>Revamp Inventaire &amp; Etabli : fenetre agrandie, plus lisible, avec categories de craft (Tout, Outils, Constructions, Survie).</li>
+            <li>Protection des constructions : Clic Gauche ne casse plus vos structures par erreur. Visez et appuyez sur X pour demonter et recuperer n'importe quel bloc.</li>
+            <li>Corrections : plus de coups a travers les murs/portes, impossible de fermer une porte sur quelqu'un, priorite a la pose de sol/toit sur un lit.</li>
+            <li>Generation de monde entierement refaite : 5 profils de cartes aleatoires pour des mondes vraiment uniques a chaque nouvelle partie.</li>
+            <li>QoL : traces de pas temporaires dans le sable pour le joueur et les zombies.</li>
+          </ul>
+        </div>
+        <div class="log-entry">
           <div class="log-ver">v0.4 &mdash; Quality of Life Update</div>
           <ul>
-            <li>Construction avec C ou Clic Droit : E est desormais dedie aux interactions (Etabli, Porte, Cadavre, Eau).</li>
-            <li>IA des zombies amelioree avec pathfinding : ils contournent intelligemment les murs, arbres et rochers.</li>
-            <li>Equilibrage : les zombies ne donnent plus de baies ; la Dague en Silex coupe les buissons a baies tres rapidement.</li>
-            <li>Nouveau systeme de mort : Reapparaitre dans la meme survie laisse un cadavre fouillable (E) contenant tout votre stuff.</li>
-            <li>Nouvelle construction : le Lit (Etabli) — Clic Droit dessus pour definir votre point de respawn.</li>
-            <li>10 ajouts Quality of Life : Minimap, Sauvegarde auto + Continuer, Menu Pause (Echap), Horloge visuelle Jour/Nuit, Infobulles d'objets, Bouton Trier le sac, Demontage sol/toit (X), Alertes critiques, Boussole Lit/Cadavre et bruitages Web Audio.</li>
+            <li>Construction avec C ou Clic Droit, E dedie aux interactions, pathfinding zombies, Lit (spawn point) et cadavre fouillable (E).</li>
+            <li>10 ajouts QoL : Minimap, Sauvegarde auto, Pause, Horloge Jour/Nuit, Tooltips, Tri du sac, Alertes critiques, Boussole et Web Audio.</li>
           </ul>
         </div>
         <div class="log-entry">
           <div class="log-ver">v0.3 &mdash; Batisseurs &amp; Silex</div>
           <ul>
-            <li>Inventaire complet en grille (24 slots, Tab ou I) et Etabli (E).</li>
-            <li>Maisons completes : Sol en bois, Murs, Porte (E) et Toit dynamique avec zoom interieur.</li>
-            <li>Progression Bois puis Pierre, Silex (30% sur les rochers) et Dague en Silex.</li>
-            <li>Camera plus proche et generation de monde unique et coherente.</li>
+            <li>Inventaire 24 slots (Tab/I), Etabli, Maisons completes (Sol, Murs, Porte, Toit dynamique), outils en pierre, Silex et Dague.</li>
           </ul>
         </div>
         <div class="log-entry">
           <div class="log-ver">v0.2 &mdash; Identite, Soif &amp; Game Feel</div>
           <ul>
-            <li>Menu principal anime, logo CINDER, sprites personnalises (zero emoji) et systeme de soif / Gourde.</li>
-            <li>Arc de frappe, vibration des objets, screen shake et previsualisation de construction.</li>
+            <li>Menu principal anime, logo CINDER, sprites personnalises (zero emoji), soif / Gourde et game feel.</li>
           </ul>
         </div>
         <div class="log-entry">
@@ -140,18 +144,18 @@
     <!-- MINIMAP -->
     <div id="minimap-wrap">
       <canvas id="minimap-canvas" width="144" height="144"></canvas>
-      <div class="minimap-label">CARTE</div>
+      <div class="minimap-label" id="minimap-biome">CARTE</div>
     </div>
 
     <div id="context-prompt" class="hidden"></div>
 
     <div id="controls-hint">
-      ZQSD : Bouger &bull; Clic Gauche : Taper &bull; Clic Droit / C : Poser / Utiliser &bull; E : Interagir &bull; X : Demonter Sol/Toit &bull; Tab / I : Sac
+      ZQSD : Bouger &bull; Clic Gauche : Taper &bull; Clic Droit / C : Poser / Utiliser &bull; E : Interagir &bull; X : Demonter &bull; Tab / I : Sac
     </div>
 
     <div id="hotbar"></div>
 
-    <!-- INVENTAIRE & CRAFT -->
+    <!-- INVENTAIRE & CRAFT (AGRANDI + CATEGORIES) -->
     <div id="inventory-overlay" class="modal-overlay hidden">
       <div id="inventory-window">
         <div class="panel-header">
@@ -165,12 +169,20 @@
           <div class="inv-left">
             <div class="section-label">SAC A DOS <span class="hint-inline">(Clic : deplacer &bull; Shift+Clic : transfert)</span></div>
             <div id="bag-grid" class="inv-grid"></div>
-            <div class="section-label" style="margin-top: 12px;">BARRE RAPIDE (1 - 6)</div>
+            <div class="section-label" style="margin-top: 16px;">BARRE RAPIDE (1 - 6)</div>
             <div id="inv-hotbar-grid" class="inv-grid"></div>
           </div>
 
           <div class="inv-right">
-            <div class="section-label" id="craft-section-title">CRAFT RAPIDE</div>
+            <div class="craft-top-bar">
+              <div class="section-label" id="craft-section-title" style="margin-bottom: 8px;">CRAFT RAPIDE</div>
+              <div id="craft-tabs" class="craft-tabs">
+                <button class="craft-tab active" data-cat="all">Tout</button>
+                <button class="craft-tab" data-cat="tools">Outils &amp; Armes</button>
+                <button class="craft-tab" data-cat="build">Constructions</button>
+                <button class="craft-tab" data-cat="survival">Survie</button>
+              </div>
+            </div>
             <div id="craft-list"></div>
           </div>
         </div>

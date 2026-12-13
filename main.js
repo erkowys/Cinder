@@ -1,14 +1,15 @@
-import { TILE_SIZE, MAP_SIZE, ITEMS, RECIPES } from './data.js';
+import { TILE_SIZE, MAP_SIZE, ITEMS, RECIPES, PLAYER_STRUCTURES } from './data.js';
 import {
   createWorld, makeObject, createCorpse, syncNextObjId,
-  isBlocked, isNearWater, findNearestInteractable, findBedAtPoint,
-  getConnectedRoofKeys, computeZombieFlowField, getFlowDirection, spawnMob
+  getTileAt, isBlocked, isNearWater, findNearestInteractable, findBedAtPoint,
+  hasWallBetween, getConnectedRoofKeys, computeZombieFlowField,
+  getFlowDirection, findSiegeTarget, spawnMobOffCamera
 } from './world.js';
 import { drawItemSprite, drawHudIcon, drawDayNightClock, drawLogoEmblem } from './sprites.js';
 import { playSfx, isSoundEnabled, setSoundEnabled } from './audio.js';
 import { renderGame, renderMinimap } from './render.js';
 
-const SAVE_KEY = 'cinder_save_v04';
+const SAVE_KEY = 'cinder_save_v05';
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
@@ -34,6 +35,7 @@ const clockCanvas = document.getElementById('clock-canvas');
 const dayInfo = document.getElementById('day-info');
 const minimapWrap = document.getElementById('minimap-wrap');
 const minimapCanvas = document.getElementById('minimap-canvas');
+const minimapBiome = document.getElementById('minimap-biome');
 const contextPrompt = document.getElementById('context-prompt');
 const hotbarEl = document.getElementById('hotbar');
 
@@ -54,10 +56,11 @@ const gameoverScreen = document.getElementById('gameover-screen');
 const gameoverStats = document.getElementById('gameover-stats');
 const tooltipEl = document.getElementById('item-tooltip');
 
-let mode = 'menu'; // 'menu' | 'playing'
+let mode = 'menu';
 let paused = false;
 let invOpen = false;
 let invStation = 'hand';
+let craftCategory = 'all';
 let pickedSlotIndex = null;
 let activeCorpse = null;
 let showMinimap = true;
@@ -126,6 +129,9 @@ function saveGame(showFeedback = false) {
       },
       world: {
         seed: world.seed,
+        profileName: world.profileName,
+        spawnX: world.spawnX,
+        spawnY: world.spawnY,
         tiles: world.tiles,
         decor: world.decor,
         floors: world.floors,
@@ -140,9 +146,7 @@ function saveGame(showFeedback = false) {
     if (showFeedback) {
       addFloatingText(player.x, player.y - 28, 'Partie sauvegardee', '#72e69b');
     }
-  } catch {
-    // Ignore si localStorage bloque
-  }
+  } catch {}
 }
 
 function loadSavedGame() {
@@ -153,13 +157,13 @@ function loadSavedGame() {
 
     world = {
       ...data.world,
+      footprints: [],
       particles: [],
       slashes: [],
       floatingTexts: []
     };
     syncNextObjId(world.objects, world.corpses);
 
-    const startPos = (MAP_SIZE / 2) * TILE_SIZE;
     player = {
       x: data.player.x,
       y: data.player.y,
@@ -175,10 +179,12 @@ function loadSavedGame() {
       swingTimer: 0,
       attackCooldown: 0,
       hurtTimer: 0,
+      stepDist: 0,
+      stepSide: 1,
       slots: data.player.slots,
       selectedSlot: data.player.selectedSlot || 0,
-      spawnX: data.player.spawnX ?? startPos,
-      spawnY: data.player.spawnY ?? startPos,
+      spawnX: data.player.spawnX ?? world.spawnX,
+      spawnY: data.player.spawnY ?? world.spawnY,
       spawnBedId: data.player.spawnBedId ?? null,
       get heldItemId() {
         const s = this.slots[this.selectedSlot];
@@ -201,6 +207,7 @@ function loadSavedGame() {
     zombieFlowField = null;
 
     mode = 'playing';
+    minimapBiome.textContent = world.profileName || 'CARTE';
     mainMenu.classList.add('hidden');
     settingsModal.classList.add('hidden');
     changelogModal.classList.add('hidden');
@@ -224,9 +231,7 @@ function loadSavedGame() {
 }
 
 function clearSave() {
-  try {
-    localStorage.removeItem(SAVE_KEY);
-  } catch {}
+  try { localStorage.removeItem(SAVE_KEY); } catch {}
   updateContinueButton();
 }
 
@@ -243,13 +248,12 @@ function updateContinueButton() {
 // ==================== INITIALISATION ====================
 function initWorldAndPlayer() {
   world = createWorld();
-  const startPos = (MAP_SIZE / 2) * TILE_SIZE;
   const slots = Array(24).fill(null);
   slots[0] = { id: 'berry', count: 2 };
 
   player = {
-    x: startPos,
-    y: startPos,
+    x: world.spawnX,
+    y: world.spawnY,
     speed: 175,
     radius: 14,
     angle: 0,
@@ -262,10 +266,12 @@ function initWorldAndPlayer() {
     swingTimer: 0,
     attackCooldown: 0,
     hurtTimer: 0,
+    stepDist: 0,
+    stepSide: 1,
     slots,
     selectedSlot: 0,
-    spawnX: startPos,
-    spawnY: startPos,
+    spawnX: world.spawnX,
+    spawnY: world.spawnY,
     spawnBedId: null,
     get heldItemId() {
       const s = this.slots[this.selectedSlot];
@@ -286,6 +292,7 @@ function initWorldAndPlayer() {
   activeRoofKeys = new Set();
   roofAlpha = 1;
   zombieFlowField = null;
+  minimapBiome.textContent = world.profileName || 'CARTE';
 
   gameoverScreen.classList.add('hidden');
   invOverlay.classList.add('hidden');
@@ -329,7 +336,6 @@ function respawnInWorld() {
   let rx = player.spawnX;
   let ry = player.spawnY;
 
-  // Verifier si le lit existe toujours
   if (player.spawnBedId) {
     const bed = world.objects.find(o => o.id === player.spawnBedId);
     if (bed) {
@@ -337,11 +343,10 @@ function respawnInWorld() {
       ry = bed.y;
     } else {
       player.spawnBedId = null;
-      const startPos = (MAP_SIZE / 2) * TILE_SIZE;
-      rx = startPos;
-      ry = startPos;
-      player.spawnX = startPos;
-      player.spawnY = startPos;
+      rx = world.spawnX;
+      ry = world.spawnY;
+      player.spawnX = rx;
+      player.spawnY = ry;
     }
   }
 
@@ -355,12 +360,12 @@ function respawnInWorld() {
   player.selectedSlot = 0;
   isDead = false;
 
-  // Eloigner les zombies juste colles au point de spawn
   for (const mob of world.mobs) {
-    if (Math.hypot(mob.x - rx, mob.y - ry) < 140) {
+    if (Math.hypot(mob.x - rx, mob.y - ry) < 160) {
       const a = Math.atan2(mob.y - ry, mob.x - rx);
-      mob.x = rx + Math.cos(a) * 180;
-      mob.y = ry + Math.sin(a) * 180;
+      mob.x = rx + Math.cos(a) * 200;
+      mob.y = ry + Math.sin(a) * 200;
+      mob.aiState = 'wander';
     }
   }
 
@@ -408,6 +413,8 @@ function showTooltip(itemId, x, y) {
     statsHtml += `<div class="tt-stat">+${item.hunger} Faim &bull; +${item.heal} Vie${item.thirst ? ` &bull; +${item.thirst} Soif` : ''}</div>`;
   } else if (item.type === 'drink') {
     statsHtml += `<div class="tt-stat">+${item.thirst} Soif</div>`;
+  } else if (item.hp) {
+    statsHtml += `<div class="tt-stat">Resistance : ${item.hp} PV</div>`;
   }
 
   tooltipEl.innerHTML = `
@@ -496,7 +503,6 @@ function consumeItem(id, amount, preferredSlot = -1) {
 }
 
 function sortBackpack() {
-  // Regrouper les piles identiques dans les slots 6..23 puis trier par categorie et nom
   const bagItems = [];
   for (let i = 6; i < 24; i++) {
     const s = player.slots[i];
@@ -539,10 +545,16 @@ function openInventory(station = 'hand') {
   closeCorpseModal();
   invOpen = true;
   invStation = station;
+  craftCategory = 'all';
   pickedSlotIndex = null;
   mouse.down = false;
+
+  document.querySelectorAll('.craft-tab').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.cat === 'all');
+  });
+
   invTitle.textContent = station === 'workbench' ? 'ETABLI & INVENTAIRE' : 'INVENTAIRE & CRAFT RAPIDE';
-  craftSectionTitle.textContent = station === 'workbench' ? 'RECETTES DE L ETABLI' : 'CRAFT A MAIN NUE (POSEZ UN ETABLI POUR PLUS)';
+  craftSectionTitle.textContent = station === 'workbench' ? 'ATELIER DE L ETABLI' : 'CRAFT A MAIN NUE (POSEZ UN ETABLI POUR PLUS)';
   invOverlay.classList.remove('hidden');
   refreshInventoryUI();
 }
@@ -582,10 +594,10 @@ function renderCorpseUI() {
     if (data && ITEMS[data.id]) {
       const item = ITEMS[data.id];
       const iconCanvas = document.createElement('canvas');
-      iconCanvas.width = 30;
-      iconCanvas.height = 30;
+      iconCanvas.width = 34;
+      iconCanvas.height = 34;
       iconCanvas.className = 'slot-sprite';
-      drawItemSprite(iconCanvas.getContext('2d'), data.id, 30);
+      drawItemSprite(iconCanvas.getContext('2d'), data.id, 34);
       slot.appendChild(iconCanvas);
 
       const name = document.createElement('div');
@@ -739,11 +751,12 @@ function buildSlotElement(index, isHudHotbar = false) {
   const data = player.slots[index];
   if (data && ITEMS[data.id]) {
     const item = ITEMS[data.id];
+    const iconSize = isHudHotbar ? 32 : 36;
     const iconCanvas = document.createElement('canvas');
-    iconCanvas.width = 30;
-    iconCanvas.height = 30;
+    iconCanvas.width = iconSize;
+    iconCanvas.height = iconSize;
     iconCanvas.className = 'slot-sprite';
-    drawItemSprite(iconCanvas.getContext('2d'), data.id, 30);
+    drawItemSprite(iconCanvas.getContext('2d'), data.id, iconSize);
     slot.appendChild(iconCanvas);
 
     const name = document.createElement('div');
@@ -793,13 +806,15 @@ function refreshInventoryUI() {
   }
 
   craftList.innerHTML = '';
-  const visibleRecipes = RECIPES.filter(r =>
-    invStation === 'workbench' ? true : r.station === 'hand'
-  );
+  const visibleRecipes = RECIPES.filter(r => {
+    if (invStation !== 'workbench' && r.station !== 'hand') return false;
+    if (craftCategory !== 'all' && r.category !== craftCategory) return false;
+    return true;
+  });
 
   visibleRecipes.sort((a, b) => {
-    if (invStation === 'workbench') {
-      if (a.station !== b.station) return a.station === 'workbench' ? -1 : 1;
+    if (invStation === 'workbench' && a.station !== b.station) {
+      return a.station === 'workbench' ? -1 : 1;
     }
     return 0;
   });
@@ -812,10 +827,10 @@ function refreshInventoryUI() {
     card.className = 'recipe-card ' + (canCraft ? 'craftable' : 'locked');
 
     const iconCanvas = document.createElement('canvas');
-    iconCanvas.width = 36;
-    iconCanvas.height = 36;
+    iconCanvas.width = 42;
+    iconCanvas.height = 42;
     iconCanvas.className = 'recipe-icon';
-    drawItemSprite(iconCanvas.getContext('2d'), r.output, 36);
+    drawItemSprite(iconCanvas.getContext('2d'), r.output, 42);
     card.appendChild(iconCanvas);
 
     const body = document.createElement('div');
@@ -835,9 +850,9 @@ function refreshInventoryUI() {
       pill.className = 'cost-pill ' + (have >= needed ? 'ok' : 'miss');
 
       const mini = document.createElement('canvas');
-      mini.width = 14;
-      mini.height = 14;
-      drawItemSprite(mini.getContext('2d'), matId, 14);
+      mini.width = 16;
+      mini.height = 16;
+      drawItemSprite(mini.getContext('2d'), matId, 16);
       pill.appendChild(mini);
 
       const txt = document.createElement('span');
@@ -868,8 +883,8 @@ function refreshInventoryUI() {
 }
 
 // ==================== EFFETS & COMBAT ====================
-function addFloatingText(x, y, text, color = '#fff') {
-  world.floatingTexts.push({ x, y, text, color, life: 1.0, maxLife: 1.0 });
+function addFloatingText(x, y, text, color = '#fff', small = false) {
+  world.floatingTexts.push({ x, y, text, color, small, life: small ? 0.75 : 1.0, maxLife: small ? 0.75 : 1.0 });
 }
 
 function addParticles(x, y, color, count = 6, upward = false) {
@@ -886,6 +901,11 @@ function addParticles(x, y, color, count = 6, upward = false) {
       maxLife: 0.65
     });
   }
+}
+
+function addFootprint(x, y, angle, isMob = false) {
+  if (world.footprints.length > 140) world.footprints.shift();
+  world.footprints.push({ x, y, angle, isMob, life: 4.5, maxLife: 4.5 });
 }
 
 function performAttack() {
@@ -913,10 +933,12 @@ function performAttack() {
   const hitX = player.x + Math.cos(player.angle) * reach;
   const hitY = player.y + Math.sin(player.angle) * reach;
 
-  // 1. Monstres (les zombies ne lachent plus de baies)
+  // 1. Monstres (impossible de taper a travers un mur ou une porte fermee)
   for (let i = world.mobs.length - 1; i >= 0; i--) {
     const mob = world.mobs[i];
     if (Math.hypot(mob.x - hitX, mob.y - hitY) < mob.radius + 24) {
+      if (hasWallBetween(world, player.x, player.y, mob.x, mob.y)) continue;
+
       let dmg = 10;
       if (held && (held.toolType === 'sword' || held.toolType === 'dagger')) {
         dmg = held.power;
@@ -925,6 +947,8 @@ function performAttack() {
       }
       mob.hp -= dmg;
       mob.hurtTimer = 0.14;
+      mob.aiState = 'chase';
+      mob.loseAggroTimer = 0;
       screenShake = Math.max(screenShake, isDagger ? 0.22 : 0.42);
       playSfx('hitMob');
 
@@ -947,10 +971,14 @@ function performAttack() {
     }
   }
 
-  // 2. Objets recoltables & constructions
+  // 2. Ressources naturelles uniquement (vos propres constructions sont protegees : utilisez X pour demonter)
   for (let i = world.objects.length - 1; i >= 0; i--) {
     const obj = world.objects[i];
+    if (PLAYER_STRUCTURES.has(obj.type)) continue;
+
     if (Math.hypot(obj.x - hitX, obj.y - hitY) < obj.radius + 22) {
+      if (hasWallBetween(world, player.x, player.y, obj.x, obj.y)) continue;
+
       if (obj.type === 'rock' && (!held || held.toolType !== 'pick')) {
         obj.shakeTimer = 0.12;
         playSfx('denied');
@@ -960,10 +988,9 @@ function performAttack() {
       }
 
       let dmg = 10;
-      const isWoodStruct = obj.type === 'tree' || obj.type === 'wood_wall' || obj.type === 'wood_door' || obj.type === 'workbench' || obj.type === 'bed';
       if (held && held.type === 'tool') {
         if (held.toolType === 'dagger' && obj.type === 'bush') dmg = held.bushPower || 25;
-        else if (held.toolType === 'axe' && isWoodStruct) dmg = held.power;
+        else if (held.toolType === 'axe' && obj.type === 'tree') dmg = held.power;
         else if (held.toolType === 'pick' && obj.type === 'rock') dmg = held.power;
         else dmg = 12;
       }
@@ -989,14 +1016,6 @@ function performAttack() {
           addFloatingText(obj.x, obj.y - 34, '+1 Silex', '#a4b0be');
         }
 
-        if (obj.type === 'bed' && player.spawnBedId === obj.id) {
-          player.spawnBedId = null;
-          const startPos = (MAP_SIZE / 2) * TILE_SIZE;
-          player.spawnX = startPos;
-          player.spawnY = startPos;
-          addFloatingText(obj.x, obj.y - 34, 'Spawn lit reinitialise', '#ff7675');
-        }
-
         world.objects.splice(i, 1);
         zombieFlowField = null;
       }
@@ -1007,7 +1026,7 @@ function performAttack() {
   playSfx(isDagger ? 'dagger' : 'slash');
 }
 
-// ==================== CONSTRUCTION, DEMONTAGE & INTERACTIONS ====================
+// ==================== CONSTRUCTION, DEMONTAGE (X) & INTERACTIONS ====================
 function getBuildPreview() {
   const itemId = player.heldItemId;
   if (!itemId) return null;
@@ -1026,9 +1045,14 @@ function getBuildPreview() {
 
   let valid = inRange && notWater;
   if (item.layer === 'floor') {
-    valid = valid && !world.floors[key];
+    const existing = world.floors[key];
+    const exType = existing ? (typeof existing === 'string' ? existing : existing.type) : null;
+    // Autorise aussi d'ameliorer un sol en bois en sol en pierre
+    valid = valid && (!exType || (exType === 'wood_floor' && item.placeType === 'stone_floor'));
   } else if (item.layer === 'roof') {
-    valid = valid && !world.roofs[key];
+    const existing = world.roofs[key];
+    const exType = existing ? (typeof existing === 'string' ? existing : existing.type) : null;
+    valid = valid && (!exType || (exType === 'wood_roof' && item.placeType === 'stone_roof'));
   } else {
     const notOnPlayer = item.placeType === 'bed' ? true : Math.hypot(cx - player.x, cy - player.y) >= 28;
     const tileFree = !world.objects.some(o => o.gx === gx && o.gy === gy);
@@ -1045,11 +1069,12 @@ function getBuildPreview() {
   };
 }
 
-function dismantleTileUnderMouse() {
+// Touche X : demonte et restocke n'importe quelle construction du joueur sous la souris
+function dismantleUnderMouse() {
   if (isDead || paused || invOpen || activeCorpse) return;
   const wm = screenToWorld(mouse.x, mouse.y);
-  if (Math.hypot(wm.x - player.x, wm.y - player.y) > 145) {
-    addFloatingText(player.x, player.y - 24, 'Trop loin', '#ff7675');
+  if (Math.hypot(wm.x - player.x, wm.y - player.y) > 155) {
+    addFloatingText(player.x, player.y - 24, 'Trop loin', '#ff7675', true);
     return;
   }
   const gx = Math.floor(wm.x / TILE_SIZE);
@@ -1058,26 +1083,57 @@ function dismantleTileUnderMouse() {
   const cx = gx * TILE_SIZE + TILE_SIZE / 2;
   const cy = gy * TILE_SIZE + TILE_SIZE / 2;
 
+  // 1. Structure objet (mur, porte, etabli, lit, feu)
+  const objIdx = world.objects.findIndex(o => o.gx === gx && o.gy === gy && PLAYER_STRUCTURES.has(o.type));
+  if (objIdx !== -1) {
+    const obj = world.objects[objIdx];
+    addItem(obj.drop, obj.dropAmount);
+    if (obj.type === 'bed' && player.spawnBedId === obj.id) {
+      player.spawnBedId = null;
+      player.spawnX = world.spawnX;
+      player.spawnY = world.spawnY;
+    }
+    world.objects.splice(objIdx, 1);
+    zombieFlowField = null;
+    playSfx(obj.type.startsWith('stone') ? 'stone' : 'wood');
+    addParticles(cx, cy, ITEMS[obj.drop]?.color || '#8b5a2b', 7);
+    addFloatingText(cx, cy - 14, `+1 ${ITEMS[obj.drop].name}`, '#ffeaa7');
+    return;
+  }
+
+  // 2. Toit
   if (world.roofs[key]) {
+    const rf = world.roofs[key];
+    const rType = typeof rf === 'string' ? rf : rf.type;
     delete world.roofs[key];
-    addItem('wood_roof', 1);
-    playSfx('wood');
-    addParticles(cx, cy, '#7a4224', 7);
-    addFloatingText(cx, cy - 12, '+1 Toit Bois', '#ffeaa7');
-  } else if (world.floors[key]) {
+    addItem(rType, 1);
+    playSfx(rType === 'stone_roof' ? 'stone' : 'wood');
+    addParticles(cx, cy, ITEMS[rType].color, 7);
+    addFloatingText(cx, cy - 12, `+1 ${ITEMS[rType].name}`, '#ffeaa7');
+    return;
+  }
+
+  // 3. Sol
+  if (world.floors[key]) {
+    const fl = world.floors[key];
+    const fType = typeof fl === 'string' ? fl : fl.type;
     delete world.floors[key];
-    addItem('wood_floor', 1);
-    playSfx('wood');
-    addParticles(cx, cy, '#996a3d', 7);
-    addFloatingText(cx, cy - 12, '+1 Sol Bois', '#ffeaa7');
+    addItem(fType, 1);
+    playSfx(fType === 'stone_floor' ? 'stone' : 'wood');
+    addParticles(cx, cy, ITEMS[fType].color, 7);
+    addFloatingText(cx, cy - 12, `+1 ${ITEMS[fType].name}`, '#ffeaa7');
   }
 }
 
 function useSelectedItem(allowBedClick = false) {
   if (isDead || paused || mode !== 'playing' || invOpen || activeCorpse) return;
 
-  // Clic droit directement sur un Lit pose -> definir le point de spawn
-  if (allowBedClick) {
+  const itemId = player.heldItemId;
+  const item = itemId ? ITEMS[itemId] : null;
+  const nearWater = isNearWater(world, player.x, player.y);
+
+  // Priorite au Lit UNIQUEMENT si on ne tient pas une construction (evite le bug sol/toit sur un lit)
+  if (allowBedClick && (!item || item.type !== 'placeable')) {
     const wm = screenToWorld(mouse.x, mouse.y);
     const bed = findBedAtPoint(world, wm.x, wm.y, player.x, player.y);
     if (bed) {
@@ -1091,10 +1147,6 @@ function useSelectedItem(allowBedClick = false) {
       return;
     }
   }
-
-  const itemId = player.heldItemId;
-  const item = itemId ? ITEMS[itemId] : null;
-  const nearWater = isNearWater(world, player.x, player.y);
 
   // 1. Gourde vide pres de l'eau
   if (item && item.type === 'canteen_empty') {
@@ -1140,21 +1192,33 @@ function useSelectedItem(allowBedClick = false) {
     const preview = getBuildPreview();
     if (preview && preview.valid) {
       if (preview.layer === 'floor') {
-        world.floors[preview.key] = preview.placeType;
+        const old = world.floors[preview.key];
+        if (old) {
+          const oldType = typeof old === 'string' ? old : old.type;
+          addItem(oldType, 1);
+        }
+        const hp = item.hp || 100;
+        world.floors[preview.key] = { type: preview.placeType, hp, maxHp: hp };
       } else if (preview.layer === 'roof') {
-        world.roofs[preview.key] = preview.placeType;
+        const old = world.roofs[preview.key];
+        if (old) {
+          const oldType = typeof old === 'string' ? old : old.type;
+          addItem(oldType, 1);
+        }
+        const hp = item.hp || 100;
+        world.roofs[preview.key] = { type: preview.placeType, hp, maxHp: hp };
       } else {
         const newObj = makeObject(preview.placeType, preview.gx, preview.gy);
         if (newObj) world.objects.push(newObj);
       }
       consumeItem(itemId, 1, player.selectedSlot);
-      playSfx('place');
+      playSfx(preview.placeType.startsWith('stone') ? 'stone' : 'place');
       addParticles(preview.cx, preview.cy, preview.color, 9);
       screenShake = Math.max(screenShake, 0.2);
       zombieFlowField = null;
     } else {
       playSfx('denied');
-      addFloatingText(player.x, player.y - 24, 'Placement impossible', '#ff7675');
+      addFloatingText(player.x, player.y - 24, 'Placement impossible', '#ff7675', true);
     }
     return;
   }
@@ -1168,7 +1232,6 @@ function useSelectedItem(allowBedClick = false) {
   }
 }
 
-// Touche E : dediee aux interactions (Cadavre, Etabli, Porte, Eau) — ne pose jamais de construction
 function handleInteractKey() {
   if (isDead || paused || mode !== 'playing') return;
   if (invOpen) { closeInventory(); return; }
@@ -1184,17 +1247,27 @@ function handleInteractKey() {
       openInventory('workbench');
       return;
     }
-    if (near.kind === 'wood_door') {
-      near.ref.open = !near.ref.open;
-      near.ref.solid = !near.ref.open;
+    if (near.kind === 'door') {
+      const door = near.ref;
+      // Si on essaie de FERMER la porte, verifier que personne n'est dans l'encadrement
+      if (door.open) {
+        const playerBlocking = Math.hypot(player.x - door.x, player.y - door.y) < (player.radius + door.radius + 4);
+        const mobBlocking = world.mobs.some(m => Math.hypot(m.x - door.x, m.y - door.y) < (m.radius + door.radius + 2));
+        if (playerBlocking || mobBlocking) {
+          // Message tres discret et SANS aucun bruit
+          addFloatingText(door.x, door.y - 22, 'Passage bloque', '#cbb9a8', true);
+          return;
+        }
+      }
+      door.open = !door.open;
+      door.solid = !door.open;
       playSfx('door');
-      addParticles(near.ref.x, near.ref.y, '#8a582b', 4);
+      addParticles(door.x, door.y, door.type === 'stone_door' ? '#7f8c8d' : '#8a582b', 4);
       zombieFlowField = null;
       return;
     }
   }
 
-  // Boire / remplir gourde pres de l'eau avec E
   if (isNearWater(world, player.x, player.y)) {
     const itemId = player.heldItemId;
     if (itemId === 'canteen_empty') {
@@ -1215,24 +1288,21 @@ function handleInteractKey() {
 // ==================== BOUCLE PRINCIPALE ====================
 function update(dt, now) {
   if (mode === 'menu') {
-    const center = (MAP_SIZE / 2) * TILE_SIZE;
     camera.zoom = 1.25;
-    camera.x = center + Math.cos(now * 0.00025) * 200;
-    camera.y = center + Math.sin(now * 0.0002) * 150;
+    camera.x = world.spawnX + Math.cos(now * 0.00025) * 200;
+    camera.y = world.spawnY + Math.sin(now * 0.0002) * 150;
     drawLogoEmblem(logoCanvas, now);
     return;
   }
 
   if (isDead || paused) return;
 
-  // Auto-save toutes les 10s
   autosaveTimer += dt;
   if (autosaveTimer >= 10) {
     autosaveTimer = 0;
     saveGame();
   }
 
-  // Cycle Jour / Nuit (~95s)
   timeOfDay += dt / 95;
   if (timeOfDay >= 1) {
     timeOfDay -= 1;
@@ -1256,10 +1326,26 @@ function update(dt, now) {
       const len = Math.hypot(dx, dy);
       dx /= len;
       dy /= len;
+      const oldX = player.x;
+      const oldY = player.y;
       const nx = player.x + dx * player.speed * dt;
       const ny = player.y + dy * player.speed * dt;
       if (!isBlocked(world, nx, player.y, player.radius)) player.x = nx;
       if (!isBlocked(world, player.x, ny, player.radius)) player.y = ny;
+
+      const movedDist = Math.hypot(player.x - oldX, player.y - oldY);
+      if (movedDist > 0.1) {
+        player.stepDist += movedDist;
+        const pKey = `${Math.floor(player.x / TILE_SIZE)},${Math.floor(player.y / TILE_SIZE)}`;
+        if (player.stepDist >= 16 && getTileAt(world, player.x, player.y) === 1 && !world.floors[pKey]) {
+          player.stepDist = 0;
+          player.stepSide *= -1;
+          const moveAng = Math.atan2(dy, dx);
+          const sideX = Math.cos(moveAng + Math.PI / 2) * 4 * player.stepSide;
+          const sideY = Math.sin(moveAng + Math.PI / 2) * 4 * player.stepSide;
+          addFootprint(player.x + sideX, player.y + sideY + 6, moveAng, false);
+        }
+      }
     }
 
     const wm = screenToWorld(mouse.x, mouse.y);
@@ -1288,7 +1374,7 @@ function update(dt, now) {
   const targetZoom = underRoof ? INDOOR_ZOOM : BASE_ZOOM;
   camera.zoom += (targetZoom - camera.zoom) * Math.min(1, dt * 5.5);
 
-  // Faim, Soif, Vie & Alertes critiques
+  // Faim, Soif, Vie & Alertes
   player.hunger = Math.max(0, player.hunger - dt * 0.65);
   player.thirst = Math.max(0, player.thirst - dt * 0.95);
   if (player.hunger === 0) player.hp = Math.max(0, player.hp - dt * 3.5);
@@ -1306,7 +1392,10 @@ function update(dt, now) {
   // Prompt contextuel
   if (!uiBusy) {
     const wm = screenToWorld(mouse.x, mouse.y);
-    const hoverBed = findBedAtPoint(world, wm.x, wm.y, player.x, player.y);
+    const heldItem = player.heldItemId ? ITEMS[player.heldItemId] : null;
+    const hoverBed = (!heldItem || heldItem.type !== 'placeable')
+      ? findBedAtPoint(world, wm.x, wm.y, player.x, player.y)
+      : null;
     const near = findNearestInteractable(world, player.x, player.y, 74);
     const nearWater = isNearWater(world, player.x, player.y);
 
@@ -1319,7 +1408,7 @@ function update(dt, now) {
     } else if (near && near.kind === 'workbench') {
       contextPrompt.textContent = 'E : Ouvrir l Etabli';
       contextPrompt.classList.remove('hidden');
-    } else if (near && near.kind === 'wood_door') {
+    } else if (near && near.kind === 'door') {
       contextPrompt.textContent = near.ref.open ? 'E : Fermer la porte' : 'E : Ouvrir la porte';
       contextPrompt.classList.remove('hidden');
     } else if (nearWater) {
@@ -1334,7 +1423,7 @@ function update(dt, now) {
     contextPrompt.classList.add('hidden');
   }
 
-  // Mort du joueur -> creation du cadavre avec tout son stuff
+  // Mort du joueur
   if (player.hp <= 0) {
     isDead = true;
     closeInventory();
@@ -1362,12 +1451,12 @@ function update(dt, now) {
   }
   if (emberTimer <= 0) emberTimer = 0.16;
 
-  // Monstres nocturnes + Pathfinding intelligent
+  // ==================== IA ZOMBIES : SPAWN HORS CAMERA, ERRANCE, DETECTION, SIEGE ====================
   if (isNight) {
     spawnTimer -= dt;
-    if (spawnTimer <= 0 && world.mobs.length < 8) {
-      spawnMob(world, player);
-      spawnTimer = 4.5;
+    if (spawnTimer <= 0 && world.mobs.length < 14) {
+      spawnMobOffCamera(world, camera, canvas.width, canvas.height);
+      spawnTimer = 3.2;
     }
   } else {
     for (let i = world.mobs.length - 1; i >= 0; i--) {
@@ -1376,62 +1465,131 @@ function update(dt, now) {
     }
   }
 
-  if (world.mobs.length > 0) {
+  const anyChasing = world.mobs.some(m => m.aiState === 'chase');
+  if (anyChasing) {
     pathTimer -= dt;
     if (pathTimer <= 0 || !zombieFlowField) {
-      zombieFlowField = computeZombieFlowField(world, player.x, player.y, 20);
-      pathTimer = 0.32;
+      zombieFlowField = computeZombieFlowField(world, player.x, player.y, 22);
+      pathTimer = 0.34;
     }
   }
+
+  const VISION_RANGE = 250;
+  const LOSE_RANGE = 420;
 
   for (const mob of world.mobs) {
     if (mob.hurtTimer > 0) mob.hurtTimer -= dt;
     if (mob.attackCooldown > 0) mob.attackCooldown -= dt;
 
-    const dist = Math.hypot(player.x - mob.x, player.y - mob.y);
-    if (dist > 23) {
-      const moveAngle = getFlowDirection(world, zombieFlowField, mob.x, mob.y, player.x, player.y);
-      mob.angle = moveAngle;
+    const oldMx = mob.x;
+    const oldMy = mob.y;
+    const distToPlayer = Math.hypot(player.x - mob.x, player.y - mob.y);
 
-      const step = mob.speed * dt;
-      const nx = mob.x + Math.cos(moveAngle) * step;
-      const ny = mob.y + Math.sin(moveAngle) * step;
+    // Detection visuelle (ou perte d'aggro si le joueur s'enfuit tres loin)
+    if (mob.aiState !== 'chase') {
+      if (distToPlayer < VISION_RANGE && !hasWallBetween(world, mob.x, mob.y, player.x, player.y)) {
+        mob.aiState = 'chase';
+        mob.loseAggroTimer = 0;
+      }
+    } else {
+      if (distToPlayer > LOSE_RANGE) {
+        mob.loseAggroTimer = (mob.loseAggroTimer || 0) + dt;
+        if (mob.loseAggroTimer > 4) {
+          mob.aiState = 'wander';
+          mob.loseAggroTimer = 0;
+        }
+      } else {
+        mob.loseAggroTimer = 0;
+      }
+    }
 
-      let moved = false;
-      if (!isBlocked(world, nx, mob.y, mob.radius)) {
+    if (mob.aiState !== 'chase') {
+      // Errance libre sur la map
+      mob.wanderTimer = (mob.wanderTimer || 0) - dt;
+      if (mob.wanderTimer <= 0) {
+        mob.wanderAngle = Math.random() * Math.PI * 2;
+        mob.wanderTimer = 1.8 + Math.random() * 3.0;
+      }
+      const step = (mob.wanderSpeed || 40) * dt;
+      const nx = mob.x + Math.cos(mob.wanderAngle) * step;
+      const ny = mob.y + Math.sin(mob.wanderAngle) * step;
+      if (!isBlocked(world, nx, ny, mob.radius)) {
         mob.x = nx;
-        moved = true;
-      }
-      if (!isBlocked(world, mob.x, ny, mob.radius)) {
         mob.y = ny;
-        moved = true;
+        mob.angle = mob.wanderAngle;
+      } else {
+        mob.wanderAngle += Math.PI * 0.6 + (Math.random() - 0.5) * 0.8;
+        mob.wanderTimer = 1.2;
       }
+    } else {
+      // Poursuite ou Siege de batiment
+      const canHitPlayerDirectly = distToPlayer <= 26 && !hasWallBetween(world, mob.x, mob.y, player.x, player.y);
 
-      // Contournement d'appoint si frole un coin
-      if (!moved) {
-        for (const offset of [0.65, -0.65, 1.25, -1.25]) {
-          const alt = moveAngle + offset;
-          const ax = mob.x + Math.cos(alt) * step;
-          const ay = mob.y + Math.sin(alt) * step;
-          if (!isBlocked(world, ax, ay, mob.radius)) {
-            mob.x = ax;
-            mob.y = ay;
-            mob.angle = alt;
-            break;
+      if (canHitPlayerDirectly) {
+        mob.angle = Math.atan2(player.y - mob.y, player.x - mob.x);
+        if (mob.attackCooldown <= 0) {
+          player.hp = Math.max(0, player.hp - 12);
+          player.hurtTimer = 0.22;
+          screenShake = Math.max(screenShake, 0.55);
+          mob.attackCooldown = 1.0;
+          playSfx('hurt');
+          addFloatingText(player.x, player.y - 20, '-12', '#ff7675');
+        }
+      } else {
+        const flow = getFlowDirection(world, zombieFlowField, mob.x, mob.y, player.x, player.y);
+
+        if (flow.reachable) {
+          mob.angle = flow.angle;
+          moveMobSmart(mob, flow.angle, mob.speed * dt);
+        } else {
+          // Le joueur est enferme -> Siege (porte prioritaire, sinon mur)
+          const targetStruct = findSiegeTarget(world, mob.x, mob.y, player.x, player.y);
+          if (targetStruct) {
+            const dStruct = Math.hypot(targetStruct.x - mob.x, targetStruct.y - mob.y);
+            const angStruct = Math.atan2(targetStruct.y - mob.y, targetStruct.x - mob.x);
+            mob.angle = angStruct;
+
+            if (dStruct <= mob.radius + targetStruct.radius + 10) {
+              if (mob.attackCooldown <= 0) {
+                mob.attackCooldown = 1.05;
+                targetStruct.hp -= 14;
+                targetStruct.shakeTimer = 0.18;
+                playSfx('siege');
+                const pCol = targetStruct.type.startsWith('stone') ? '#95a5a6' : '#8b5a2b';
+                addParticles(targetStruct.x, targetStruct.y, pCol, 6);
+
+                if (targetStruct.hp <= 0) {
+                  const idx = world.objects.indexOf(targetStruct);
+                  if (idx !== -1) world.objects.splice(idx, 1);
+                  addParticles(targetStruct.x, targetStruct.y, pCol, 14);
+                  zombieFlowField = null;
+                }
+              }
+            } else {
+              moveMobSmart(mob, angStruct, mob.speed * dt);
+            }
           }
         }
       }
-    } else if (mob.attackCooldown <= 0) {
-      player.hp = Math.max(0, player.hp - 12);
-      player.hurtTimer = 0.22;
-      screenShake = Math.max(screenShake, 0.55);
-      mob.attackCooldown = 1.0;
-      playSfx('hurt');
-      addFloatingText(player.x, player.y - 20, '-12', '#ff7675');
+    }
+
+    // Traces de pas des zombies dans le sable
+    const mobMoved = Math.hypot(mob.x - oldMx, mob.y - oldMy);
+    if (mobMoved > 0.1) {
+      mob.stepDist = (mob.stepDist || 0) + mobMoved;
+      const mKey = `${Math.floor(mob.x / TILE_SIZE)},${Math.floor(mob.y / TILE_SIZE)}`;
+      if (mob.stepDist >= 20 && getTileAt(world, mob.x, mob.y) === 1 && !world.floors[mKey]) {
+        mob.stepDist = 0;
+        addFootprint(mob.x, mob.y + 6, mob.angle, true);
+      }
     }
   }
 
-  // Arcs, particules, textes
+  // Traces de pas, arcs, particules, textes
+  for (let i = world.footprints.length - 1; i >= 0; i--) {
+    world.footprints[i].life -= dt;
+    if (world.footprints[i].life <= 0) world.footprints.splice(i, 1);
+  }
   for (let i = world.slashes.length - 1; i >= 0; i--) {
     world.slashes[i].life -= dt;
     if (world.slashes[i].life <= 0) world.slashes.splice(i, 1);
@@ -1445,21 +1603,46 @@ function update(dt, now) {
   }
   for (let i = world.floatingTexts.length - 1; i >= 0; i--) {
     const ft = world.floatingTexts[i];
-    ft.y -= 28 * dt;
+    ft.y -= 26 * dt;
     ft.life -= dt;
     if (ft.life <= 0) world.floatingTexts.splice(i, 1);
   }
 
-  // Camera fluide
   camera.x += (player.x - camera.x) * Math.min(1, dt * 8);
   camera.y += (player.y - camera.y) * Math.min(1, dt * 8);
 
-  // Minimap mise a jour a 10 FPS pour zero impact perf
   if (showMinimap) {
     minimapTimer -= dt;
     if (minimapTimer <= 0) {
       renderMinimap(minimapCanvas, world, player);
       minimapTimer = 0.1;
+    }
+  }
+}
+
+function moveMobSmart(mob, moveAngle, step) {
+  const nx = mob.x + Math.cos(moveAngle) * step;
+  const ny = mob.y + Math.sin(moveAngle) * step;
+  let moved = false;
+  if (!isBlocked(world, nx, mob.y, mob.radius)) {
+    mob.x = nx;
+    moved = true;
+  }
+  if (!isBlocked(world, mob.x, ny, mob.radius)) {
+    mob.y = ny;
+    moved = true;
+  }
+  if (!moved) {
+    for (const offset of [0.65, -0.65, 1.25, -1.25]) {
+      const alt = moveAngle + offset;
+      const ax = mob.x + Math.cos(alt) * step;
+      const ay = mob.y + Math.sin(alt) * step;
+      if (!isBlocked(world, ax, ay, mob.radius)) {
+        mob.x = ax;
+        mob.y = ay;
+        mob.angle = alt;
+        return;
+      }
     }
   }
 }
@@ -1495,15 +1678,13 @@ window.addEventListener('keydown', e => {
     return;
   }
 
-  // C pour poser une construction ou utiliser l'objet en main
   if (e.code === 'KeyC') {
     useSelectedItem(false);
     return;
   }
 
-  // X pour demonter un sol ou toit mal pose
   if (e.code === 'KeyX') {
-    dismantleTileUnderMouse();
+    dismantleUnderMouse();
     return;
   }
 
@@ -1536,6 +1717,16 @@ canvas.addEventListener('wheel', e => {
   refreshInventoryUI();
 });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+// Onglets categories craft
+document.querySelectorAll('.craft-tab').forEach(btn => {
+  btn.onclick = () => {
+    craftCategory = btn.dataset.cat;
+    document.querySelectorAll('.craft-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    refreshInventoryUI();
+  };
+});
 
 // Boutons UI
 btnContinue.onclick = () => {
@@ -1608,7 +1799,7 @@ function loop(now) {
     isMenu: mode === 'menu',
     activeRoofKeys,
     roofAlpha,
-    holdingRoof: player.heldItemId === 'wood_roof'
+    holdingRoof: player.heldItemId === 'wood_roof' || player.heldItemId === 'stone_roof'
   });
   requestAnimationFrame(loop);
 }

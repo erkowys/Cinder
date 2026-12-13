@@ -149,7 +149,7 @@ body {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(10, 7, 5, 0.72);
+  background: rgba(10, 7, 5, 0.74);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -157,16 +157,16 @@ body {
 }
 
 .modal-box {
-  width: 500px;
+  width: 540px;
   max-width: 92vw;
-  max-height: 82vh;
+  max-height: 84vh;
   display: flex;
   flex-direction: column;
   background: linear-gradient(180deg, #271d17 0%, #1a130f 100%);
   border: 3px solid #634733;
   box-shadow: inset 0 0 0 2px #36251a, 0 16px 40px rgba(0, 0, 0, 0.8);
   border-radius: 8px;
-  padding: 16px;
+  padding: 18px;
 }
 
 .panel-header {
@@ -174,29 +174,30 @@ body {
   justify-content: space-between;
   align-items: center;
   font-weight: 800;
-  font-size: 14px;
+  font-size: 16px;
   letter-spacing: 1.5px;
   color: #f5c378;
   padding-bottom: 10px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   border-bottom: 2px solid #402d21;
 }
 
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
 .close-btn {
   background: #7a291f;
   color: #fff;
   border: 1px solid #b54535;
-  width: 28px;
-  height: 28px;
-  border-radius: 4px;
+  width: 30px;
+  height: 30px;
+  border-radius: 5px;
   cursor: pointer;
   font-weight: 800;
+  font-size: 13px;
 }
 
 .close-btn:hover {
@@ -387,9 +388,10 @@ body {
 .minimap-label {
   font-size: 9px;
   font-weight: 800;
-  letter-spacing: 1.5px;
+  letter-spacing: 1.2px;
   color: #b59d86;
   margin-top: 4px;
+  text-transform: uppercase;
 }
 
 #context-prompt {
@@ -443,11 +445,11 @@ body {
 }
 
 .slot {
-  width: 66px;
-  height: 60px;
+  width: 68px;
+  height: 62px;
   background: linear-gradient(180deg, #2b2019 0%, #1f1712 100%);
   border: 2px solid #4f3929;
-  border-radius: 5px;
+  border-radius: 6px;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -458,7 +460,7 @@ body {
 }
 
 .slot:hover {
-  border-color: #8f684b;
+  border-color: #9e7353;
 }
 
 .slot.active {
@@ -476,7 +478,7 @@ body {
 
 .slot-key {
   position: absolute;
-  top: 2px;
+  top: 3px;
   left: 5px;
   font-size: 10px;
   font-weight: 700;
@@ -489,11 +491,11 @@ body {
 }
 
 .slot-name {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   text-align: center;
   color: #e6d8ca;
-  max-width: 60px;
+  max-width: 64px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -503,29 +505,28 @@ body {
   position: absolute;
   bottom: 2px;
   right: 5px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   color: #fff6eb;
   text-shadow: 1px 1px 0 #120c08;
 }
 
-/* ==================== INVENTAIRE + CRAFT ==================== */
+/* ==================== FENETRE INVENTAIRE + CRAFT (AGRANDIE) ==================== */
 #inventory-window {
-  width: 830px;
-  max-width: 95vw;
-  max-height: 86vh;
+  width: min(1120px, 94vw);
+  height: min(740px, 88vh);
   display: flex;
   flex-direction: column;
   background: linear-gradient(180deg, #271d17 0%, #1a130f 100%);
   border: 3px solid #634733;
-  box-shadow: inset 0 0 0 2px #36251a, 0 20px 55px rgba(0, 0, 0, 0.85);
-  border-radius: 10px;
-  padding: 16px;
+  box-shadow: inset 0 0 0 2px #36251a, 0 22px 60px rgba(0, 0, 0, 0.88);
+  border-radius: 12px;
+  padding: 20px;
 }
 
 .inv-columns {
   display: flex;
-  gap: 16px;
+  gap: 18px;
   min-height: 0;
   flex: 1;
 }
@@ -535,64 +536,107 @@ body {
   background: #1d1510;
   border: 2px solid #402d21;
   border-radius: 8px;
-  padding: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
 }
 
 .inv-right {
   flex: 1;
   display: flex;
   flex-direction: column;
-  min-width: 280px;
+  min-width: 360px;
+  min-height: 0;
   background: #1d1510;
   border: 2px solid #402d21;
   border-radius: 8px;
-  padding: 12px;
-  max-height: 58vh;
+  padding: 16px;
 }
 
 .section-label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 1px;
-  color: #d4b08c;
-  margin-bottom: 8px;
+  color: #e0bd96;
+  margin-bottom: 10px;
 }
 
 .hint-inline {
   font-weight: 600;
-  font-size: 10px;
+  font-size: 11px;
   color: #8c7663;
   letter-spacing: 0;
-  margin-left: 4px;
+  margin-left: 6px;
 }
 
 .inv-grid {
   display: grid;
-  grid-template-columns: repeat(6, 62px);
-  gap: 6px;
+  grid-template-columns: repeat(6, 76px);
+  gap: 8px;
 }
 
 .inv-grid .slot {
-  width: 62px;
-  height: 58px;
+  width: 76px;
+  height: 74px;
+}
+
+.inv-grid .slot-name {
+  font-size: 10px;
+  max-width: 70px;
+}
+
+/* Onglets de categories de craft */
+.craft-top-bar {
+  margin-bottom: 10px;
+}
+
+.craft-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.craft-tab {
+  background: #2b2019;
+  color: #c7b4a1;
+  border: 1px solid #4f3929;
+  padding: 6px 12px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.1s ease, border-color 0.1s ease, color 0.1s ease;
+}
+
+.craft-tab:hover {
+  border-color: #9c7150;
+  color: #fff2de;
+}
+
+.craft-tab.active {
+  background: linear-gradient(180deg, #c75b24 0%, #8c3512 100%);
+  border-color: #f5a649;
+  color: #fff;
 }
 
 #craft-list {
   overflow-y: auto;
-  padding-right: 4px;
+  padding-right: 6px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 9px;
+  flex: 1;
 }
 
 .recipe-card {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   background: #261c16;
-  padding: 8px 10px;
-  border-radius: 6px;
-  border: 1px solid #473325;
+  padding: 11px 13px;
+  border-radius: 7px;
+  border: 2px solid #473325;
   cursor: pointer;
   transition: border-color 0.1s ease, background 0.1s ease;
 }
@@ -603,7 +647,7 @@ body {
 }
 
 .recipe-card.locked {
-  opacity: 0.6;
+  opacity: 0.62;
   cursor: not-allowed;
 }
 
@@ -611,7 +655,7 @@ body {
   flex-shrink: 0;
   background: #18120e;
   border: 1px solid #4a3526;
-  border-radius: 5px;
+  border-radius: 6px;
 }
 
 .recipe-body {
@@ -620,30 +664,30 @@ body {
 }
 
 .recipe-head strong {
-  font-size: 13px;
+  font-size: 14px;
   color: #f7e6d2;
 }
 
 .recipe-desc {
-  font-size: 10px;
-  color: #a89482;
-  margin-top: 2px;
+  font-size: 12px;
+  color: #b5a18f;
+  margin-top: 3px;
 }
 
 .recipe-costs {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 5px;
+  gap: 6px;
+  margin-top: 7px;
 }
 
 .cost-pill {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 6px;
+  gap: 5px;
+  padding: 3px 8px;
   border-radius: 4px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 800;
   background: #17110d;
   border: 1px solid #453123;
@@ -660,10 +704,10 @@ body {
 }
 
 .craft-tag {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 800;
-  padding: 4px 8px;
-  border-radius: 4px;
+  padding: 7px 12px;
+  border-radius: 5px;
   background: linear-gradient(180deg, #c75b24 0%, #8c3512 100%);
   color: #fff;
   border: 1px solid #eb9644;
@@ -678,13 +722,13 @@ body {
 
 /* ==================== CADAVRE ==================== */
 #corpse-window {
-  width: 446px;
+  width: 530px;
   max-width: 94vw;
   background: linear-gradient(180deg, #271d17 0%, #1a130f 100%);
   border: 3px solid #634733;
   box-shadow: inset 0 0 0 2px #36251a, 0 20px 55px rgba(0, 0, 0, 0.85);
   border-radius: 10px;
-  padding: 16px;
+  padding: 18px;
 }
 
 .corpse-footer {
@@ -756,7 +800,7 @@ body {
   position: fixed;
   pointer-events: none;
   z-index: 50;
-  max-width: 230px;
+  max-width: 240px;
   background: rgba(20, 14, 10, 0.96);
   border: 2px solid #8a6242;
   border-radius: 6px;

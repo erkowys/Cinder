@@ -1,4 +1,4 @@
-// Bruitages legers 100% generes par Web Audio API (aucun fichier externe)
+// Bruitages legers 100% generes par Web Audio API
 
 let audioCtx = null;
 let enabled = true;
@@ -81,6 +81,9 @@ export function playSfx(name) {
       break;
     case 'bed':
       playTone({ freq: 330, endFreq: 495, duration: 0.18, type: 'sine', gain: 0.11 });
+      break;
+    case 'siege':
+      playTone({ freq: 120, endFreq: 60, duration: 0.11, type: 'triangle', gain: 0.11 });
       break;
     case 'denied':
       playTone({ freq: 140, endFreq: 110, duration: 0.09, type: 'square', gain: 0.06 });

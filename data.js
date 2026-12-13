@@ -1,5 +1,11 @@
 export const TILE_SIZE = 48;
-export const MAP_SIZE = 72;
+export const MAP_SIZE = 76;
+
+export const PLAYER_STRUCTURES = new Set([
+  'workbench', 'bed', 'campfire',
+  'wood_wall', 'wood_door',
+  'stone_wall', 'stone_door'
+]);
 
 export const ITEMS = {
   // Ressources
@@ -19,7 +25,7 @@ export const ITEMS = {
     sortGroup: 4,
     maxStack: 64,
     color: '#7f8c8d',
-    info: 'Permet de forger des outils solides.'
+    info: 'Permet de forger des outils et fortifications solides.'
   },
   flint: {
     id: 'flint',
@@ -169,7 +175,7 @@ export const ITEMS = {
     info: 'Clic Droit ou C pour boire n importe ou.'
   },
 
-  // Constructions
+  // Constructions - Utilitaires
   workbench: {
     id: 'workbench',
     name: 'Etabli',
@@ -179,7 +185,7 @@ export const ITEMS = {
     sortGroup: 3,
     maxStack: 8,
     color: '#9e6838',
-    info: 'Poser avec C ou Clic Droit, ouvrir avec E.'
+    info: 'Poser avec C ou Clic Droit, ouvrir avec E, demonter avec X.'
   },
   bed: {
     id: 'bed',
@@ -190,51 +196,7 @@ export const ITEMS = {
     sortGroup: 3,
     maxStack: 4,
     color: '#b83b32',
-    info: 'Clic Droit sur le lit pose pour definir votre point de respawn.'
-  },
-  wood_wall: {
-    id: 'wood_wall',
-    name: 'Mur Bois',
-    type: 'placeable',
-    layer: 'object',
-    placeType: 'wood_wall',
-    sortGroup: 3,
-    maxStack: 64,
-    color: '#6e4720',
-    info: 'Bloque les monstres. Poser avec C ou Clic Droit.'
-  },
-  wood_door: {
-    id: 'wood_door',
-    name: 'Porte Bois',
-    type: 'placeable',
-    layer: 'object',
-    placeType: 'wood_door',
-    sortGroup: 3,
-    maxStack: 16,
-    color: '#8a582b',
-    info: 'Ouvrir et fermer avec E.'
-  },
-  wood_floor: {
-    id: 'wood_floor',
-    name: 'Sol Bois',
-    type: 'placeable',
-    layer: 'floor',
-    placeType: 'wood_floor',
-    sortGroup: 3,
-    maxStack: 64,
-    color: '#996a3d',
-    info: 'Plancher d interieur. X pour demonter.'
-  },
-  wood_roof: {
-    id: 'wood_roof',
-    name: 'Toit Bois',
-    type: 'placeable',
-    layer: 'roof',
-    placeType: 'wood_roof',
-    sortGroup: 3,
-    maxStack: 64,
-    color: '#7a4224',
-    info: 'S efface quand vous entrez. X pour demonter.'
+    info: 'Clic Droit (mains libres ou outil) pour definir le spawn.'
   },
   campfire: {
     id: 'campfire',
@@ -246,22 +208,125 @@ export const ITEMS = {
     maxStack: 16,
     color: '#e67e22',
     info: 'Eclaire une large zone la nuit.'
+  },
+
+  // Constructions - Bois
+  wood_wall: {
+    id: 'wood_wall',
+    name: 'Mur Bois',
+    type: 'placeable',
+    layer: 'object',
+    placeType: 'wood_wall',
+    sortGroup: 3,
+    maxStack: 64,
+    hp: 110,
+    color: '#6e4720',
+    info: 'Resistance : 110 PV. Demonter avec X.'
+  },
+  wood_door: {
+    id: 'wood_door',
+    name: 'Porte Bois',
+    type: 'placeable',
+    layer: 'object',
+    placeType: 'wood_door',
+    sortGroup: 3,
+    maxStack: 16,
+    hp: 95,
+    color: '#8a582b',
+    info: 'Resistance : 95 PV. Ouvrir/fermer avec E.'
+  },
+  wood_floor: {
+    id: 'wood_floor',
+    name: 'Sol Bois',
+    type: 'placeable',
+    layer: 'floor',
+    placeType: 'wood_floor',
+    sortGroup: 3,
+    maxStack: 64,
+    hp: 100,
+    color: '#996a3d',
+    info: 'Plancher (100 PV). Protege le sol de votre base.'
+  },
+  wood_roof: {
+    id: 'wood_roof',
+    name: 'Toit Bois',
+    type: 'placeable',
+    layer: 'roof',
+    placeType: 'wood_roof',
+    sortGroup: 3,
+    maxStack: 64,
+    hp: 100,
+    color: '#7a4224',
+    info: 'Toiture (100 PV). S efface quand vous entrez.'
+  },
+
+  // Constructions - Pierre (Fortress)
+  stone_wall: {
+    id: 'stone_wall',
+    name: 'Mur Pierre',
+    type: 'placeable',
+    layer: 'object',
+    placeType: 'stone_wall',
+    sortGroup: 3,
+    maxStack: 64,
+    hp: 330,
+    color: '#737d85',
+    info: 'Fortification solide (330 PV). Resiste longtemps aux sieges.'
+  },
+  stone_door: {
+    id: 'stone_door',
+    name: 'Porte Pierre',
+    type: 'placeable',
+    layer: 'object',
+    placeType: 'stone_door',
+    sortGroup: 3,
+    maxStack: 16,
+    hp: 285,
+    color: '#636d75',
+    info: 'Porte blindee (285 PV). Ouvrir/fermer avec E.'
+  },
+  stone_floor: {
+    id: 'stone_floor',
+    name: 'Sol Pierre',
+    type: 'placeable',
+    layer: 'floor',
+    placeType: 'stone_floor',
+    sortGroup: 3,
+    maxStack: 64,
+    hp: 300,
+    color: '#6b747c',
+    info: 'Dallage renforce (300 PV). Pret contre les menaces souterraines.'
+  },
+  stone_roof: {
+    id: 'stone_roof',
+    name: 'Toit Pierre',
+    type: 'placeable',
+    layer: 'roof',
+    placeType: 'stone_roof',
+    sortGroup: 3,
+    maxStack: 64,
+    hp: 300,
+    color: '#576068',
+    info: 'Toit renforce (300 PV). Pret contre les menaces aeriennes.'
   }
 };
 
+// category: 'tools' | 'build' | 'survival'
 export const RECIPES = [
   // Craft a main nue
   {
     output: 'workbench',
     amount: 1,
     station: 'hand',
+    category: 'build',
     cost: { wood: 4 },
-    desc: 'Debloque les constructions et outils en pierre (E)'
+    desc: 'Debloque les constructions en bois/pierre et outils avances'
   },
   {
     output: 'wood_axe',
     amount: 1,
     station: 'hand',
+    category: 'tools',
     cost: { wood: 3 },
     desc: 'Coupe les arbres plus vite'
   },
@@ -269,6 +334,7 @@ export const RECIPES = [
     output: 'wood_pick',
     amount: 1,
     station: 'hand',
+    category: 'tools',
     cost: { wood: 3 },
     desc: 'Indispensable pour miner la pierre'
   },
@@ -276,22 +342,17 @@ export const RECIPES = [
     output: 'wood_sword',
     amount: 1,
     station: 'hand',
+    category: 'tools',
     cost: { wood: 3 },
     desc: 'Arme legere pour se defendre au debut'
   },
 
-  // Craft a l'Etabli
-  {
-    output: 'bed',
-    amount: 1,
-    station: 'workbench',
-    cost: { wood: 5, stone: 2 },
-    desc: 'Permet de definir votre point de respawn (Clic Droit)'
-  },
+  // Etabli - Outils & Armes
   {
     output: 'stone_axe',
     amount: 1,
     station: 'workbench',
+    category: 'tools',
     cost: { wood: 2, stone: 3 },
     desc: 'Abat les arbres tres rapidement'
   },
@@ -299,6 +360,7 @@ export const RECIPES = [
     output: 'stone_pick',
     amount: 1,
     station: 'workbench',
+    category: 'tools',
     cost: { wood: 2, stone: 3 },
     desc: 'Brise la pierre a grande vitesse'
   },
@@ -306,48 +368,33 @@ export const RECIPES = [
     output: 'stone_sword',
     amount: 1,
     station: 'workbench',
+    category: 'tools',
     cost: { wood: 2, stone: 3 },
-    desc: 'Gros degats contre les monstres'
+    desc: 'Gros degats contre les zombies'
   },
   {
     output: 'flint_dagger',
     amount: 1,
     station: 'workbench',
+    category: 'tools',
     cost: { wood: 1, flint: 2 },
     desc: 'Attaque fulgurante + recolte rapide des baies'
   },
+
+  // Etabli - Survie
   {
-    output: 'wood_wall',
+    output: 'bed',
     amount: 1,
     station: 'workbench',
-    cost: { wood: 2 },
-    desc: 'Mur solide pour batir votre abri'
-  },
-  {
-    output: 'wood_door',
-    amount: 1,
-    station: 'workbench',
-    cost: { wood: 3 },
-    desc: 'Ouvrir et fermer avec E'
-  },
-  {
-    output: 'wood_floor',
-    amount: 2,
-    station: 'workbench',
-    cost: { wood: 1 },
-    desc: 'Plancher en bois pour l interieur'
-  },
-  {
-    output: 'wood_roof',
-    amount: 2,
-    station: 'workbench',
-    cost: { wood: 1 },
-    desc: 'Couvre votre maison (s efface en entrant)'
+    category: 'survival',
+    cost: { wood: 5, stone: 2 },
+    desc: 'Permet de definir votre point de respawn (Clic Droit)'
   },
   {
     output: 'campfire',
     amount: 1,
     station: 'workbench',
+    category: 'survival',
     cost: { wood: 3, stone: 2 },
     desc: 'Eclaire une large zone la nuit'
   },
@@ -355,7 +402,76 @@ export const RECIPES = [
     output: 'canteen_empty',
     amount: 1,
     station: 'workbench',
+    category: 'survival',
     cost: { wood: 2, stone: 2 },
     desc: 'A remplir pres de l eau pour boire partout'
+  },
+
+  // Etabli - Constructions Bois
+  {
+    output: 'wood_wall',
+    amount: 1,
+    station: 'workbench',
+    category: 'build',
+    cost: { wood: 2 },
+    desc: 'Mur en bois (110 PV)'
+  },
+  {
+    output: 'wood_door',
+    amount: 1,
+    station: 'workbench',
+    category: 'build',
+    cost: { wood: 3 },
+    desc: 'Porte en bois (95 PV) - E pour ouvrir/fermer'
+  },
+  {
+    output: 'wood_floor',
+    amount: 2,
+    station: 'workbench',
+    category: 'build',
+    cost: { wood: 1 },
+    desc: 'Plancher en bois (100 PV)'
+  },
+  {
+    output: 'wood_roof',
+    amount: 2,
+    station: 'workbench',
+    category: 'build',
+    cost: { wood: 1 },
+    desc: 'Toit en bois (100 PV) - s efface en entrant'
+  },
+
+  // Etabli - Constructions Pierre (Fortress)
+  {
+    output: 'stone_wall',
+    amount: 1,
+    station: 'workbench',
+    category: 'build',
+    cost: { stone: 3 },
+    desc: 'Mur en pierre ultra resistant (330 PV)'
+  },
+  {
+    output: 'stone_door',
+    amount: 1,
+    station: 'workbench',
+    category: 'build',
+    cost: { stone: 3, wood: 1 },
+    desc: 'Porte en pierre renforcee (285 PV)'
+  },
+  {
+    output: 'stone_floor',
+    amount: 2,
+    station: 'workbench',
+    category: 'build',
+    cost: { stone: 2 },
+    desc: 'Dallage en pierre (300 PV) - protection souterraine'
+  },
+  {
+    output: 'stone_roof',
+    amount: 2,
+    station: 'workbench',
+    category: 'build',
+    cost: { stone: 2 },
+    desc: 'Toit en pierre (300 PV) - protection aerienne'
   }
 ];

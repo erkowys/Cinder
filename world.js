@@ -9,7 +9,64 @@ export function syncNextObjId(objects, corpses) {
   nextObjId = maxId;
 }
 
+// 5 profils de mondes bien distincts pour une vraie variete a chaque nouvelle partie
+const WORLD_PROFILES = [
+  {
+    name: 'Grands Lacs',
+    elevFreq: 0.075,
+    waterLevel: 0.39,
+    sandBand: 0.06,
+    forestThreshold: 0.54,
+    treeMul: 1.0,
+    rockMul: 1.0,
+    bushMul: 1.0
+  },
+  {
+    name: 'Archipel Sauvage',
+    elevFreq: 0.105,
+    waterLevel: 0.45,
+    sandBand: 0.085,
+    forestThreshold: 0.58,
+    treeMul: 0.85,
+    rockMul: 0.9,
+    bushMul: 1.15
+  },
+  {
+    name: 'Foret Profonde',
+    elevFreq: 0.07,
+    waterLevel: 0.30,
+    sandBand: 0.05,
+    forestThreshold: 0.43,
+    treeMul: 1.45,
+    rockMul: 0.75,
+    bushMul: 1.3
+  },
+  {
+    name: 'Terres Rocheuses',
+    elevFreq: 0.085,
+    waterLevel: 0.32,
+    sandBand: 0.055,
+    forestThreshold: 0.62,
+    treeMul: 0.72,
+    rockMul: 1.65,
+    bushMul: 0.85
+  },
+  {
+    name: 'Plaines Cotieres',
+    elevFreq: 0.065,
+    waterLevel: 0.36,
+    sandBand: 0.095,
+    forestThreshold: 0.60,
+    treeMul: 0.8,
+    rockMul: 1.05,
+    bushMul: 1.2
+  }
+];
+
 function makeNoise2D(seed) {
+  const ox = ((seed * 1664525) % 10000) / 13.7;
+  const oy = ((seed * 22695477) % 10000) / 11.3;
+
   function hash(ix, iy) {
     let n = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(seed, 1442695041);
     n = (n ^ (n >>> 13)) * 1274126177;
@@ -37,31 +94,40 @@ function makeNoise2D(seed) {
   }
 
   return function fbm(x, y) {
+    const px = x + ox;
+    const py = y + oy;
     return (
-      valueNoise(x, y) * 0.62 +
-      valueNoise(x * 2.05 + 17.3, y * 2.05 + 9.1) * 0.28 +
-      valueNoise(x * 4.1 + 3.7, y * 4.1 + 23.4) * 0.10
+      valueNoise(px, py) * 0.58 +
+      valueNoise(px * 2.07 + 19.3, py * 2.07 + 7.1) * 0.29 +
+      valueNoise(px * 4.15 + 5.7, py * 4.15 + 29.4) * 0.13
     );
   };
 }
 
 export function createWorld() {
-  const seed = Math.floor(Math.random() * 1000000000);
+  const seed = Math.floor(Math.random() * 2000000000) + Date.now() % 100000;
+  const profile = WORLD_PROFILES[Math.floor(Math.random() * WORLD_PROFILES.length)];
+
   const elevNoise = makeNoise2D(seed);
-  const forestNoise = makeNoise2D(seed + 7919);
-  const rockNoise = makeNoise2D(seed + 15485);
+  const warpNoise = makeNoise2D(seed + 4211);
+  const forestNoise = makeNoise2D(seed + 13337);
+  const rockNoise = makeNoise2D(seed + 27191);
 
   const tiles = [];
   const decor = [];
   const objects = [];
   const center = Math.floor(MAP_SIZE / 2);
 
+  // Position de spawn legerement decalee aleatoirement dans la zone centrale
+  const spawnGx = center + Math.floor((Math.random() - 0.5) * 14);
+  const spawnGy = center + Math.floor((Math.random() - 0.5) * 14);
+
   for (let y = 0; y < MAP_SIZE; y++) {
     const row = [];
     const decorRow = [];
     for (let x = 0; x < MAP_SIZE; x++) {
       const distEdge = Math.min(x, y, MAP_SIZE - 1 - x, MAP_SIZE - 1 - y);
-      const distCenter = Math.hypot(x - center, y - center);
+      const distSpawn = Math.hypot(x - spawnGx, y - spawnGy);
 
       let tile = 2;
       if (distEdge < 2) {
@@ -69,13 +135,22 @@ export function createWorld() {
       } else if (distEdge === 2) {
         tile = 1;
       } else {
-        let e = elevNoise(x * 0.085, y * 0.085);
-        if (distCenter < 6) e = Math.max(e, 0.50);
-        if (distEdge < 5) e -= (5 - distEdge) * 0.08;
+        // Domain warping pour casser toute symetrie et creer des cotes naturelles
+        const wx = (warpNoise(x * 0.06, y * 0.06) - 0.5) * 5.5;
+        const wy = (warpNoise(x * 0.06 + 31, y * 0.06 + 17) - 0.5) * 5.5;
+        let e = elevNoise((x + wx) * profile.elevFreq, (y + wy) * profile.elevFreq);
 
-        if (e < 0.34) tile = 0;
-        else if (e < 0.41) tile = 1;
-        else if (forestNoise(x * 0.11, y * 0.11) > 0.56) tile = 3;
+        // Clairiere sure au spawn
+        if (distSpawn < 5.5) {
+          e = Math.max(e, profile.waterLevel + profile.sandBand + 0.12);
+        }
+        if (distEdge < 5) {
+          e -= (5 - distEdge) * 0.09;
+        }
+
+        if (e < profile.waterLevel) tile = 0;
+        else if (e < profile.waterLevel + profile.sandBand) tile = 1;
+        else if (forestNoise(x * 0.10, y * 0.10) > profile.forestThreshold) tile = 3;
         else tile = 2;
       }
       row.push(tile);
@@ -87,7 +162,7 @@ export function createWorld() {
           ox: (Math.random() - 0.5) * 24,
           oy: (Math.random() - 0.5) * 24
         });
-      } else if (tile === 1 && r < 0.15) {
+      } else if (tile === 1 && r < 0.16) {
         decorRow.push({
           kind: 'pebble',
           ox: (Math.random() - 0.5) * 24,
@@ -103,19 +178,19 @@ export function createWorld() {
 
   for (let y = 3; y < MAP_SIZE - 3; y++) {
     for (let x = 3; x < MAP_SIZE - 3; x++) {
-      const distCenter = Math.hypot(x - center, y - center);
-      if (distCenter < 3.4) continue;
+      const distSpawn = Math.hypot(x - spawnGx, y - spawnGy);
+      if (distSpawn < 3.4) continue;
 
       const tile = tiles[y][x];
       if (tile !== 2 && tile !== 3) continue;
 
-      const fVal = forestNoise(x * 0.11, y * 0.11);
-      const rVal = rockNoise(x * 0.13, y * 0.13);
+      const fVal = forestNoise(x * 0.10, y * 0.10);
+      const rVal = rockNoise(x * 0.12, y * 0.12);
       const roll = Math.random();
 
-      const treeChance = tile === 3 ? 0.16 : (fVal > 0.48 ? 0.075 : 0.035);
-      const rockChance = rVal > 0.60 ? 0.12 : 0.025;
-      const bushChance = tile === 3 ? 0.035 : 0.022;
+      const treeChance = (tile === 3 ? 0.155 : (fVal > 0.46 ? 0.07 : 0.032)) * profile.treeMul;
+      const rockChance = (rVal > 0.58 ? 0.115 : 0.024) * profile.rockMul;
+      const bushChance = (tile === 3 ? 0.032 : 0.022) * profile.bushMul;
 
       if (roll < treeChance) {
         objects.push(makeObject('tree', x, y));
@@ -129,13 +204,17 @@ export function createWorld() {
 
   return {
     seed,
+    profileName: profile.name,
+    spawnX: spawnGx * TILE_SIZE + TILE_SIZE / 2,
+    spawnY: spawnGy * TILE_SIZE + TILE_SIZE / 2,
     tiles,
     decor,
-    floors: {},
-    roofs: {},
+    floors: {},     // "gx,gy" -> { type, hp, maxHp }
+    roofs: {},      // "gx,gy" -> { type, hp, maxHp }
     objects,
     corpses: [],
     mobs: [],
+    footprints: [],
     particles: [],
     slashes: [],
     floatingTexts: []
@@ -158,8 +237,14 @@ export function makeObject(type, gx, gy) {
   if (type === 'wood_wall') {
     return { id: nextObjId++, type, gx, gy, x, y, hp: 110, maxHp: 110, radius: 22, solid: true, drop: 'wood_wall', dropAmount: 1, shakeTimer: 0 };
   }
+  if (type === 'stone_wall') {
+    return { id: nextObjId++, type, gx, gy, x, y, hp: 330, maxHp: 330, radius: 22, solid: true, drop: 'stone_wall', dropAmount: 1, shakeTimer: 0 };
+  }
   if (type === 'wood_door') {
     return { id: nextObjId++, type, gx, gy, x, y, hp: 95, maxHp: 95, radius: 20, solid: true, open: false, drop: 'wood_door', dropAmount: 1, shakeTimer: 0 };
+  }
+  if (type === 'stone_door') {
+    return { id: nextObjId++, type, gx, gy, x, y, hp: 285, maxHp: 285, radius: 20, solid: true, open: false, drop: 'stone_door', dropAmount: 1, shakeTimer: 0 };
   }
   if (type === 'workbench') {
     return { id: nextObjId++, type, gx, gy, x, y, hp: 85, maxHp: 85, radius: 20, solid: true, drop: 'workbench', dropAmount: 1, shakeTimer: 0 };
@@ -175,12 +260,7 @@ export function makeObject(type, gx, gy) {
 
 export function createCorpse(x, y, slots) {
   const items = slots.filter(Boolean).map(s => ({ id: s.id, count: s.count }));
-  return {
-    id: nextObjId++,
-    x,
-    y,
-    items
-  };
+  return { id: nextObjId++, x, y, items };
 }
 
 export function getTileAt(world, px, py) {
@@ -208,7 +288,7 @@ export function isNearWater(world, px, py) {
   return false;
 }
 
-export function findNearestInteractable(world, px, py, maxDist = 72) {
+export function findNearestInteractable(world, px, py, maxDist = 74) {
   let best = null;
   let bestDist = maxDist;
 
@@ -221,11 +301,11 @@ export function findNearestInteractable(world, px, py, maxDist = 72) {
   }
 
   for (const obj of world.objects) {
-    if (obj.type !== 'workbench' && obj.type !== 'wood_door') continue;
+    if (obj.type !== 'workbench' && obj.type !== 'wood_door' && obj.type !== 'stone_door') continue;
     const d = Math.hypot(obj.x - px, obj.y - py);
     if (d < bestDist) {
       bestDist = d;
-      best = { kind: obj.type, ref: obj };
+      best = { kind: obj.type === 'workbench' ? 'workbench' : 'door', ref: obj };
     }
   }
   return best;
@@ -239,6 +319,33 @@ export function findBedAtPoint(world, wx, wy, playerX, playerY, maxRange = 115) 
     }
   }
   return null;
+}
+
+export function isWallOrClosedDoor(obj) {
+  if (!obj.solid) return false;
+  return (
+    obj.type === 'wood_wall' || obj.type === 'stone_wall' ||
+    obj.type === 'wood_door' || obj.type === 'stone_door'
+  );
+}
+
+// Verifie si un mur ou une porte fermee bloque la ligne entre (x1,y1) et (x2,y2)
+export function hasWallBetween(world, x1, y1, x2, y2) {
+  const dist = Math.hypot(x2 - x1, y2 - y1);
+  if (dist < 4) return false;
+  const steps = Math.max(3, Math.ceil(dist / 8));
+  for (let s = 1; s < steps; s++) {
+    const t = s / steps;
+    const px = x1 + (x2 - x1) * t;
+    const py = y1 + (y2 - y1) * t;
+    for (const obj of world.objects) {
+      if (!isWallOrClosedDoor(obj)) continue;
+      if (Math.abs(px - obj.x) < 24 && Math.abs(py - obj.y) < 24) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 export function getConnectedRoofKeys(world, startGx, startGy) {
@@ -283,22 +390,18 @@ export function isBlocked(world, px, py, radius) {
   return false;
 }
 
-// ==================== PATHFINDING INTELLIGENT (FLOW FIELD BFS) ====================
-export function computeZombieFlowField(world, targetX, targetY, maxRadius = 20) {
+// ==================== PATHFINDING & SIEGE ZOMBIE ====================
+export function computeZombieFlowField(world, targetX, targetY, maxRadius = 22) {
   const tgx = Math.floor(targetX / TILE_SIZE);
   const tgy = Math.floor(targetY / TILE_SIZE);
 
-  // Carte des tuiles solides (arbres, rochers, murs, portes fermees, etablis)
   const blockedTiles = new Set();
   for (const obj of world.objects) {
-    if (obj.solid) {
-      blockedTiles.add(`${obj.gx},${obj.gy}`);
-    }
+    if (obj.solid) blockedTiles.add(`${obj.gx},${obj.gy}`);
   }
 
   const distMap = new Map();
-  const startKey = `${tgx},${tgy}`;
-  distMap.set(startKey, 0);
+  distMap.set(`${tgx},${tgy}`, 0);
   const queue = [[tgx, tgy, 0]];
   let head = 0;
 
@@ -320,18 +423,14 @@ export function computeZombieFlowField(world, targetX, targetY, maxRadius = 20) 
       const nKey = `${nx},${ny}`;
       if (blockedTiles.has(nKey)) continue;
 
-      // Empecher de couper les coins en diagonale a travers un obstacle
       if (dx !== 0 && dy !== 0) {
         if (
           world.tiles[cy][nx] === 0 || world.tiles[ny][cx] === 0 ||
           blockedTiles.has(`${nx},${cy}`) || blockedTiles.has(`${cx},${ny}`)
-        ) {
-          continue;
-        }
+        ) continue;
       }
 
-      const stepCost = (dx !== 0 && dy !== 0) ? 1.414 : 1;
-      const nd = d + stepCost;
+      const nd = d + ((dx !== 0 && dy !== 0) ? 1.414 : 1);
       const prev = distMap.get(nKey);
       if (prev === undefined || nd < prev) {
         distMap.set(nKey, nd);
@@ -345,7 +444,7 @@ export function computeZombieFlowField(world, targetX, targetY, maxRadius = 20) 
 
 export function getFlowDirection(world, flowField, mobX, mobY, playerX, playerY) {
   if (!flowField) {
-    return Math.atan2(playerY - mobY, playerX - mobX);
+    return { reachable: true, angle: Math.atan2(playerY - mobY, playerX - mobX) };
   }
 
   const mgx = Math.floor(mobX / TILE_SIZE);
@@ -353,9 +452,8 @@ export function getFlowDirection(world, flowField, mobX, mobY, playerX, playerY)
   const pgx = Math.floor(playerX / TILE_SIZE);
   const pgy = Math.floor(playerY / TILE_SIZE);
 
-  // Si sur la meme tuile ou tres proche sans obstacle, ligne directe
   if (mgx === pgx && mgy === pgy) {
-    return Math.atan2(playerY - mobY, playerX - mobX);
+    return { reachable: true, angle: Math.atan2(playerY - mobY, playerX - mobX) };
   }
 
   const { distMap, blockedTiles } = flowField;
@@ -371,17 +469,14 @@ export function getFlowDirection(world, flowField, mobX, mobY, playerX, playerY)
   for (const [dx, dy] of dirs) {
     const nx = mgx + dx;
     const ny = mgy + dy;
-    const key = `${nx},${ny}`;
-    const d = distMap.get(key);
+    const d = distMap.get(`${nx},${ny}`);
     if (d === undefined) continue;
 
     if (dx !== 0 && dy !== 0) {
       if (
         world.tiles[mgy]?.[nx] === 0 || world.tiles[ny]?.[mgx] === 0 ||
         blockedTiles.has(`${nx},${mgy}`) || blockedTiles.has(`${mgx},${ny}`)
-      ) {
-        continue;
-      }
+      ) continue;
     }
 
     if (d < bestDist) {
@@ -392,20 +487,57 @@ export function getFlowDirection(world, flowField, mobX, mobY, playerX, playerY)
   }
 
   if (bestX !== null) {
-    return Math.atan2(bestY - mobY, bestX - mobX);
+    return { reachable: true, angle: Math.atan2(bestY - mobY, bestX - mobX) };
   }
-  return Math.atan2(playerY - mobY, playerX - mobX);
+  return { reachable: false, angle: Math.atan2(playerY - mobY, playerX - mobX) };
 }
 
-export function spawnMob(world, player) {
-  for (let tries = 0; tries < 15; tries++) {
-    const angle = Math.random() * Math.PI * 2;
-    const dist = 340 + Math.random() * 220;
-    const x = player.x + Math.cos(angle) * dist;
-    const y = player.y + Math.sin(angle) * dist;
+// Trouve la porte (prioritaire) ou le mur le plus pertinent a attaquer en mode siege
+export function findSiegeTarget(world, mobX, mobY, playerX, playerY) {
+  let bestDoor = null;
+  let bestDoorScore = Infinity;
+  let bestWall = null;
+  let bestWallScore = Infinity;
 
-    const gx = Math.floor(x / TILE_SIZE);
-    const gy = Math.floor(y / TILE_SIZE);
+  for (const obj of world.objects) {
+    if (!isWallOrClosedDoor(obj)) continue;
+    const distToPlayer = Math.hypot(obj.x - playerX, obj.y - playerY);
+    if (distToPlayer > 360) continue;
+
+    const distToMob = Math.hypot(obj.x - mobX, obj.y - mobY);
+    const score = distToMob + distToPlayer * 0.45;
+
+    if (obj.type === 'wood_door' || obj.type === 'stone_door') {
+      if (score < bestDoorScore) {
+        bestDoorScore = score;
+        bestDoor = obj;
+      }
+    } else {
+      if (score < bestWallScore) {
+        bestWallScore = score;
+        bestWall = obj;
+      }
+    }
+  }
+
+  return bestDoor || bestWall;
+}
+
+// Spawn reparti partout sur la map mais strictement hors camera
+export function spawnMobOffCamera(world, camera, canvasWidth, canvasHeight) {
+  const halfW = (canvasWidth / 2) / camera.zoom + 120;
+  const halfH = (canvasHeight / 2) / camera.zoom + 120;
+
+  for (let tries = 0; tries < 25; tries++) {
+    const gx = 3 + Math.floor(Math.random() * (MAP_SIZE - 6));
+    const gy = 3 + Math.floor(Math.random() * (MAP_SIZE - 6));
+    const x = gx * TILE_SIZE + TILE_SIZE / 2;
+    const y = gy * TILE_SIZE + TILE_SIZE / 2;
+
+    // Jamais dans le champ de la camera
+    if (Math.abs(x - camera.x) < halfW && Math.abs(y - camera.y) < halfH) continue;
+
+    // Jamais dans une maison (toit ou sol)
     const key = `${gx},${gy}`;
     if (world.roofs[key] || world.floors[key]) continue;
 
@@ -416,12 +548,19 @@ export function spawnMob(world, player) {
         hp: 70,
         maxHp: 70,
         speed: 86,
+        wanderSpeed: 40,
         radius: 14,
-        angle: 0,
+        angle: Math.random() * Math.PI * 2,
+        aiState: 'wander',
+        wanderTimer: 1 + Math.random() * 3,
+        wanderAngle: Math.random() * Math.PI * 2,
+        loseAggroTimer: 0,
+        stepDist: 0,
         hurtTimer: 0,
         attackCooldown: 0
       });
-      return;
+      return true;
     }
   }
+  return false;
 }
