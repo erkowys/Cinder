@@ -9,6 +9,9 @@
 <body>
   <canvas id="gameCanvas"></canvas>
 
+  <!-- VIGNETTE ALERTE CRITIQUE -->
+  <div id="low-hp-vignette" class="hidden"></div>
+
   <!-- MENU PRINCIPAL -->
   <div id="main-menu">
     <div class="menu-card">
@@ -18,11 +21,12 @@
         <p class="game-subtitle">SURVIE &bull; CRAFT &bull; NUIT SAUVAGE</p>
       </div>
       <div class="menu-buttons">
-        <button id="btn-play" class="menu-btn primary">PLAY</button>
+        <button id="btn-continue" class="menu-btn primary hidden">CONTINUER LA SURVIE</button>
+        <button id="btn-play" class="menu-btn primary">NOUVELLE PARTIE</button>
         <button id="btn-settings" class="menu-btn">PARAMETRES</button>
         <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
       </div>
-      <div class="menu-version">v0.3 &mdash; Batisseurs &amp; Silex</div>
+      <div class="menu-version">v0.4 &mdash; Quality of Life Update</div>
     </div>
   </div>
 
@@ -33,8 +37,21 @@
         <span>PARAMETRES</span>
         <button class="close-btn" data-close="settings-modal">X</button>
       </div>
-      <div class="modal-body empty-state">
-        <p>Les parametres seront ajoutes dans une prochaine mise a jour.</p>
+      <div class="modal-body settings-list">
+        <div class="setting-row">
+          <div>
+            <strong>Effets sonores</strong>
+            <span>Bruitages de recolte, combat, portes et eau</span>
+          </div>
+          <button id="setting-sound-btn" class="hud-btn">ACTIVE</button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>Minimap</strong>
+            <span>Afficher la carte en haut a droite</span>
+          </div>
+          <button id="setting-minimap-btn" class="hud-btn">ACTIVE</button>
+        </div>
       </div>
     </div>
   </div>
@@ -48,30 +65,36 @@
       </div>
       <div class="modal-body changelog-content">
         <div class="log-entry">
-          <div class="log-ver">v0.3 &mdash; Inventaire, Etabli, Maisons &amp; Silex</div>
+          <div class="log-ver">v0.4 &mdash; Quality of Life Update</div>
           <ul>
-            <li>Nouvel inventaire complet en grille (24 slots) ouvrable avec Tab ou I, avec deplacement et tri des objets.</li>
-            <li>Ajout de l'Etabli (E pour ouvrir) qui debloque les constructions et les outils en pierre.</li>
-            <li>Construction de vraies maisons : Sol en bois, Murs, Porte ouvrable (E) et Toit dynamique qui s'efface en fondu avec zoom interieur quand vous entrez.</li>
-            <li>Progression Bois puis Pierre : la Pioche en bois est necessaire pour miner la pierre.</li>
-            <li>Nouvelles armes et outils : Epee en bois, gamme complete en Pierre, Silex (30% de chance sur les rochers) et Dague en Silex ultra rapide.</li>
-            <li>Camera plus proche (zoom x1.5) et generation de monde unique et coherente a chaque partie.</li>
+            <li>Construction avec C ou Clic Droit : E est desormais dedie aux interactions (Etabli, Porte, Cadavre, Eau).</li>
+            <li>IA des zombies amelioree avec pathfinding : ils contournent intelligemment les murs, arbres et rochers.</li>
+            <li>Equilibrage : les zombies ne donnent plus de baies ; la Dague en Silex coupe les buissons a baies tres rapidement.</li>
+            <li>Nouveau systeme de mort : Reapparaitre dans la meme survie laisse un cadavre fouillable (E) contenant tout votre stuff.</li>
+            <li>Nouvelle construction : le Lit (Etabli) — Clic Droit dessus pour definir votre point de respawn.</li>
+            <li>10 ajouts Quality of Life : Minimap, Sauvegarde auto + Continuer, Menu Pause (Echap), Horloge visuelle Jour/Nuit, Infobulles d'objets, Bouton Trier le sac, Demontage sol/toit (X), Alertes critiques, Boussole Lit/Cadavre et bruitages Web Audio.</li>
+          </ul>
+        </div>
+        <div class="log-entry">
+          <div class="log-ver">v0.3 &mdash; Batisseurs &amp; Silex</div>
+          <ul>
+            <li>Inventaire complet en grille (24 slots, Tab ou I) et Etabli (E).</li>
+            <li>Maisons completes : Sol en bois, Murs, Porte (E) et Toit dynamique avec zoom interieur.</li>
+            <li>Progression Bois puis Pierre, Silex (30% sur les rochers) et Dague en Silex.</li>
+            <li>Camera plus proche et generation de monde unique et coherente.</li>
           </ul>
         </div>
         <div class="log-entry">
           <div class="log-ver">v0.2 &mdash; Identite, Soif &amp; Game Feel</div>
           <ul>
-            <li>Ajout du menu principal anime (Play, Parametres, Update Log) et du logo CINDER.</li>
-            <li>Refonte graphique complete et sprites personnalises pour tous les objets (zero emoji).</li>
-            <li>Ajout de la barre de soif, boire pres de l'eau et Gourde craftable.</li>
+            <li>Menu principal anime, logo CINDER, sprites personnalises (zero emoji) et systeme de soif / Gourde.</li>
             <li>Arc de frappe, vibration des objets, screen shake et previsualisation de construction.</li>
           </ul>
         </div>
         <div class="log-entry">
           <div class="log-ver">v0.1 &mdash; Prototype Initial</div>
           <ul>
-            <li>Generation procedurale du monde, recolte, hotbar et craft de base.</li>
-            <li>Cycle Jour / Nuit avec monstres nocturnes et feux de camp lumineux.</li>
+            <li>Generation du monde, recolte, hotbar, craft de base et cycle Jour / Nuit.</li>
           </ul>
         </div>
       </div>
@@ -81,7 +104,7 @@
   <!-- HUD EN JEU -->
   <div id="game-ui" class="hidden">
     <div id="hud-top">
-      <div class="stat-row">
+      <div class="stat-row" id="stat-hp">
         <canvas class="stat-icon" data-icon="hp" width="22" height="22"></canvas>
         <div class="stat-group">
           <div class="bar-label">VIE</div>
@@ -89,7 +112,7 @@
         </div>
       </div>
 
-      <div class="stat-row">
+      <div class="stat-row" id="stat-hunger">
         <canvas class="stat-icon" data-icon="hunger" width="22" height="22"></canvas>
         <div class="stat-group">
           <div class="bar-label">FAIM</div>
@@ -97,7 +120,7 @@
         </div>
       </div>
 
-      <div class="stat-row">
+      <div class="stat-row" id="stat-thirst">
         <canvas class="stat-icon" data-icon="thirst" width="22" height="22"></canvas>
         <div class="stat-group">
           <div class="bar-label">SOIF</div>
@@ -105,35 +128,47 @@
         </div>
       </div>
 
-      <div id="day-info">Jour 1 &mdash; Jour</div>
+      <div class="clock-wrap">
+        <canvas id="clock-canvas" width="28" height="28"></canvas>
+        <div id="day-info">Jour 1 &mdash; Jour</div>
+      </div>
+
       <button id="inv-toggle" class="hud-btn">Inventaire (Tab / I)</button>
+      <button id="pause-toggle" class="hud-btn secondary">Pause</button>
+    </div>
+
+    <!-- MINIMAP -->
+    <div id="minimap-wrap">
+      <canvas id="minimap-canvas" width="144" height="144"></canvas>
+      <div class="minimap-label">CARTE</div>
     </div>
 
     <div id="context-prompt" class="hidden"></div>
 
     <div id="controls-hint">
-      ZQSD : Bouger &bull; Clic Gauche : Frapper / Recolter &bull; Clic Droit : Utiliser / Poser &bull; E : Interagir &bull; Tab / I : Inventaire
+      ZQSD : Bouger &bull; Clic Gauche : Taper &bull; Clic Droit / C : Poser / Utiliser &bull; E : Interagir &bull; X : Demonter Sol/Toit &bull; Tab / I : Sac
     </div>
 
     <div id="hotbar"></div>
 
-    <!-- INVENTAIRE & CRAFT (STYLE MINECRAFT) -->
+    <!-- INVENTAIRE & CRAFT -->
     <div id="inventory-overlay" class="modal-overlay hidden">
       <div id="inventory-window">
         <div class="panel-header">
           <span id="inv-title">INVENTAIRE &amp; FABRICATION</span>
-          <button id="inv-close" class="close-btn">X</button>
+          <div class="header-actions">
+            <button id="sort-bag-btn" class="hud-btn secondary">Trier le sac</button>
+            <button id="inv-close" class="close-btn">X</button>
+          </div>
         </div>
         <div class="inv-columns">
-          <!-- Colonne gauche : Sac + Hotbar -->
           <div class="inv-left">
-            <div class="section-label">SAC A DOS <span class="hint-inline">(Clic : deplacer &bull; Shift+Clic : transfert rapide)</span></div>
+            <div class="section-label">SAC A DOS <span class="hint-inline">(Clic : deplacer &bull; Shift+Clic : transfert)</span></div>
             <div id="bag-grid" class="inv-grid"></div>
             <div class="section-label" style="margin-top: 12px;">BARRE RAPIDE (1 - 6)</div>
             <div id="inv-hotbar-grid" class="inv-grid"></div>
           </div>
 
-          <!-- Colonne droite : Craft (Main ou Etabli) -->
           <div class="inv-right">
             <div class="section-label" id="craft-section-title">CRAFT RAPIDE</div>
             <div id="craft-list"></div>
@@ -142,18 +177,50 @@
       </div>
     </div>
 
+    <!-- FOUILLE DU CADAVRE -->
+    <div id="corpse-overlay" class="modal-overlay hidden">
+      <div id="corpse-window">
+        <div class="panel-header">
+          <span>CADAVRE &mdash; EQUIPEMENT PERDU</span>
+          <button id="corpse-close" class="close-btn">X</button>
+        </div>
+        <div class="section-label">Cliquez sur un objet pour le prendre, ou recuperez tout d'un coup.</div>
+        <div id="corpse-grid" class="inv-grid"></div>
+        <div class="corpse-footer">
+          <button id="corpse-take-all" class="menu-btn primary">TOUT RECUPERER</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MENU PAUSE -->
+    <div id="pause-overlay" class="modal-overlay hidden">
+      <div class="pause-box">
+        <h2>PAUSE</h2>
+        <div class="menu-buttons">
+          <button id="pause-resume" class="menu-btn primary">REPRENDRE</button>
+          <button id="pause-sound" class="menu-btn">SON : ACTIVE</button>
+          <button id="pause-save" class="menu-btn">SAUVEGARDER</button>
+          <button id="pause-menu" class="menu-btn">MENU PRINCIPAL</button>
+        </div>
+      </div>
+    </div>
+
     <!-- ECRAN DE MORT -->
     <div id="gameover-screen" class="hidden">
       <div class="gameover-box">
-        <h2>LA BRAISE S'EST ETEINTE</h2>
+        <h2>VOUS ETES MORT</h2>
         <p id="gameover-stats"></p>
-        <div class="gameover-actions">
-          <button id="restart-btn" class="menu-btn primary">Rejouer</button>
-          <button id="menu-return-btn" class="menu-btn">Menu</button>
+        <div class="gameover-actions-col">
+          <button id="respawn-btn" class="menu-btn primary">REAPPARAITRE (MEME SURVIE)</button>
+          <button id="restart-btn" class="menu-btn">RECOMMENCER A ZERO</button>
+          <button id="menu-return-btn" class="menu-btn">MENU PRINCIPAL</button>
         </div>
       </div>
     </div>
   </div>
+
+  <!-- INFOBULLE (TOOLTIP) -->
+  <div id="item-tooltip" class="hidden"></div>
 
   <script type="module" src="main.js"></script>
 </body>

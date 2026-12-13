@@ -28,7 +28,7 @@ export function renderGame(ctx, canvas, state) {
   const startY = Math.max(0, Math.floor((camera.y - halfH) / TILE_SIZE) - 1);
   const endY = Math.min(MAP_SIZE - 1, Math.ceil((camera.y + halfH) / TILE_SIZE) + 1);
 
-  // 1. Tuiles du terrain + sols en bois
+  // 1. Tuiles + Sols
   for (let y = startY; y <= endY; y++) {
     for (let x = startX; x <= endX; x++) {
       const t = world.tiles[y][x];
@@ -61,7 +61,6 @@ export function renderGame(ctx, canvas, state) {
         ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
       }
 
-      // Sol en bois pose par le joueur
       const key = `${x},${y}`;
       if (world.floors[key]) {
         drawWoodFloor(ctx, px, py);
@@ -96,12 +95,21 @@ export function renderGame(ctx, canvas, state) {
     }
   }
 
-  // 2. Previsualisation de construction (couche sol / objet)
+  // 2. Previsualisation sol/objet
   if (!isMenu && preview && preview.layer !== 'roof') {
     drawPreview(ctx, preview);
   }
 
-  // 3. Objets visibles tries par Y
+  // 3. Cadavres au sol
+  for (const corpse of world.corpses) {
+    if (
+      corpse.x < camera.x - halfW - 50 || corpse.x > camera.x + halfW + 50 ||
+      corpse.y < camera.y - halfH - 50 || corpse.y > camera.y + halfH + 50
+    ) continue;
+    drawCorpse(ctx, corpse, now);
+  }
+
+  // 4. Objets tries par Y
   const visibleObjects = world.objects.filter(obj =>
     obj.x >= camera.x - halfW - 70 && obj.x <= camera.x + halfW + 70 &&
     obj.y >= camera.y - halfH - 70 && obj.y <= camera.y + halfH + 70
@@ -109,10 +117,10 @@ export function renderGame(ctx, canvas, state) {
   visibleObjects.sort((a, b) => a.y - b.y);
 
   for (const obj of visibleObjects) {
-    drawObject(ctx, obj, now);
+    drawObject(ctx, obj, now, player.spawnBedId);
   }
 
-  // 4. Monstres
+  // 5. Monstres
   for (const mob of world.mobs) {
     if (
       mob.x < camera.x - halfW - 50 || mob.x > camera.x + halfW + 50 ||
@@ -121,12 +129,12 @@ export function renderGame(ctx, canvas, state) {
     drawMob(ctx, mob, now);
   }
 
-  // 5. Joueur
+  // 6. Joueur
   if (!isMenu) {
     drawPlayer(ctx, player);
   }
 
-  // 6. Arcs de frappe (slash)
+  // 7. Arcs de frappe
   for (const sl of world.slashes) {
     const prog = 1 - sl.life / sl.maxLife;
     ctx.save();
@@ -142,7 +150,7 @@ export function renderGame(ctx, canvas, state) {
     ctx.restore();
   }
 
-  // 7. Toits en bois (au-dessus du joueur, s'effacent en fondu si on est dessous)
+  // 8. Toits dynamiques
   for (let y = startY; y <= endY; y++) {
     for (let x = startX; x <= endX; x++) {
       const key = `${x},${y}`;
@@ -157,7 +165,6 @@ export function renderGame(ctx, canvas, state) {
         drawWoodRoof(ctx, x * TILE_SIZE, y * TILE_SIZE);
         ctx.restore();
       } else if (holdingRoof) {
-        // Contour discret si on pose d'autres toits depuis l'interieur
         ctx.strokeStyle = 'rgba(245, 166, 73, 0.35)';
         ctx.lineWidth = 1.5;
         ctx.strokeRect(x * TILE_SIZE + 2, y * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
@@ -165,12 +172,11 @@ export function renderGame(ctx, canvas, state) {
     }
   }
 
-  // Previsualisation de toit par-dessus tout
   if (!isMenu && preview && preview.layer === 'roof') {
     drawPreview(ctx, preview);
   }
 
-  // 8. Particules
+  // 9. Particules
   for (const p of world.particles) {
     ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
     ctx.fillStyle = p.color;
@@ -178,7 +184,7 @@ export function renderGame(ctx, canvas, state) {
   }
   ctx.globalAlpha = 1;
 
-  // 9. Textes flottants
+  // 10. Textes flottants
   ctx.font = '800 12px "Trebuchet MS", sans-serif';
   ctx.textAlign = 'center';
   for (const ft of world.floatingTexts) {
@@ -192,7 +198,7 @@ export function renderGame(ctx, canvas, state) {
 
   ctx.restore();
 
-  // 10. Obscurite de nuit + halos de lumiere adaptes au zoom
+  // 11. Obscurite nocturne + halos de lumiere
   const darkness = isMenu ? 0.34 : computeDarkness(timeOfDay);
   if (darkness > 0.02) {
     if (lightCanvas.width !== canvas.width || lightCanvas.height !== canvas.height) {
@@ -224,6 +230,196 @@ export function renderGame(ctx, canvas, state) {
 
     ctx.drawImage(lightCanvas, 0, 0);
   }
+
+  // 12. Boussole discrete au bord de l'ecran vers le Lit (spawn) et les Cadavres
+  if (!isMenu) {
+    if (player.spawnBedId) {
+      const bed = world.objects.find(o => o.id === player.spawnBedId);
+      if (bed) {
+        drawEdgeIndicator(ctx, canvas, camera, bed.x, bed.y, '#e85545', 'LIT');
+      }
+    }
+    for (const corpse of world.corpses) {
+      drawEdgeIndicator(ctx, canvas, camera, corpse.x, corpse.y, '#f5c378', 'STUFF');
+    }
+  }
+}
+
+export function renderMinimap(minimapCanvas, world, player) {
+  const mctx = minimapCanvas.getContext('2d');
+  const w = minimapCanvas.width;
+  const h = minimapCanvas.height;
+  const radiusTiles = 18;
+  const cellSize = w / (radiusTiles * 2);
+
+  mctx.fillStyle = '#184461';
+  mctx.fillRect(0, 0, w, h);
+
+  const pgx = Math.floor(player.x / TILE_SIZE);
+  const pgy = Math.floor(player.y / TILE_SIZE);
+
+  for (let dy = -radiusTiles; dy < radiusTiles; dy++) {
+    for (let dx = -radiusTiles; dx < radiusTiles; dx++) {
+      const gx = pgx + dx;
+      const gy = pgy + dy;
+      if (gx < 0 || gy < 0 || gx >= MAP_SIZE || gy >= MAP_SIZE) continue;
+
+      const key = `${gx},${gy}`;
+      let col = '#1d5d8a';
+      const t = world.tiles[gy][gx];
+      if (t === 1) col = '#d8c088';
+      else if (t === 2) col = '#558c44';
+      else if (t === 3) col = '#3d6e31';
+
+      if (world.floors[key]) col = '#8f6034';
+      if (world.roofs[key]) col = '#753b1e';
+
+      mctx.fillStyle = col;
+      mctx.fillRect((dx + radiusTiles) * cellSize, (dy + radiusTiles) * cellSize, Math.ceil(cellSize), Math.ceil(cellSize));
+    }
+  }
+
+  // Murs & Lit sur la minimap
+  for (const obj of world.objects) {
+    const rx = (obj.x / TILE_SIZE - pgx + radiusTiles) * cellSize;
+    const ry = (obj.y / TILE_SIZE - pgy + radiusTiles) * cellSize;
+    if (rx < 0 || ry < 0 || rx > w || ry > h) continue;
+
+    if (obj.type === 'wood_wall' || obj.type === 'wood_door') {
+      mctx.fillStyle = '#3b240f';
+      mctx.fillRect(rx - 2, ry - 2, 4, 4);
+    } else if (obj.type === 'campfire') {
+      mctx.fillStyle = '#ff9f43';
+      mctx.beginPath();
+      mctx.arc(rx, ry, 3, 0, Math.PI * 2);
+      mctx.fill();
+    } else if (obj.type === 'bed') {
+      mctx.fillStyle = obj.id === player.spawnBedId ? '#ff4d4d' : '#c0392b';
+      mctx.fillRect(rx - 3, ry - 3, 6, 6);
+      mctx.strokeStyle = '#fff';
+      mctx.lineWidth = 1;
+      mctx.strokeRect(rx - 3, ry - 3, 6, 6);
+    }
+  }
+
+  // Cadavres
+  for (const corpse of world.corpses) {
+    const rx = (corpse.x / TILE_SIZE - pgx + radiusTiles) * cellSize;
+    const ry = (corpse.y / TILE_SIZE - pgy + radiusTiles) * cellSize;
+    if (rx >= 0 && ry >= 0 && rx <= w && ry <= h) {
+      mctx.fillStyle = '#ffd166';
+      mctx.beginPath();
+      mctx.arc(rx, ry, 3.5, 0, Math.PI * 2);
+      mctx.fill();
+      mctx.strokeStyle = '#140f0c';
+      mctx.lineWidth = 1;
+      mctx.stroke();
+    }
+  }
+
+  // Joueur au centre
+  mctx.fillStyle = '#ffffff';
+  mctx.beginPath();
+  mctx.arc(w / 2, h / 2, 3.5, 0, Math.PI * 2);
+  mctx.fill();
+  mctx.strokeStyle = '#140f0c';
+  mctx.lineWidth = 1.5;
+  mctx.stroke();
+}
+
+function drawEdgeIndicator(ctx, canvas, camera, wx, wy, color, label) {
+  const sx = (wx - camera.x) * camera.zoom + canvas.width / 2;
+  const sy = (wy - camera.y) * camera.zoom + canvas.height / 2;
+  const pad = 42;
+  if (sx > pad && sx < canvas.width - pad && sy > pad && sy < canvas.height - pad) return;
+
+  const angle = Math.atan2(sy - canvas.height / 2, sx - canvas.width / 2);
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2;
+  const maxX = cx - pad;
+  const maxY = cy - pad;
+
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const t = Math.min(
+    Math.abs(cos) > 0.001 ? maxX / Math.abs(cos) : Infinity,
+    Math.abs(sin) > 0.001 ? maxY / Math.abs(sin) : Infinity
+  );
+  const ix = cx + cos * t;
+  const iy = cy + sin * t;
+
+  ctx.save();
+  ctx.translate(ix, iy);
+
+  // Fleche directionnelle
+  ctx.save();
+  ctx.rotate(angle);
+  ctx.fillStyle = color;
+  ctx.strokeStyle = '#140f0c';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(11, 0);
+  ctx.lineTo(-7, -7);
+  ctx.lineTo(-4, 0);
+  ctx.lineTo(-7, 7);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.font = '800 10px "Trebuchet MS", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#140f0c';
+  ctx.fillText(label, 1, 19);
+  ctx.fillStyle = color;
+  ctx.fillText(label, 0, 18);
+
+  ctx.restore();
+}
+
+function drawCorpse(ctx, corpse, now) {
+  ctx.save();
+  ctx.translate(corpse.x, corpse.y);
+
+  // Halo discret doré pour reperer facilement le cadavre
+  const pulse = 0.25 + Math.sin(now * 0.005) * 0.12;
+  ctx.strokeStyle = `rgba(245, 195, 120, ${pulse + 0.25})`;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 22, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Ombre
+  ctx.fillStyle = 'rgba(0,0,0,0.32)';
+  ctx.beginPath();
+  ctx.ellipse(0, 6, 18, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Corps allonge (tunique + tete + sac a dos ouvert)
+  ctx.fillStyle = '#2d4b66';
+  ctx.strokeStyle = '#141e26';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.ellipse(-3, 2, 13, 8, -0.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Sac de stuff a cote
+  ctx.fillStyle = '#784a26';
+  ctx.strokeStyle = '#291608';
+  ctx.fillRect(-14, -7, 10, 12);
+  ctx.strokeRect(-14, -7, 10, 12);
+  ctx.fillStyle = '#f5c378';
+  ctx.fillRect(-11, -3, 4, 3);
+
+  // Tete
+  ctx.fillStyle = '#d9ad8b';
+  ctx.beginPath();
+  ctx.arc(10, -2, 7.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.restore();
 }
 
 function drawPreview(ctx, preview) {
@@ -269,7 +465,6 @@ function drawWoodRoof(ctx, px, py) {
   ctx.fillStyle = '#6e361b';
   ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
 
-  // Rangees de bardeaux
   const rows = [0, 16, 32];
   for (let i = 0; i < rows.length; i++) {
     const ry = py + rows[i];
@@ -286,7 +481,7 @@ function drawWoodRoof(ctx, px, py) {
   ctx.strokeRect(px + 0.5, py + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
 }
 
-function drawObject(ctx, obj, now) {
+function drawObject(ctx, obj, now, spawnBedId) {
   ctx.save();
   const ox = obj.shakeTimer > 0 ? Math.sin(obj.shakeTimer * 55) * 4 : 0;
   ctx.translate(obj.x + ox, obj.y);
@@ -350,7 +545,6 @@ function drawObject(ctx, obj, now) {
     ctx.closePath();
     ctx.fill();
 
-    // Veine de silex sombre
     ctx.fillStyle = '#38424a';
     ctx.beginPath();
     ctx.ellipse(5, 6, 4.5, 2.5, -0.4, 0, Math.PI * 2);
@@ -408,13 +602,11 @@ function drawObject(ctx, obj, now) {
     ctx.lineWidth = 2;
     ctx.strokeRect(-24, -24, 48, 48);
   } else if (obj.type === 'wood_door') {
-    // Montants de porte
     ctx.fillStyle = '#4a2d13';
     ctx.fillRect(-24, -24, 7, 48);
     ctx.fillRect(17, -24, 7, 48);
 
     if (obj.open) {
-      // Porte ouverte (battant rabattu sur le cote)
       ctx.fillStyle = '#855327';
       ctx.strokeStyle = '#291608';
       ctx.lineWidth = 1.6;
@@ -423,7 +615,6 @@ function drawObject(ctx, obj, now) {
       ctx.fillStyle = '#f2c15a';
       ctx.fillRect(-13, 4, 3, 3);
     } else {
-      // Porte fermee
       ctx.fillStyle = '#7a4b22';
       ctx.strokeStyle = '#291608';
       ctx.lineWidth = 1.8;
@@ -451,7 +642,6 @@ function drawObject(ctx, obj, now) {
     ctx.fillStyle = '#ad7842';
     ctx.fillRect(-18, -18, 36, 36);
 
-    // Grille de craft gravee sur le plateau
     ctx.strokeStyle = '#5c3818';
     ctx.lineWidth = 1.4;
     ctx.strokeRect(-12, -12, 24, 24);
@@ -460,11 +650,41 @@ function drawObject(ctx, obj, now) {
     ctx.moveTo(-12, 0); ctx.lineTo(12, 0);
     ctx.stroke();
 
-    // Outils poses sur le bord
     ctx.fillStyle = '#8d99a3';
     ctx.fillRect(8, -16, 7, 4);
     ctx.fillStyle = '#593314';
     ctx.fillRect(-15, 11, 10, 3);
+  } else if (obj.type === 'bed') {
+    // Ombre
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.fillRect(-16, -20, 36, 44);
+
+    // Cadre en bois
+    ctx.fillStyle = '#5c3618';
+    ctx.strokeStyle = '#241206';
+    ctx.lineWidth = 2;
+    ctx.fillRect(-16, -22, 32, 44);
+    ctx.strokeRect(-16, -22, 32, 44);
+
+    // Oreiller
+    ctx.fillStyle = '#efe5d8';
+    ctx.fillRect(-12, -18, 24, 10);
+    ctx.strokeStyle = '#b8a898';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(-12, -18, 24, 10);
+
+    // Couverture
+    ctx.fillStyle = '#b8382c';
+    ctx.fillRect(-13, -5, 26, 24);
+    ctx.fillStyle = '#d95345';
+    ctx.fillRect(-13, -5, 26, 5);
+
+    // Contour dore si c'est le point de spawn actif
+    if (obj.id === spawnBedId) {
+      ctx.strokeStyle = '#f5c378';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-18, -24, 36, 48);
+    }
   } else if (obj.type === 'campfire') {
     ctx.fillStyle = '#5c666d';
     ctx.strokeStyle = '#23282b';
@@ -516,14 +736,12 @@ function drawPlayer(ctx, player) {
 
   const swing = player.swingTimer > 0 ? Math.sin(player.swingTimer * 30) * 0.95 : 0;
 
-  // Sac a dos
   ctx.fillStyle = '#6b4223';
   ctx.strokeStyle = '#29160a';
   ctx.lineWidth = 1.6;
   ctx.fillRect(-16, -9, 7, 18);
   ctx.strokeRect(-16, -9, 7, 18);
 
-  // Main gauche
   ctx.fillStyle = '#f0be97';
   ctx.strokeStyle = '#3d2515';
   ctx.lineWidth = 1.4;
@@ -532,7 +750,6 @@ function drawPlayer(ctx, player) {
   ctx.fill();
   ctx.stroke();
 
-  // Main droite + objet tenu
   ctx.save();
   ctx.rotate(swing);
   ctx.fillStyle = '#f0be97';
@@ -551,7 +768,6 @@ function drawPlayer(ctx, player) {
   }
   ctx.restore();
 
-  // Tunique
   ctx.fillStyle = player.hurtTimer > 0 ? '#e74c3c' : '#355c7d';
   ctx.strokeStyle = '#182b3b';
   ctx.lineWidth = 2;
@@ -560,7 +776,6 @@ function drawPlayer(ctx, player) {
   ctx.fill();
   ctx.stroke();
 
-  // Tete
   ctx.fillStyle = '#f0be97';
   ctx.strokeStyle = '#3d2515';
   ctx.lineWidth = 1.6;

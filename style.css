@@ -23,6 +23,32 @@ body {
   display: none !important;
 }
 
+/* ==================== VIGNETTE VIE CRITIQUE ==================== */
+#low-hp-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 12;
+  box-shadow: inset 0 0 110px rgba(210, 35, 25, 0.65);
+  animation: pulseDanger 1.1s ease-in-out infinite;
+}
+
+@keyframes pulseDanger {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.95; }
+}
+
+.stat-row.critical .bar-bg {
+  border-color: #ff5e57;
+  box-shadow: 0 0 8px rgba(255, 94, 87, 0.75);
+  animation: pulseBar 0.8s ease-in-out infinite;
+}
+
+@keyframes pulseBar {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.45); }
+}
+
 /* ==================== MENU PRINCIPAL ==================== */
 #main-menu {
   position: fixed;
@@ -35,7 +61,7 @@ body {
 }
 
 .menu-card {
-  width: 390px;
+  width: 400px;
   background: linear-gradient(180deg, #271d17 0%, #1a130f 100%);
   border: 3px solid #593e2b;
   box-shadow:
@@ -43,12 +69,12 @@ body {
     0 18px 50px rgba(0, 0, 0, 0.78),
     0 0 40px rgba(232, 111, 44, 0.14);
   border-radius: 10px;
-  padding: 30px 28px 22px;
+  padding: 28px 28px 22px;
   text-align: center;
 }
 
 .logo-wrap {
-  margin-bottom: 24px;
+  margin-bottom: 22px;
 }
 
 #logo-canvas {
@@ -88,9 +114,9 @@ body {
   border: 2px solid #634733;
   box-shadow: inset 0 1px 0 rgba(255, 224, 185, 0.14), 0 3px 0 #140d0a;
   padding: 12px 18px;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 800;
-  letter-spacing: 2px;
+  letter-spacing: 1.8px;
   border-radius: 6px;
   cursor: pointer;
   transition: transform 0.08s ease, border-color 0.15s ease, filter 0.15s ease;
@@ -131,7 +157,7 @@ body {
 }
 
 .modal-box {
-  width: 480px;
+  width: 500px;
   max-width: 92vw;
   max-height: 82vh;
   display: flex;
@@ -156,6 +182,12 @@ body {
   border-bottom: 2px solid #402d21;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .close-btn {
   background: #7a291f;
   color: #fff;
@@ -176,11 +208,31 @@ body {
   padding-right: 4px;
 }
 
-.empty-state {
-  padding: 36px 12px;
-  text-align: center;
-  color: #9e8a78;
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.setting-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #211813;
+  border: 1px solid #423024;
+  border-radius: 6px;
+  padding: 12px 14px;
+}
+
+.setting-row strong {
+  display: block;
   font-size: 13px;
+  color: #f7e6d2;
+}
+
+.setting-row span {
+  font-size: 11px;
+  color: #a89482;
 }
 
 .log-entry {
@@ -216,12 +268,13 @@ body {
   left: 14px;
   display: flex;
   align-items: center;
-  gap: 14px;
-  background: rgba(26, 19, 15, 0.9);
+  gap: 12px;
+  background: rgba(26, 19, 15, 0.92);
   border: 2px solid #5c412e;
   box-shadow: inset 0 0 0 1px #36251a, 0 6px 18px rgba(0, 0, 0, 0.55);
-  padding: 10px 14px;
+  padding: 9px 13px;
   border-radius: 8px;
+  z-index: 15;
 }
 
 .stat-row {
@@ -249,7 +302,7 @@ body {
 }
 
 .bar-bg {
-  width: 108px;
+  width: 102px;
   height: 11px;
   background: #140f0c;
   border: 1px solid #453123;
@@ -267,14 +320,24 @@ body {
 .bar-fill.hunger { background: linear-gradient(90deg, #b86b1f, #eba03b); }
 .bar-fill.thirst { background: linear-gradient(90deg, #1f6db8, #4ba8f5); }
 
-#day-info {
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.5px;
-  padding: 7px 11px;
+.clock-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px 4px 6px;
   background: #2b2019;
   border-radius: 5px;
   border: 1px solid #573d2b;
+}
+
+#clock-canvas {
+  display: block;
+}
+
+#day-info {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
   color: #f5d6a6;
 }
 
@@ -282,16 +345,51 @@ body {
   background: linear-gradient(180deg, #c75b24 0%, #8c3512 100%);
   color: #fff8ee;
   border: 1px solid #eb9644;
-  padding: 7px 13px;
+  padding: 7px 12px;
   font-weight: 800;
-  font-size: 12px;
+  font-size: 11px;
   letter-spacing: 0.5px;
   border-radius: 5px;
   cursor: pointer;
 }
 
+.hud-btn.secondary {
+  background: linear-gradient(180deg, #3d2c21 0%, #2a1e17 100%);
+  border-color: #6b4e38;
+  color: #ebdccb;
+}
+
 .hud-btn:hover {
-  filter: brightness(1.12);
+  filter: brightness(1.14);
+}
+
+/* ==================== MINIMAP ==================== */
+#minimap-wrap {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  background: rgba(26, 19, 15, 0.92);
+  border: 2px solid #5c412e;
+  box-shadow: inset 0 0 0 1px #36251a, 0 6px 18px rgba(0, 0, 0, 0.55);
+  border-radius: 8px;
+  padding: 6px;
+  text-align: center;
+  z-index: 15;
+}
+
+#minimap-canvas {
+  display: block;
+  border: 1px solid #3d2b1f;
+  border-radius: 4px;
+  background: #14364d;
+}
+
+.minimap-label {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  color: #b59d86;
+  margin-top: 4px;
 }
 
 #context-prompt {
@@ -309,6 +407,7 @@ body {
   letter-spacing: 0.4px;
   pointer-events: none;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+  z-index: 15;
 }
 
 #controls-hint {
@@ -324,6 +423,7 @@ body {
   border-radius: 5px;
   pointer-events: none;
   white-space: nowrap;
+  z-index: 14;
 }
 
 /* ==================== HOTBAR ==================== */
@@ -339,6 +439,7 @@ body {
   border: 2px solid #5c412e;
   box-shadow: inset 0 0 0 1px #36251a, 0 8px 24px rgba(0, 0, 0, 0.65);
   border-radius: 8px;
+  z-index: 15;
 }
 
 .slot {
@@ -408,9 +509,9 @@ body {
   text-shadow: 1px 1px 0 #120c08;
 }
 
-/* ==================== FENETRE INVENTAIRE + CRAFT ==================== */
+/* ==================== INVENTAIRE + CRAFT ==================== */
 #inventory-window {
-  width: 820px;
+  width: 830px;
   max-width: 95vw;
   max-height: 86vh;
   display: flex;
@@ -518,13 +619,6 @@ body {
   min-width: 0;
 }
 
-.recipe-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
 .recipe-head strong {
   font-size: 13px;
   color: #f7e6d2;
@@ -582,7 +676,40 @@ body {
   color: #7a6b60;
 }
 
-/* ==================== GAME OVER ==================== */
+/* ==================== CADAVRE ==================== */
+#corpse-window {
+  width: 446px;
+  max-width: 94vw;
+  background: linear-gradient(180deg, #271d17 0%, #1a130f 100%);
+  border: 3px solid #634733;
+  box-shadow: inset 0 0 0 2px #36251a, 0 20px 55px rgba(0, 0, 0, 0.85);
+  border-radius: 10px;
+  padding: 16px;
+}
+
+.corpse-footer {
+  margin-top: 14px;
+  display: flex;
+  justify-content: center;
+}
+
+/* ==================== PAUSE & GAME OVER ==================== */
+.pause-box {
+  width: 340px;
+  background: linear-gradient(180deg, #271d17 0%, #1a130f 100%);
+  border: 3px solid #634733;
+  box-shadow: inset 0 0 0 2px #36251a, 0 20px 50px rgba(0, 0, 0, 0.85);
+  border-radius: 10px;
+  padding: 24px;
+  text-align: center;
+}
+
+.pause-box h2 {
+  color: #f5c378;
+  letter-spacing: 3px;
+  margin-bottom: 18px;
+}
+
 #gameover-screen {
   position: fixed;
   inset: 0;
@@ -594,28 +721,64 @@ body {
 }
 
 .gameover-box {
+  width: 390px;
+  max-width: 92vw;
   background: linear-gradient(180deg, #271d17 0%, #18110d 100%);
   border: 3px solid #9e3929;
-  padding: 28px 36px;
-  border-radius: 8px;
+  padding: 28px 30px;
+  border-radius: 10px;
   text-align: center;
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.8);
 }
 
 .gameover-box h2 {
   color: #eb5b44;
-  letter-spacing: 2px;
+  letter-spacing: 2.5px;
   margin-bottom: 10px;
+  font-size: 26px;
 }
 
 .gameover-box p {
   margin-bottom: 20px;
   color: #d4c3b2;
-  font-size: 14px;
+  font-size: 13px;
+  line-height: 1.45;
 }
 
-.gameover-actions {
+.gameover-actions-col {
   display: flex;
+  flex-direction: column;
   gap: 10px;
-  justify-content: center;
+}
+
+/* ==================== TOOLTIP ==================== */
+#item-tooltip {
+  position: fixed;
+  pointer-events: none;
+  z-index: 50;
+  max-width: 230px;
+  background: rgba(20, 14, 10, 0.96);
+  border: 2px solid #8a6242;
+  border-radius: 6px;
+  padding: 8px 10px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.75);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.tt-title {
+  font-weight: 800;
+  font-size: 12px;
+  color: #f5c378;
+  margin-bottom: 3px;
+}
+
+.tt-stat {
+  color: #d9cbbd;
+}
+
+.tt-note {
+  color: #9e8a78;
+  margin-top: 3px;
+  font-size: 10px;
 }

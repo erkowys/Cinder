@@ -72,7 +72,6 @@ export function drawItemSprite(ctx, itemId, size = 32) {
     }
 
     case 'flint': {
-      // Eclat de silex sombre et tranchant
       ctx.rotate(-0.2);
       ctx.fillStyle = '#363f47';
       ctx.strokeStyle = '#14181c';
@@ -233,7 +232,6 @@ export function drawItemSprite(ctx, itemId, size = 32) {
     }
 
     case 'flint_dagger': {
-      // Dague courte, lame sombre effilee et ligature cuir
       ctx.rotate(-0.72);
       ctx.fillStyle = '#5c361a';
       ctx.strokeStyle = '#241206';
@@ -242,11 +240,9 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       ctx.fill();
       ctx.stroke();
 
-      // Ligature
       ctx.fillStyle = '#d98a36';
       ctx.fillRect(-4.5, -3.5, 3, 7);
 
-      // Lame de silex pointue
       ctx.fillStyle = '#3f4a54';
       ctx.strokeStyle = '#15191c';
       ctx.beginPath();
@@ -259,7 +255,6 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       ctx.fill();
       ctx.stroke();
 
-      // Reflet vif
       ctx.strokeStyle = '#dfe6e9';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
@@ -270,7 +265,6 @@ export function drawItemSprite(ctx, itemId, size = 32) {
     }
 
     case 'workbench': {
-      // Table d'etabli vue de dessus avec grille de craft et outils
       ctx.fillStyle = '#734822';
       ctx.strokeStyle = '#291608';
       ctx.lineWidth = 1.6;
@@ -281,7 +275,6 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       ctx.fillStyle = '#b07b46';
       ctx.fillRect(-9, -9, 18, 18);
 
-      // Grille 2x2 gravee
       ctx.strokeStyle = '#593718';
       ctx.lineWidth = 1.1;
       ctx.strokeRect(-6, -6, 12, 12);
@@ -290,9 +283,30 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       ctx.moveTo(-6, 0); ctx.lineTo(6, 0);
       ctx.stroke();
 
-      // Petit marteau pose
       ctx.fillStyle = '#8b99a3';
       ctx.fillRect(4, -9, 4, 2.5);
+      break;
+    }
+
+    case 'bed': {
+      // Lit vu de dessus : cadre bois + oreiller clair + couverture rouge braise
+      ctx.fillStyle = '#5e3819';
+      ctx.strokeStyle = '#241206';
+      ctx.lineWidth = 1.6;
+      roundRect(ctx, -9, -12, 18, 24, 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Oreiller
+      ctx.fillStyle = '#efe5d8';
+      roundRect(ctx, -7, -10, 14, 6, 2);
+      ctx.fill();
+
+      // Couverture rouge chaud
+      ctx.fillStyle = '#b8382c';
+      ctx.fillRect(-7, -3, 14, 13);
+      ctx.fillStyle = '#d95345';
+      ctx.fillRect(-7, -3, 14, 3);
       break;
     }
 
@@ -317,7 +331,6 @@ export function drawItemSprite(ctx, itemId, size = 32) {
     }
 
     case 'wood_door': {
-      // Porte en bois avec pentures et poignee
       ctx.fillStyle = '#6e431f';
       ctx.strokeStyle = '#261608';
       ctx.lineWidth = 1.6;
@@ -332,12 +345,10 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       ctx.moveTo(2.5, -11); ctx.lineTo(2.5, 11);
       ctx.stroke();
 
-      // Traverses fer
       ctx.fillStyle = '#3a4045';
       ctx.fillRect(-7.5, -7, 15, 2.5);
       ctx.fillRect(-7.5, 5, 15, 2.5);
 
-      // Poignee doree
       ctx.fillStyle = '#f2c15a';
       ctx.beginPath();
       ctx.arc(4.5, 0, 2, 0, Math.PI * 2);
@@ -346,7 +357,6 @@ export function drawItemSprite(ctx, itemId, size = 32) {
     }
 
     case 'wood_floor': {
-      // Planches de sol
       ctx.fillStyle = '#8f6034';
       ctx.strokeStyle = '#3b2410';
       ctx.lineWidth = 1.5;
@@ -367,7 +377,6 @@ export function drawItemSprite(ctx, itemId, size = 32) {
     }
 
     case 'wood_roof': {
-      // Bardeaux de toit chauds
       ctx.fillStyle = '#753b1e';
       ctx.strokeStyle = '#2e1408';
       ctx.lineWidth = 1.6;
@@ -519,6 +528,64 @@ export function drawHudIcon(canvas, type) {
     ctx.ellipse(-2, 1.5, 1.4, 2.5, -0.3, 0, Math.PI * 2);
     ctx.fill();
   }
+
+  ctx.restore();
+}
+
+export function drawDayNightClock(canvas, timeOfDay) {
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  const r = w / 2 - 2;
+  ctx.clearRect(0, 0, w, h);
+  ctx.save();
+  ctx.translate(w / 2, h / 2);
+
+  // Fond ciel (jour bleu-or, nuit bleu sombre)
+  const isNight = timeOfDay > 0.54 && timeOfDay < 0.90;
+  ctx.fillStyle = isNight ? '#15203b' : '#2d6a9f';
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Clip dans le cadran
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(0, 0, r - 1, 0, Math.PI * 2);
+  ctx.clip();
+
+  // Angle du soleil et de la lune
+  const angle = timeOfDay * Math.PI * 2 - Math.PI / 2;
+  const sx = Math.cos(angle) * (r * 0.55);
+  const sy = Math.sin(angle) * (r * 0.55);
+
+  // Soleil
+  ctx.fillStyle = '#ffd15c';
+  ctx.beginPath();
+  ctx.arc(sx, sy, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Lune a l'oppose
+  ctx.fillStyle = '#d8e6f5';
+  ctx.beginPath();
+  ctx.arc(-sx, -sy, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#15203b';
+  ctx.beginPath();
+  ctx.arc(-sx + 1.8, -sy - 1, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Horizon bas
+  ctx.fillStyle = '#382518';
+  ctx.fillRect(-r, 4, r * 2, r);
+  ctx.restore();
+
+  // Bordure cadran
+  ctx.strokeStyle = '#9c744c';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.stroke();
 
   ctx.restore();
 }

@@ -1,24 +1,39 @@
 import { TILE_SIZE, MAP_SIZE, ITEMS, RECIPES } from './data.js';
 import {
-  createWorld, makeObject, isBlocked, isNearWater,
-  findNearestInteractable, getConnectedRoofKeys, spawnMob
+  createWorld, makeObject, createCorpse, syncNextObjId,
+  isBlocked, isNearWater, findNearestInteractable, findBedAtPoint,
+  getConnectedRoofKeys, computeZombieFlowField, getFlowDirection, spawnMob
 } from './world.js';
-import { drawItemSprite, drawHudIcon, drawLogoEmblem } from './sprites.js';
-import { renderGame } from './render.js';
+import { drawItemSprite, drawHudIcon, drawDayNightClock, drawLogoEmblem } from './sprites.js';
+import { playSfx, isSoundEnabled, setSoundEnabled } from './audio.js';
+import { renderGame, renderMinimap } from './render.js';
+
+const SAVE_KEY = 'cinder_save_v04';
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 
 const mainMenu = document.getElementById('main-menu');
+const btnContinue = document.getElementById('btn-continue');
 const logoCanvas = document.getElementById('logo-canvas');
 const gameUI = document.getElementById('game-ui');
+const lowHpVignette = document.getElementById('low-hp-vignette');
+
 const settingsModal = document.getElementById('settings-modal');
 const changelogModal = document.getElementById('changelog-modal');
+const settingSoundBtn = document.getElementById('setting-sound-btn');
+const settingMinimapBtn = document.getElementById('setting-minimap-btn');
 
+const statHp = document.getElementById('stat-hp');
+const statHunger = document.getElementById('stat-hunger');
+const statThirst = document.getElementById('stat-thirst');
 const hpBar = document.getElementById('hp-bar');
 const hungerBar = document.getElementById('hunger-bar');
 const thirstBar = document.getElementById('thirst-bar');
+const clockCanvas = document.getElementById('clock-canvas');
 const dayInfo = document.getElementById('day-info');
+const minimapWrap = document.getElementById('minimap-wrap');
+const minimapCanvas = document.getElementById('minimap-canvas');
 const contextPrompt = document.getElementById('context-prompt');
 const hotbarEl = document.getElementById('hotbar');
 
@@ -29,17 +44,31 @@ const bagGrid = document.getElementById('bag-grid');
 const invHotbarGrid = document.getElementById('inv-hotbar-grid');
 const craftList = document.getElementById('craft-list');
 
+const corpseOverlay = document.getElementById('corpse-overlay');
+const corpseGrid = document.getElementById('corpse-grid');
+
+const pauseOverlay = document.getElementById('pause-overlay');
+const pauseSoundBtn = document.getElementById('pause-sound');
+
 const gameoverScreen = document.getElementById('gameover-screen');
 const gameoverStats = document.getElementById('gameover-stats');
+const tooltipEl = document.getElementById('item-tooltip');
 
 let mode = 'menu'; // 'menu' | 'playing'
+let paused = false;
 let invOpen = false;
-let invStation = 'hand'; // 'hand' | 'workbench'
+let invStation = 'hand';
 let pickedSlotIndex = null;
+let activeCorpse = null;
+let showMinimap = true;
 
 let world, player, camera, dayCount, timeOfDay, isDead, spawnTimer;
 let screenShake = 0;
 let emberTimer = 0;
+let pathTimer = 0;
+let autosaveTimer = 0;
+let minimapTimer = 0;
+let zombieFlowField = null;
 let activeRoofKeys = new Set();
 let roofAlpha = 1;
 
@@ -67,6 +96,151 @@ function screenToWorld(sx, sy) {
   };
 }
 
+// ==================== SAUVEGARDE AUTO ====================
+function hasSave() {
+  try {
+    return Boolean(localStorage.getItem(SAVE_KEY));
+  } catch {
+    return false;
+  }
+}
+
+function saveGame(showFeedback = false) {
+  if (mode !== 'playing' || !world || !player) return;
+  try {
+    const payload = {
+      dayCount,
+      timeOfDay,
+      isDead,
+      player: {
+        x: player.x,
+        y: player.y,
+        hp: player.hp,
+        hunger: player.hunger,
+        thirst: player.thirst,
+        slots: player.slots,
+        selectedSlot: player.selectedSlot,
+        spawnX: player.spawnX,
+        spawnY: player.spawnY,
+        spawnBedId: player.spawnBedId
+      },
+      world: {
+        seed: world.seed,
+        tiles: world.tiles,
+        decor: world.decor,
+        floors: world.floors,
+        roofs: world.roofs,
+        objects: world.objects,
+        corpses: world.corpses,
+        mobs: world.mobs
+      }
+    };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+    updateContinueButton();
+    if (showFeedback) {
+      addFloatingText(player.x, player.y - 28, 'Partie sauvegardee', '#72e69b');
+    }
+  } catch {
+    // Ignore si localStorage bloque
+  }
+}
+
+function loadSavedGame() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return false;
+    const data = JSON.parse(raw);
+
+    world = {
+      ...data.world,
+      particles: [],
+      slashes: [],
+      floatingTexts: []
+    };
+    syncNextObjId(world.objects, world.corpses);
+
+    const startPos = (MAP_SIZE / 2) * TILE_SIZE;
+    player = {
+      x: data.player.x,
+      y: data.player.y,
+      speed: 175,
+      radius: 14,
+      angle: 0,
+      hp: data.player.hp,
+      maxHp: 100,
+      hunger: data.player.hunger,
+      maxHunger: 100,
+      thirst: data.player.thirst,
+      maxThirst: 100,
+      swingTimer: 0,
+      attackCooldown: 0,
+      hurtTimer: 0,
+      slots: data.player.slots,
+      selectedSlot: data.player.selectedSlot || 0,
+      spawnX: data.player.spawnX ?? startPos,
+      spawnY: data.player.spawnY ?? startPos,
+      spawnBedId: data.player.spawnBedId ?? null,
+      get heldItemId() {
+        const s = this.slots[this.selectedSlot];
+        return s ? s.id : null;
+      }
+    };
+
+    camera = { x: player.x, y: player.y, zoom: BASE_ZOOM };
+    dayCount = data.dayCount || 1;
+    timeOfDay = data.timeOfDay ?? 0.08;
+    isDead = Boolean(data.isDead);
+    spawnTimer = 2;
+    screenShake = 0;
+    paused = false;
+    invOpen = false;
+    activeCorpse = null;
+    pickedSlotIndex = null;
+    activeRoofKeys = new Set();
+    roofAlpha = 1;
+    zombieFlowField = null;
+
+    mode = 'playing';
+    mainMenu.classList.add('hidden');
+    settingsModal.classList.add('hidden');
+    changelogModal.classList.add('hidden');
+    pauseOverlay.classList.add('hidden');
+    invOverlay.classList.add('hidden');
+    corpseOverlay.classList.add('hidden');
+    gameUI.classList.remove('hidden');
+
+    if (isDead) {
+      gameoverStats.textContent = `Vous avez survecu jusqu'au Jour ${dayCount}. Votre equipement repose sur votre cadavre.`;
+      gameoverScreen.classList.remove('hidden');
+    } else {
+      gameoverScreen.classList.add('hidden');
+    }
+
+    refreshInventoryUI();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function clearSave() {
+  try {
+    localStorage.removeItem(SAVE_KEY);
+  } catch {}
+  updateContinueButton();
+}
+
+function updateContinueButton() {
+  if (hasSave()) {
+    btnContinue.classList.remove('hidden');
+    document.getElementById('btn-play').classList.remove('primary');
+  } else {
+    btnContinue.classList.add('hidden');
+    document.getElementById('btn-play').classList.add('primary');
+  }
+}
+
+// ==================== INITIALISATION ====================
 function initWorldAndPlayer() {
   world = createWorld();
   const startPos = (MAP_SIZE / 2) * TILE_SIZE;
@@ -90,6 +264,9 @@ function initWorldAndPlayer() {
     hurtTimer: 0,
     slots,
     selectedSlot: 0,
+    spawnX: startPos,
+    spawnY: startPos,
+    spawnBedId: null,
     get heldItemId() {
       const s = this.slots[this.selectedSlot];
       return s ? s.id : null;
@@ -102,36 +279,159 @@ function initWorldAndPlayer() {
   spawnTimer = 0;
   screenShake = 0;
   isDead = false;
+  paused = false;
   invOpen = false;
+  activeCorpse = null;
   pickedSlotIndex = null;
   activeRoofKeys = new Set();
   roofAlpha = 1;
+  zombieFlowField = null;
 
   gameoverScreen.classList.add('hidden');
   invOverlay.classList.add('hidden');
+  corpseOverlay.classList.add('hidden');
+  pauseOverlay.classList.add('hidden');
+  lowHpVignette.classList.add('hidden');
   refreshInventoryUI();
 }
 
-function startGame() {
+function startNewGame() {
+  clearSave();
   initWorldAndPlayer();
   mode = 'playing';
   mainMenu.classList.add('hidden');
   settingsModal.classList.add('hidden');
   changelogModal.classList.add('hidden');
   gameUI.classList.remove('hidden');
+  saveGame();
 }
 
 function returnToMenu() {
+  if (mode === 'playing') saveGame();
   mode = 'menu';
+  paused = false;
   invOpen = false;
+  activeCorpse = null;
   pickedSlotIndex = null;
+  hideTooltip();
   gameUI.classList.add('hidden');
   gameoverScreen.classList.add('hidden');
   invOverlay.classList.add('hidden');
+  corpseOverlay.classList.add('hidden');
+  pauseOverlay.classList.add('hidden');
+  lowHpVignette.classList.add('hidden');
   mainMenu.classList.remove('hidden');
+  updateContinueButton();
 }
 
-// ==================== SYSTEME D'INVENTAIRE (24 SLOTS) ====================
+function respawnInWorld() {
+  if (!isDead) return;
+  let rx = player.spawnX;
+  let ry = player.spawnY;
+
+  // Verifier si le lit existe toujours
+  if (player.spawnBedId) {
+    const bed = world.objects.find(o => o.id === player.spawnBedId);
+    if (bed) {
+      rx = bed.x;
+      ry = bed.y;
+    } else {
+      player.spawnBedId = null;
+      const startPos = (MAP_SIZE / 2) * TILE_SIZE;
+      rx = startPos;
+      ry = startPos;
+      player.spawnX = startPos;
+      player.spawnY = startPos;
+    }
+  }
+
+  player.x = rx;
+  player.y = ry;
+  player.hp = player.maxHp;
+  player.hunger = 80;
+  player.thirst = 80;
+  player.hurtTimer = 0;
+  player.slots = Array(24).fill(null);
+  player.selectedSlot = 0;
+  isDead = false;
+
+  // Eloigner les zombies juste colles au point de spawn
+  for (const mob of world.mobs) {
+    if (Math.hypot(mob.x - rx, mob.y - ry) < 140) {
+      const a = Math.atan2(mob.y - ry, mob.x - rx);
+      mob.x = rx + Math.cos(a) * 180;
+      mob.y = ry + Math.sin(a) * 180;
+    }
+  }
+
+  gameoverScreen.classList.add('hidden');
+  lowHpVignette.classList.add('hidden');
+  refreshInventoryUI();
+  addFloatingText(player.x, player.y - 26, 'Reapparu ! Retrouvez votre cadavre', '#f5c378');
+  saveGame();
+}
+
+// ==================== PAUSE & PARAMETRES ====================
+function togglePause() {
+  if (mode !== 'playing' || isDead) return;
+  if (invOpen) { closeInventory(); return; }
+  if (activeCorpse) { closeCorpseModal(); return; }
+  paused = !paused;
+  mouse.down = false;
+  hideTooltip();
+  if (paused) {
+    saveGame();
+    pauseOverlay.classList.remove('hidden');
+  } else {
+    pauseOverlay.classList.add('hidden');
+  }
+}
+
+function updateSettingsUI() {
+  const sOn = isSoundEnabled();
+  settingSoundBtn.textContent = sOn ? 'ACTIVE' : 'COUPE';
+  pauseSoundBtn.textContent = sOn ? 'SON : ACTIVE' : 'SON : COUPE';
+  settingMinimapBtn.textContent = showMinimap ? 'ACTIVE' : 'MASQUE';
+  minimapWrap.classList.toggle('hidden', !showMinimap);
+}
+
+// ==================== TOOLTIPS ====================
+function showTooltip(itemId, x, y) {
+  const item = ITEMS[itemId];
+  if (!item) return;
+
+  let statsHtml = '';
+  if (item.type === 'tool') {
+    const speedTxt = item.cooldown <= 0.16 ? 'Tres rapide' : item.cooldown <= 0.28 ? 'Rapide' : 'Normale';
+    statsHtml += `<div class="tt-stat">Puissance : ${item.power} &bull; Vitesse : ${speedTxt}</div>`;
+  } else if (item.type === 'food') {
+    statsHtml += `<div class="tt-stat">+${item.hunger} Faim &bull; +${item.heal} Vie${item.thirst ? ` &bull; +${item.thirst} Soif` : ''}</div>`;
+  } else if (item.type === 'drink') {
+    statsHtml += `<div class="tt-stat">+${item.thirst} Soif</div>`;
+  }
+
+  tooltipEl.innerHTML = `
+    <div class="tt-title">${item.name}</div>
+    ${statsHtml}
+    ${item.info ? `<div class="tt-note">${item.info}</div>` : ''}
+  `;
+  tooltipEl.classList.remove('hidden');
+
+  const pad = 14;
+  let tx = x + pad;
+  let ty = y + pad;
+  const rect = tooltipEl.getBoundingClientRect();
+  if (tx + rect.width > window.innerWidth - 10) tx = x - rect.width - pad;
+  if (ty + rect.height > window.innerHeight - 10) ty = y - rect.height - pad;
+  tooltipEl.style.left = `${tx}px`;
+  tooltipEl.style.top = `${ty}px`;
+}
+
+function hideTooltip() {
+  tooltipEl.classList.add('hidden');
+}
+
+// ==================== INVENTAIRE & TRI ====================
 function countItem(id) {
   let total = 0;
   for (const s of player.slots) {
@@ -142,11 +442,10 @@ function countItem(id) {
 
 function addItem(id, amount) {
   const item = ITEMS[id];
-  if (!item) return false;
+  if (!item) return 0;
   let remaining = amount;
   const maxStack = item.maxStack || 64;
 
-  // 1. Empiler dans des slots existants
   if (maxStack > 1) {
     for (let i = 0; i < player.slots.length && remaining > 0; i++) {
       const s = player.slots[i];
@@ -158,7 +457,6 @@ function addItem(id, amount) {
     }
   }
 
-  // 2. Remplir des slots vides (hotbar d'abord, puis sac)
   for (let i = 0; i < player.slots.length && remaining > 0; i++) {
     if (!player.slots[i]) {
       const add = Math.min(remaining, maxStack);
@@ -168,7 +466,7 @@ function addItem(id, amount) {
   }
 
   refreshInventoryUI();
-  return remaining === 0;
+  return amount - remaining;
 }
 
 function consumeItem(id, amount, preferredSlot = -1) {
@@ -197,7 +495,48 @@ function consumeItem(id, amount, preferredSlot = -1) {
   refreshInventoryUI();
 }
 
+function sortBackpack() {
+  // Regrouper les piles identiques dans les slots 6..23 puis trier par categorie et nom
+  const bagItems = [];
+  for (let i = 6; i < 24; i++) {
+    const s = player.slots[i];
+    if (!s) continue;
+    const maxStack = ITEMS[s.id]?.maxStack || 64;
+    let rem = s.count;
+    if (maxStack > 1) {
+      for (const existing of bagItems) {
+        if (existing.id === s.id && existing.count < maxStack && rem > 0) {
+          const add = Math.min(rem, maxStack - existing.count);
+          existing.count += add;
+          rem -= add;
+        }
+      }
+    }
+    while (rem > 0) {
+      const take = Math.min(rem, maxStack);
+      bagItems.push({ id: s.id, count: take });
+      rem -= take;
+    }
+  }
+
+  bagItems.sort((a, b) => {
+    const ia = ITEMS[a.id];
+    const ib = ITEMS[b.id];
+    if (ia.sortGroup !== ib.sortGroup) return ia.sortGroup - ib.sortGroup;
+    return ia.name.localeCompare(ib.name);
+  });
+
+  for (let i = 6; i < 24; i++) {
+    player.slots[i] = bagItems[i - 6] || null;
+  }
+  pickedSlotIndex = null;
+  playSfx('place');
+  refreshInventoryUI();
+}
+
 function openInventory(station = 'hand') {
+  if (paused || isDead) return;
+  closeCorpseModal();
   invOpen = true;
   invStation = station;
   pickedSlotIndex = null;
@@ -211,8 +550,108 @@ function openInventory(station = 'hand') {
 function closeInventory() {
   invOpen = false;
   pickedSlotIndex = null;
+  hideTooltip();
   invOverlay.classList.add('hidden');
   refreshInventoryUI();
+}
+
+function openCorpseModal(corpse) {
+  if (paused || isDead) return;
+  closeInventory();
+  activeCorpse = corpse;
+  mouse.down = false;
+  corpseOverlay.classList.remove('hidden');
+  renderCorpseUI();
+}
+
+function closeCorpseModal() {
+  activeCorpse = null;
+  hideTooltip();
+  corpseOverlay.classList.add('hidden');
+}
+
+function renderCorpseUI() {
+  if (!activeCorpse) return;
+  corpseGrid.innerHTML = '';
+
+  for (let i = 0; i < 18; i++) {
+    const slot = document.createElement('div');
+    slot.className = 'slot';
+    const data = activeCorpse.items[i];
+
+    if (data && ITEMS[data.id]) {
+      const item = ITEMS[data.id];
+      const iconCanvas = document.createElement('canvas');
+      iconCanvas.width = 30;
+      iconCanvas.height = 30;
+      iconCanvas.className = 'slot-sprite';
+      drawItemSprite(iconCanvas.getContext('2d'), data.id, 30);
+      slot.appendChild(iconCanvas);
+
+      const name = document.createElement('div');
+      name.className = 'slot-name';
+      name.textContent = item.name;
+      slot.appendChild(name);
+
+      if (data.count > 1 || (item.maxStack || 64) > 1) {
+        const count = document.createElement('span');
+        count.className = 'slot-count';
+        count.textContent = data.count;
+        slot.appendChild(count);
+      }
+
+      slot.onmouseenter = e => showTooltip(data.id, e.clientX, e.clientY);
+      slot.onmousemove = e => showTooltip(data.id, e.clientX, e.clientY);
+      slot.onmouseleave = hideTooltip;
+
+      slot.onclick = () => {
+        const added = addItem(data.id, data.count);
+        if (added > 0) {
+          data.count -= added;
+          if (data.count <= 0) activeCorpse.items.splice(i, 1);
+          playSfx('place');
+          checkCorpseEmpty();
+        } else {
+          playSfx('denied');
+          addFloatingText(player.x, player.y - 24, 'Inventaire plein', '#ff7675');
+        }
+      };
+    }
+    corpseGrid.appendChild(slot);
+  }
+}
+
+function takeAllFromCorpse() {
+  if (!activeCorpse) return;
+  let tookAny = false;
+  for (let i = activeCorpse.items.length - 1; i >= 0; i--) {
+    const data = activeCorpse.items[i];
+    const added = addItem(data.id, data.count);
+    if (added > 0) {
+      tookAny = true;
+      data.count -= added;
+      if (data.count <= 0) activeCorpse.items.splice(i, 1);
+    }
+  }
+  if (tookAny) {
+    playSfx('craft');
+    addFloatingText(player.x, player.y - 26, 'Equipement recupere', '#72e69b');
+  } else {
+    playSfx('denied');
+  }
+  checkCorpseEmpty();
+}
+
+function checkCorpseEmpty() {
+  if (!activeCorpse) return;
+  if (activeCorpse.items.length === 0) {
+    const idx = world.corpses.indexOf(activeCorpse);
+    if (idx !== -1) world.corpses.splice(idx, 1);
+    closeCorpseModal();
+    saveGame();
+  } else {
+    renderCorpseUI();
+  }
 }
 
 function handleSlotClick(index, isShift) {
@@ -278,7 +717,6 @@ function handleSlotClick(index, isShift) {
     }
   }
 
-  // Echange simple
   player.slots[index] = from;
   player.slots[pickedSlotIndex] = to;
   pickedSlotIndex = null;
@@ -319,6 +757,10 @@ function buildSlotElement(index, isHudHotbar = false) {
       count.textContent = data.count;
       slot.appendChild(count);
     }
+
+    slot.onmouseenter = e => showTooltip(data.id, e.clientX, e.clientY);
+    slot.onmousemove = e => showTooltip(data.id, e.clientX, e.clientY);
+    slot.onmouseleave = hideTooltip;
   }
 
   slot.onclick = e => {
@@ -333,7 +775,6 @@ function buildSlotElement(index, isHudHotbar = false) {
 }
 
 function refreshInventoryUI() {
-  // Hotbar HUD
   hotbarEl.innerHTML = '';
   for (let i = 0; i < 6; i++) {
     hotbarEl.appendChild(buildSlotElement(i, true));
@@ -341,25 +782,21 @@ function refreshInventoryUI() {
 
   if (!invOpen) return;
 
-  // Grille Sac (6..23)
   bagGrid.innerHTML = '';
   for (let i = 6; i < 24; i++) {
     bagGrid.appendChild(buildSlotElement(i, false));
   }
 
-  // Grille Hotbar dans l'inventaire (0..5)
   invHotbarGrid.innerHTML = '';
   for (let i = 0; i < 6; i++) {
     invHotbarGrid.appendChild(buildSlotElement(i, false));
   }
 
-  // Recettes filtrees selon la station
   craftList.innerHTML = '';
   const visibleRecipes = RECIPES.filter(r =>
     invStation === 'workbench' ? true : r.station === 'hand'
   );
 
-  // Trier : les recettes de la station ouverte d'abord si workbench
   visibleRecipes.sort((a, b) => {
     if (invStation === 'workbench') {
       if (a.station !== b.station) return a.station === 'workbench' ? -1 : 1;
@@ -420,7 +857,9 @@ function refreshInventoryUI() {
       card.onclick = () => {
         for (const [k, v] of Object.entries(r.cost)) consumeItem(k, v);
         addItem(r.output, r.amount);
+        playSfx('craft');
         addFloatingText(player.x, player.y - 26, `+${r.amount} ${outItem.name}`, '#f5c378');
+        saveGame();
       };
     }
 
@@ -430,7 +869,7 @@ function refreshInventoryUI() {
 
 // ==================== EFFETS & COMBAT ====================
 function addFloatingText(x, y, text, color = '#fff') {
-  world.floatingTexts.push({ x, y, text, color, life: 0.95, maxLife: 0.95 });
+  world.floatingTexts.push({ x, y, text, color, life: 1.0, maxLife: 1.0 });
 }
 
 function addParticles(x, y, color, count = 6, upward = false) {
@@ -450,7 +889,7 @@ function addParticles(x, y, color, count = 6, upward = false) {
 }
 
 function performAttack() {
-  if (isDead || invOpen || player.attackCooldown > 0) return;
+  if (isDead || paused || invOpen || activeCorpse || player.attackCooldown > 0) return;
 
   const held = player.heldItemId ? ITEMS[player.heldItemId] : null;
   const cd = (held && held.cooldown) ? held.cooldown : 0.28;
@@ -474,7 +913,7 @@ function performAttack() {
   const hitX = player.x + Math.cos(player.angle) * reach;
   const hitY = player.y + Math.sin(player.angle) * reach;
 
-  // 1. Monstres
+  // 1. Monstres (les zombies ne lachent plus de baies)
   for (let i = world.mobs.length - 1; i >= 0; i--) {
     const mob = world.mobs[i];
     if (Math.hypot(mob.x - hitX, mob.y - hitY) < mob.radius + 24) {
@@ -487,6 +926,7 @@ function performAttack() {
       mob.hp -= dmg;
       mob.hurtTimer = 0.14;
       screenShake = Math.max(screenShake, isDagger ? 0.22 : 0.42);
+      playSfx('hitMob');
 
       const kbDist = isDagger ? 11 : 22;
       const kbAngle = Math.atan2(mob.y - player.y, mob.x - player.x);
@@ -501,36 +941,40 @@ function performAttack() {
       if (mob.hp <= 0) {
         world.mobs.splice(i, 1);
         screenShake = Math.max(screenShake, 0.65);
-        addItem('berry', 1);
-        addFloatingText(mob.x, mob.y - 30, '+1 Baies', '#55efc4');
+        addParticles(mob.x, mob.y, '#35542d', 12);
       }
       return;
     }
   }
 
-  // 2. Objets recoltables et constructions
+  // 2. Objets recoltables & constructions
   for (let i = world.objects.length - 1; i >= 0; i--) {
     const obj = world.objects[i];
     if (Math.hypot(obj.x - hitX, obj.y - hitY) < obj.radius + 22) {
-      // Progression : il faut une pioche pour miner la pierre
       if (obj.type === 'rock' && (!held || held.toolType !== 'pick')) {
         obj.shakeTimer = 0.12;
+        playSfx('denied');
         addParticles(obj.x, obj.y, '#7f8c8d', 3);
         addFloatingText(obj.x, obj.y - 20, 'Pioche requise', '#ff7675');
         return;
       }
 
       let dmg = 10;
-      const isWoodStruct = obj.type === 'tree' || obj.type === 'wood_wall' || obj.type === 'wood_door' || obj.type === 'workbench';
+      const isWoodStruct = obj.type === 'tree' || obj.type === 'wood_wall' || obj.type === 'wood_door' || obj.type === 'workbench' || obj.type === 'bed';
       if (held && held.type === 'tool') {
-        if (held.toolType === 'axe' && isWoodStruct) dmg = held.power;
+        if (held.toolType === 'dagger' && obj.type === 'bush') dmg = held.bushPower || 25;
+        else if (held.toolType === 'axe' && isWoodStruct) dmg = held.power;
         else if (held.toolType === 'pick' && obj.type === 'rock') dmg = held.power;
         else dmg = 12;
       }
 
       obj.hp -= dmg;
       obj.shakeTimer = 0.18;
-      screenShake = Math.max(screenShake, 0.25);
+      screenShake = Math.max(screenShake, 0.24);
+
+      if (obj.type === 'rock') playSfx('stone');
+      else if (obj.type === 'bush') playSfx('bush');
+      else playSfx('wood');
 
       const pColor = obj.type === 'rock' ? '#95a5a6' : obj.type === 'bush' ? '#2ecc71' : '#8b5a2b';
       addParticles(obj.x, obj.y, pColor, 7);
@@ -540,20 +984,30 @@ function performAttack() {
         addItem(obj.drop, obj.dropAmount);
         addFloatingText(obj.x, obj.y - 16, `+${obj.dropAmount} ${ITEMS[obj.drop].name}`, '#ffeaa7');
 
-        // 30% de chance de drop du Silex en cassant un rocher
         if (obj.type === 'rock' && Math.random() < 0.30) {
           addItem('flint', 1);
           addFloatingText(obj.x, obj.y - 34, '+1 Silex', '#a4b0be');
         }
 
+        if (obj.type === 'bed' && player.spawnBedId === obj.id) {
+          player.spawnBedId = null;
+          const startPos = (MAP_SIZE / 2) * TILE_SIZE;
+          player.spawnX = startPos;
+          player.spawnY = startPos;
+          addFloatingText(obj.x, obj.y - 34, 'Spawn lit reinitialise', '#ff7675');
+        }
+
         world.objects.splice(i, 1);
+        zombieFlowField = null;
       }
       return;
     }
   }
+
+  playSfx(isDagger ? 'dagger' : 'slash');
 }
 
-// ==================== CONSTRUCTION & INTERACTIONS ====================
+// ==================== CONSTRUCTION, DEMONTAGE & INTERACTIONS ====================
 function getBuildPreview() {
   const itemId = player.heldItemId;
   if (!itemId) return null;
@@ -576,7 +1030,7 @@ function getBuildPreview() {
   } else if (item.layer === 'roof') {
     valid = valid && !world.roofs[key];
   } else {
-    const notOnPlayer = Math.hypot(cx - player.x, cy - player.y) >= 28;
+    const notOnPlayer = item.placeType === 'bed' ? true : Math.hypot(cx - player.x, cy - player.y) >= 28;
     const tileFree = !world.objects.some(o => o.gx === gx && o.gy === gy);
     valid = valid && notOnPlayer && tileFree;
   }
@@ -591,8 +1045,52 @@ function getBuildPreview() {
   };
 }
 
-function useSelectedItem() {
-  if (isDead || mode !== 'playing' || invOpen) return;
+function dismantleTileUnderMouse() {
+  if (isDead || paused || invOpen || activeCorpse) return;
+  const wm = screenToWorld(mouse.x, mouse.y);
+  if (Math.hypot(wm.x - player.x, wm.y - player.y) > 145) {
+    addFloatingText(player.x, player.y - 24, 'Trop loin', '#ff7675');
+    return;
+  }
+  const gx = Math.floor(wm.x / TILE_SIZE);
+  const gy = Math.floor(wm.y / TILE_SIZE);
+  const key = `${gx},${gy}`;
+  const cx = gx * TILE_SIZE + TILE_SIZE / 2;
+  const cy = gy * TILE_SIZE + TILE_SIZE / 2;
+
+  if (world.roofs[key]) {
+    delete world.roofs[key];
+    addItem('wood_roof', 1);
+    playSfx('wood');
+    addParticles(cx, cy, '#7a4224', 7);
+    addFloatingText(cx, cy - 12, '+1 Toit Bois', '#ffeaa7');
+  } else if (world.floors[key]) {
+    delete world.floors[key];
+    addItem('wood_floor', 1);
+    playSfx('wood');
+    addParticles(cx, cy, '#996a3d', 7);
+    addFloatingText(cx, cy - 12, '+1 Sol Bois', '#ffeaa7');
+  }
+}
+
+function useSelectedItem(allowBedClick = false) {
+  if (isDead || paused || mode !== 'playing' || invOpen || activeCorpse) return;
+
+  // Clic droit directement sur un Lit pose -> definir le point de spawn
+  if (allowBedClick) {
+    const wm = screenToWorld(mouse.x, mouse.y);
+    const bed = findBedAtPoint(world, wm.x, wm.y, player.x, player.y);
+    if (bed) {
+      player.spawnX = bed.x;
+      player.spawnY = bed.y;
+      player.spawnBedId = bed.id;
+      playSfx('bed');
+      addParticles(bed.x, bed.y, '#f5c378', 10, true);
+      addFloatingText(bed.x, bed.y - 26, 'Spawn point ajoute au lit', '#72e69b');
+      saveGame();
+      return;
+    }
+  }
 
   const itemId = player.heldItemId;
   const item = itemId ? ITEMS[itemId] : null;
@@ -603,9 +1101,11 @@ function useSelectedItem() {
     if (nearWater) {
       consumeItem('canteen_empty', 1, player.selectedSlot);
       addItem('canteen_full', 1);
+      playSfx('drink');
       addParticles(player.x, player.y, '#4ba8f5', 10);
       addFloatingText(player.x, player.y - 24, 'Gourde remplie', '#74c0fc');
     } else {
+      playSfx('denied');
       addFloatingText(player.x, player.y - 24, 'Approchez de l eau', '#74c0fc');
     }
     return;
@@ -617,6 +1117,7 @@ function useSelectedItem() {
     player.thirst = Math.min(player.maxThirst, player.thirst + item.thirst);
     consumeItem('canteen_full', 1, player.selectedSlot);
     addItem('canteen_empty', 1);
+    playSfx('drink');
     addParticles(player.x, player.y, '#4ba8f5', 8);
     addFloatingText(player.x, player.y - 24, `+${item.thirst} Soif`, '#74c0fc');
     return;
@@ -629,11 +1130,12 @@ function useSelectedItem() {
     if (item.thirst) player.thirst = Math.min(player.maxThirst, player.thirst + item.thirst);
     player.hp = Math.min(player.maxHp, player.hp + item.heal);
     consumeItem(itemId, 1, player.selectedSlot);
+    playSfx('bush');
     addFloatingText(player.x, player.y - 22, `+${item.hunger} Faim`, '#fab1a0');
     return;
   }
 
-  // 4. Poser une construction (sol, toit, mur, porte, etabli, feu)
+  // 4. Poser une construction (C ou Clic Droit)
   if (item && item.type === 'placeable') {
     const preview = getBuildPreview();
     if (preview && preview.valid) {
@@ -646,9 +1148,12 @@ function useSelectedItem() {
         if (newObj) world.objects.push(newObj);
       }
       consumeItem(itemId, 1, player.selectedSlot);
+      playSfx('place');
       addParticles(preview.cx, preview.cy, preview.color, 9);
       screenShake = Math.max(screenShake, 0.2);
+      zombieFlowField = null;
     } else {
+      playSfx('denied');
       addFloatingText(player.x, player.y - 24, 'Placement impossible', '#ff7675');
     }
     return;
@@ -657,38 +1162,57 @@ function useSelectedItem() {
   // 5. Boire a mains nues pres de l'eau
   if (nearWater && player.thirst < player.maxThirst) {
     player.thirst = Math.min(player.maxThirst, player.thirst + 32);
+    playSfx('drink');
     addParticles(player.x, player.y, '#4ba8f5', 10);
     addFloatingText(player.x, player.y - 24, '+32 Soif', '#74c0fc');
   }
 }
 
+// Touche E : dediee aux interactions (Cadavre, Etabli, Porte, Eau) — ne pose jamais de construction
 function handleInteractKey() {
-  if (isDead || mode !== 'playing') return;
-  if (invOpen) {
-    closeInventory();
-    return;
-  }
+  if (isDead || paused || mode !== 'playing') return;
+  if (invOpen) { closeInventory(); return; }
+  if (activeCorpse) { closeCorpseModal(); return; }
 
-  // 1. Etabli ou Porte a proximite
-  const nearObj = findNearestInteractable(world, player.x, player.y, 72);
-  if (nearObj) {
-    if (nearObj.type === 'workbench') {
+  const near = findNearestInteractable(world, player.x, player.y, 74);
+  if (near) {
+    if (near.kind === 'corpse') {
+      openCorpseModal(near.ref);
+      return;
+    }
+    if (near.kind === 'workbench') {
       openInventory('workbench');
       return;
     }
-    if (nearObj.type === 'wood_door') {
-      nearObj.open = !nearObj.open;
-      nearObj.solid = !nearObj.open;
-      addParticles(nearObj.x, nearObj.y, '#8a582b', 4);
+    if (near.kind === 'wood_door') {
+      near.ref.open = !near.ref.open;
+      near.ref.solid = !near.ref.open;
+      playSfx('door');
+      addParticles(near.ref.x, near.ref.y, '#8a582b', 4);
+      zombieFlowField = null;
       return;
     }
   }
 
-  // 2. Sinon : boire / remplir gourde / utiliser l'objet en main
-  useSelectedItem();
+  // Boire / remplir gourde pres de l'eau avec E
+  if (isNearWater(world, player.x, player.y)) {
+    const itemId = player.heldItemId;
+    if (itemId === 'canteen_empty') {
+      consumeItem('canteen_empty', 1, player.selectedSlot);
+      addItem('canteen_full', 1);
+      playSfx('drink');
+      addParticles(player.x, player.y, '#4ba8f5', 10);
+      addFloatingText(player.x, player.y - 24, 'Gourde remplie', '#74c0fc');
+    } else if (player.thirst < player.maxThirst) {
+      player.thirst = Math.min(player.maxThirst, player.thirst + 32);
+      playSfx('drink');
+      addParticles(player.x, player.y, '#4ba8f5', 10);
+      addFloatingText(player.x, player.y - 24, '+32 Soif', '#74c0fc');
+    }
+  }
 }
 
-// ==================== BOUCLE DE JEU ====================
+// ==================== BOUCLE PRINCIPALE ====================
 function update(dt, now) {
   if (mode === 'menu') {
     const center = (MAP_SIZE / 2) * TILE_SIZE;
@@ -699,7 +1223,14 @@ function update(dt, now) {
     return;
   }
 
-  if (isDead) return;
+  if (isDead || paused) return;
+
+  // Auto-save toutes les 10s
+  autosaveTimer += dt;
+  if (autosaveTimer >= 10) {
+    autosaveTimer = 0;
+    saveGame();
+  }
 
   // Cycle Jour / Nuit (~95s)
   timeOfDay += dt / 95;
@@ -710,9 +1241,11 @@ function update(dt, now) {
   const isNight = timeOfDay > 0.54 && timeOfDay < 0.90;
   const phase = timeOfDay < 0.45 ? 'Jour' : timeOfDay < 0.55 ? 'Crepuscule' : timeOfDay < 0.90 ? 'Nuit' : 'Aube';
   dayInfo.textContent = `Jour ${dayCount} - ${phase}`;
+  drawDayNightClock(clockCanvas, timeOfDay);
 
-  // Mouvement (bloque si inventaire ouvert)
-  if (!invOpen) {
+  const uiBusy = invOpen || Boolean(activeCorpse);
+
+  if (!uiBusy) {
     let dx = 0, dy = 0;
     if (keys['KeyW'] || keys['ArrowUp']) dy -= 1;
     if (keys['KeyS'] || keys['ArrowDown']) dy += 1;
@@ -739,7 +1272,7 @@ function update(dt, now) {
   if (player.hurtTimer > 0) player.hurtTimer -= dt;
   if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 2.8);
 
-  // Detection d'interieur (sous un toit) -> fondu du toit + zoom interieur
+  // Toit dynamique + zoom interieur
   const pgx = Math.floor(player.x / TILE_SIZE);
   const pgy = Math.floor(player.y / TILE_SIZE);
   const underRoof = Boolean(world.roofs[`${pgx},${pgy}`]);
@@ -755,7 +1288,7 @@ function update(dt, now) {
   const targetZoom = underRoof ? INDOOR_ZOOM : BASE_ZOOM;
   camera.zoom += (targetZoom - camera.zoom) * Math.min(1, dt * 5.5);
 
-  // Faim, Soif, Vie
+  // Faim, Soif, Vie & Alertes critiques
   player.hunger = Math.max(0, player.hunger - dt * 0.65);
   player.thirst = Math.max(0, player.thirst - dt * 0.95);
   if (player.hunger === 0) player.hp = Math.max(0, player.hp - dt * 3.5);
@@ -765,26 +1298,35 @@ function update(dt, now) {
   hungerBar.style.width = `${(player.hunger / player.maxHunger) * 100}%`;
   thirstBar.style.width = `${(player.thirst / player.maxThirst) * 100}%`;
 
-  // Prompt contextuel (Etabli, Porte, Eau)
-  if (!invOpen) {
-    const nearObj = findNearestInteractable(world, player.x, player.y, 72);
+  statHp.classList.toggle('critical', player.hp <= 25);
+  statHunger.classList.toggle('critical', player.hunger <= 20);
+  statThirst.classList.toggle('critical', player.thirst <= 20);
+  lowHpVignette.classList.toggle('hidden', player.hp > 25);
+
+  // Prompt contextuel
+  if (!uiBusy) {
+    const wm = screenToWorld(mouse.x, mouse.y);
+    const hoverBed = findBedAtPoint(world, wm.x, wm.y, player.x, player.y);
+    const near = findNearestInteractable(world, player.x, player.y, 74);
     const nearWater = isNearWater(world, player.x, player.y);
-    if (nearObj && nearObj.type === 'workbench') {
+
+    if (hoverBed) {
+      contextPrompt.textContent = 'Clic Droit : Definir le point de spawn sur ce lit';
+      contextPrompt.classList.remove('hidden');
+    } else if (near && near.kind === 'corpse') {
+      contextPrompt.textContent = 'E : Fouiller le cadavre';
+      contextPrompt.classList.remove('hidden');
+    } else if (near && near.kind === 'workbench') {
       contextPrompt.textContent = 'E : Ouvrir l Etabli';
       contextPrompt.classList.remove('hidden');
-    } else if (nearObj && nearObj.type === 'wood_door') {
-      contextPrompt.textContent = nearObj.open ? 'E : Fermer la porte' : 'E : Ouvrir la porte';
+    } else if (near && near.kind === 'wood_door') {
+      contextPrompt.textContent = near.ref.open ? 'E : Fermer la porte' : 'E : Ouvrir la porte';
       contextPrompt.classList.remove('hidden');
     } else if (nearWater) {
-      if (player.heldItemId === 'canteen_empty') {
-        contextPrompt.textContent = 'E / Clic Droit : Remplir la Gourde';
-        contextPrompt.classList.remove('hidden');
-      } else if (!player.heldItemId || ITEMS[player.heldItemId].type === 'tool' || ITEMS[player.heldItemId].type === 'resource') {
-        contextPrompt.textContent = 'E / Clic Droit : Boire de l eau';
-        contextPrompt.classList.remove('hidden');
-      } else {
-        contextPrompt.classList.add('hidden');
-      }
+      contextPrompt.textContent = player.heldItemId === 'canteen_empty'
+        ? 'E / Clic Droit : Remplir la Gourde'
+        : 'E : Boire de l eau';
+      contextPrompt.classList.remove('hidden');
     } else {
       contextPrompt.classList.add('hidden');
     }
@@ -792,15 +1334,25 @@ function update(dt, now) {
     contextPrompt.classList.add('hidden');
   }
 
+  // Mort du joueur -> creation du cadavre avec tout son stuff
   if (player.hp <= 0) {
     isDead = true;
     closeInventory();
-    gameoverStats.textContent = `Vous avez survecu jusqu'au Jour ${dayCount}.`;
+    closeCorpseModal();
+    const hasLoot = player.slots.some(Boolean);
+    if (hasLoot) {
+      world.corpses.push(createCorpse(player.x, player.y, player.slots));
+      player.slots = Array(24).fill(null);
+    }
+    refreshInventoryUI();
+    playSfx('hurt');
+    gameoverStats.textContent = `Vous avez survecu jusqu'au Jour ${dayCount}. ${hasLoot ? 'Votre equipement repose sur votre cadavre.' : ''}`;
     gameoverScreen.classList.remove('hidden');
+    saveGame();
     return;
   }
 
-  // Tremblement des objets + braises des feux de camp
+  // Objets & braises
   emberTimer -= dt;
   for (const obj of world.objects) {
     if (obj.shakeTimer > 0) obj.shakeTimer = Math.max(0, obj.shakeTimer - dt);
@@ -810,7 +1362,7 @@ function update(dt, now) {
   }
   if (emberTimer <= 0) emberTimer = 0.16;
 
-  // Monstres nocturnes
+  // Monstres nocturnes + Pathfinding intelligent
   if (isNight) {
     spawnTimer -= dt;
     if (spawnTimer <= 0 && world.mobs.length < 8) {
@@ -824,27 +1376,62 @@ function update(dt, now) {
     }
   }
 
+  if (world.mobs.length > 0) {
+    pathTimer -= dt;
+    if (pathTimer <= 0 || !zombieFlowField) {
+      zombieFlowField = computeZombieFlowField(world, player.x, player.y, 20);
+      pathTimer = 0.32;
+    }
+  }
+
   for (const mob of world.mobs) {
     if (mob.hurtTimer > 0) mob.hurtTimer -= dt;
     if (mob.attackCooldown > 0) mob.attackCooldown -= dt;
 
     const dist = Math.hypot(player.x - mob.x, player.y - mob.y);
-    mob.angle = Math.atan2(player.y - mob.y, player.x - mob.x);
-    if (dist > 22) {
-      const nx = mob.x + Math.cos(mob.angle) * mob.speed * dt;
-      const ny = mob.y + Math.sin(mob.angle) * mob.speed * dt;
-      if (!isBlocked(world, nx, mob.y, mob.radius)) mob.x = nx;
-      if (!isBlocked(world, mob.x, ny, mob.radius)) mob.y = ny;
+    if (dist > 23) {
+      const moveAngle = getFlowDirection(world, zombieFlowField, mob.x, mob.y, player.x, player.y);
+      mob.angle = moveAngle;
+
+      const step = mob.speed * dt;
+      const nx = mob.x + Math.cos(moveAngle) * step;
+      const ny = mob.y + Math.sin(moveAngle) * step;
+
+      let moved = false;
+      if (!isBlocked(world, nx, mob.y, mob.radius)) {
+        mob.x = nx;
+        moved = true;
+      }
+      if (!isBlocked(world, mob.x, ny, mob.radius)) {
+        mob.y = ny;
+        moved = true;
+      }
+
+      // Contournement d'appoint si frole un coin
+      if (!moved) {
+        for (const offset of [0.65, -0.65, 1.25, -1.25]) {
+          const alt = moveAngle + offset;
+          const ax = mob.x + Math.cos(alt) * step;
+          const ay = mob.y + Math.sin(alt) * step;
+          if (!isBlocked(world, ax, ay, mob.radius)) {
+            mob.x = ax;
+            mob.y = ay;
+            mob.angle = alt;
+            break;
+          }
+        }
+      }
     } else if (mob.attackCooldown <= 0) {
       player.hp = Math.max(0, player.hp - 12);
       player.hurtTimer = 0.22;
       screenShake = Math.max(screenShake, 0.55);
       mob.attackCooldown = 1.0;
+      playSfx('hurt');
       addFloatingText(player.x, player.y - 20, '-12', '#ff7675');
     }
   }
 
-  // Arcs de frappe, particules, textes
+  // Arcs, particules, textes
   for (let i = world.slashes.length - 1; i >= 0; i--) {
     world.slashes[i].life -= dt;
     if (world.slashes[i].life <= 0) world.slashes.splice(i, 1);
@@ -863,9 +1450,18 @@ function update(dt, now) {
     if (ft.life <= 0) world.floatingTexts.splice(i, 1);
   }
 
-  // Camera fluide centree sur le joueur
+  // Camera fluide
   camera.x += (player.x - camera.x) * Math.min(1, dt * 8);
   camera.y += (player.y - camera.y) * Math.min(1, dt * 8);
+
+  // Minimap mise a jour a 10 FPS pour zero impact perf
+  if (showMinimap) {
+    minimapTimer -= dt;
+    if (minimapTimer <= 0) {
+      renderMinimap(minimapCanvas, world, player);
+      minimapTimer = 0.1;
+    }
+  }
 }
 
 // ==================== EVENEMENTS ====================
@@ -880,16 +1476,17 @@ window.addEventListener('keydown', e => {
     return;
   }
 
-  // Tab ou I pour ouvrir/fermer l'inventaire
+  if (e.code === 'Escape') {
+    togglePause();
+    return;
+  }
+
+  if (paused || isDead) return;
+
   if (e.code === 'Tab' || e.code === 'KeyI') {
     e.preventDefault();
     if (invOpen) closeInventory();
     else openInventory('hand');
-    return;
-  }
-
-  if (e.code === 'Escape') {
-    if (invOpen) closeInventory();
     return;
   }
 
@@ -898,7 +1495,19 @@ window.addEventListener('keydown', e => {
     return;
   }
 
-  if (!invOpen && e.code.startsWith('Digit')) {
+  // C pour poser une construction ou utiliser l'objet en main
+  if (e.code === 'KeyC') {
+    useSelectedItem(false);
+    return;
+  }
+
+  // X pour demonter un sol ou toit mal pose
+  if (e.code === 'KeyX') {
+    dismantleTileUnderMouse();
+    return;
+  }
+
+  if (!invOpen && !activeCorpse && e.code.startsWith('Digit')) {
     const idx = parseInt(e.code.replace('Digit', ''), 10) - 1;
     if (idx >= 0 && idx < 6) {
       player.selectedSlot = idx;
@@ -913,15 +1522,15 @@ canvas.addEventListener('mousemove', e => {
   mouse.y = e.clientY;
 });
 canvas.addEventListener('mousedown', e => {
-  if (mode !== 'playing' || invOpen) return;
+  if (mode !== 'playing' || paused || isDead || invOpen || activeCorpse) return;
   if (e.button === 0) mouse.down = true;
-  if (e.button === 2) useSelectedItem();
+  if (e.button === 2) useSelectedItem(true);
 });
 window.addEventListener('mouseup', e => {
   if (e.button === 0) mouse.down = false;
 });
 canvas.addEventListener('wheel', e => {
-  if (mode !== 'playing' || invOpen) return;
+  if (mode !== 'playing' || paused || invOpen || activeCorpse) return;
   const dir = e.deltaY > 0 ? 1 : -1;
   player.selectedSlot = (player.selectedSlot + dir + 6) % 6;
   refreshInventoryUI();
@@ -929,29 +1538,65 @@ canvas.addEventListener('wheel', e => {
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
 // Boutons UI
-document.getElementById('btn-play').onclick = startGame;
-document.getElementById('btn-settings').onclick = () => settingsModal.classList.remove('hidden');
+btnContinue.onclick = () => {
+  if (!loadSavedGame()) startNewGame();
+};
+document.getElementById('btn-play').onclick = startNewGame;
+document.getElementById('btn-settings').onclick = () => {
+  updateSettingsUI();
+  settingsModal.classList.remove('hidden');
+};
 document.getElementById('btn-changelog').onclick = () => changelogModal.classList.remove('hidden');
 document.querySelectorAll('[data-close]').forEach(btn => {
   btn.onclick = () => document.getElementById(btn.dataset.close).classList.add('hidden');
 });
+
+settingSoundBtn.onclick = () => {
+  setSoundEnabled(!isSoundEnabled());
+  updateSettingsUI();
+};
+settingMinimapBtn.onclick = () => {
+  showMinimap = !showMinimap;
+  updateSettingsUI();
+};
 
 document.getElementById('inv-toggle').onclick = () => {
   if (invOpen) closeInventory();
   else openInventory('hand');
 };
 document.getElementById('inv-close').onclick = closeInventory;
-document.getElementById('restart-btn').onclick = startGame;
+document.getElementById('sort-bag-btn').onclick = sortBackpack;
+
+document.getElementById('corpse-close').onclick = closeCorpseModal;
+document.getElementById('corpse-take-all').onclick = takeAllFromCorpse;
+
+document.getElementById('pause-toggle').onclick = togglePause;
+document.getElementById('pause-resume').onclick = togglePause;
+pauseSoundBtn.onclick = () => {
+  setSoundEnabled(!isSoundEnabled());
+  updateSettingsUI();
+};
+document.getElementById('pause-save').onclick = () => {
+  saveGame(true);
+  togglePause();
+};
+document.getElementById('pause-menu').onclick = returnToMenu;
+
+document.getElementById('respawn-btn').onclick = respawnInWorld;
+document.getElementById('restart-btn').onclick = startNewGame;
 document.getElementById('menu-return-btn').onclick = returnToMenu;
 
 // Demarrage
 initWorldAndPlayer();
+updateContinueButton();
+updateSettingsUI();
+
 let lastTime = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
   update(dt, now);
-  const preview = mode === 'playing' && !isDead && !invOpen ? getBuildPreview() : null;
+  const preview = mode === 'playing' && !paused && !isDead && !invOpen && !activeCorpse ? getBuildPreview() : null;
   renderGame(ctx, canvas, {
     world,
     player,
