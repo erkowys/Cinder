@@ -1,10 +1,14 @@
-import { GAME_VERSION, TILE_SIZE, MAP_SIZE, ITEMS, RECIPES, PLAYER_STRUCTURES } from './data.js';
 import {
-  createWorld, createBasePlateWorld, makeObject, createCorpse, syncNextObjId,
-  getTileAt, isBlocked, isNearWater, findNearestWorkbench,
-  findNearestInteractable, findBedAtPoint, hasWallBetween,
-  getConnectedRoofKeys, checkEnclosedIndoors, computeZombieFlowField,
-  getFlowDirection, findSiegeTarget, findNearbyZombieForRaid, spawnMobAroundPlayer
+  GAME_VERSION, TILE_SIZE, ITEMS, RECIPES,
+  PLAYER_STRUCTURES, FURNACE_FUELS, FURNACE_COOKS
+} from './data.js';
+import {
+  createWorld, createBasePlateWorld, migrateLegacyTilesToChunks, ensureChunksAround,
+  makeObject, createCorpse, syncNextObjId, getTileAt, getTileAtGrid,
+  isBlocked, isNearWater, findNearestWorkbench, findNearestInteractable,
+  findBedAtPoint, hasWallBetween, getConnectedRoofKeys, checkEnclosedIndoors,
+  computeZombieFlowField, getFlowDirection, findSiegeTarget,
+  findNearbyZombieForRaid, spawnMobAroundPlayer
 } from './world.js';
 import { drawItemSprite, drawHudIcon, drawDayNightClock, drawLogoEmblem } from './sprites.js';
 import { playSfx, isSoundEnabled, setSoundEnabled } from './audio.js';
@@ -54,6 +58,11 @@ const bagGrid = document.getElementById('bag-grid');
 const invHotbarGrid = document.getElementById('inv-hotbar-grid');
 const craftList = document.getElementById('craft-list');
 
+const furnaceOverlay = document.getElementById('furnace-overlay');
+const furnaceChargesEl = document.getElementById('furnace-charges');
+const furnaceFuelListEl = document.getElementById('furnace-fuel-list');
+const furnaceCookListEl = document.getElementById('furnace-cook-list');
+
 const corpseOverlay = document.getElementById('corpse-overlay');
 const corpseGrid = document.getElementById('corpse-grid');
 
@@ -71,6 +80,7 @@ let invStation = 'hand';
 let craftCategory = 'all';
 let pickedSlotIndex = null;
 let activeCorpse = null;
+let activeFurnace = null;
 let showMinimap = true;
 
 let currentSurvivalId = null;
@@ -114,28 +124,31 @@ function screenToWorld(sx, sy) {
   };
 }
 
-// ==================== BASE DE SAUVEGARDES PERMANENTE (MES SURVIES) ====================
+// ==================== BASE DE SAUVEGARDES PERMANENTE ====================
 function createBasePlateRecord() {
   const bpWorld = createBasePlateWorld();
   const slots = Array(24).fill(null);
-  // Hotbar equipee pour tester immediatement toutes les mecaniques de la version
+  // Hotbar prete pour tester v0.8
   slots[0] = { id: 'stone_sword', count: 1 };
-  slots[1] = { id: 'flint_dagger', count: 1 };
+  slots[1] = { id: 'club', count: 1 };
   slots[2] = { id: 'flint_axe', count: 1 };
   slots[3] = { id: 'flint_pick', count: 1 };
   slots[4] = { id: 'bow', count: 1 };
   slots[5] = { id: 'torch', count: 4 };
   // Sac de test
   slots[6] = { id: 'arrow', count: 32 };
-  slots[7] = { id: 'berry', count: 16 };
-  slots[8] = { id: 'canteen_full', count: 1 };
-  slots[9] = { id: 'bone_torch', count: 8 };
-  slots[10] = { id: 'wood', count: 32 };
-  slots[11] = { id: 'stone', count: 32 };
-  slots[12] = { id: 'flint', count: 16 };
-  slots[13] = { id: 'bone', count: 16 };
-  slots[14] = { id: 'stone_wall', count: 16 };
-  slots[15] = { id: 'stone_floor', count: 16 };
+  slots[7] = { id: 'big_canteen_2', count: 1 };
+  slots[8] = { id: 'mutton_raw', count: 6 };
+  slots[9] = { id: 'beef_raw', count: 6 };
+  slots[10] = { id: 'coal', count: 8 };
+  slots[11] = { id: 'wood', count: 32 };
+  slots[12] = { id: 'stone', count: 32 };
+  slots[13] = { id: 'flint', count: 16 };
+  slots[14] = { id: 'bone', count: 16 };
+  slots[15] = { id: 'wool', count: 8 };
+  slots[16] = { id: 'leather', count: 8 };
+  slots[17] = { id: 'wood_pick', count: 1 };
+  slots[18] = { id: 'canteen_empty', count: 1 };
 
   return {
     id: BASEPLATE_ID,
@@ -153,22 +166,23 @@ function createBasePlateRecord() {
       hunger: 100,
       thirst: 100,
       slots,
-      selectedSlot: 5,
+      selectedSlot: 1,
       spawnX: bpWorld.spawnX,
       spawnY: bpWorld.spawnY,
       spawnBedId: bpWorld.spawnBedId
     },
     world: {
       seed: bpWorld.seed,
+      profileIndex: bpWorld.profileIndex,
       profileName: bpWorld.profileName,
       isBasePlate: true,
       spawnX: bpWorld.spawnX,
       spawnY: bpWorld.spawnY,
-      tiles: bpWorld.tiles,
-      decor: bpWorld.decor,
+      chunks: bpWorld.chunks,
       floors: bpWorld.floors,
       roofs: bpWorld.roofs,
       objects: bpWorld.objects,
+      animals: bpWorld.animals,
       corpses: [],
       mobs: []
     }
@@ -202,15 +216,16 @@ function createNewSurvivalRecord(name) {
     },
     world: {
       seed: w.seed,
+      profileIndex: w.profileIndex,
       profileName: w.profileName,
       isBasePlate: false,
       spawnX: w.spawnX,
       spawnY: w.spawnY,
-      tiles: w.tiles,
-      decor: w.decor,
+      chunks: w.chunks,
       floors: {},
       roofs: {},
       objects: w.objects,
+      animals: w.animals,
       corpses: [],
       mobs: []
     }
@@ -227,7 +242,6 @@ function readSurvivalsDB() {
     }
   } catch {}
 
-  // Migration automatique d'une ancienne sauvegarde v0.6 si elle existe
   try {
     const legacyRaw = localStorage.getItem(LEGACY_V06_KEY);
     if (legacyRaw) {
@@ -250,7 +264,6 @@ function readSurvivalsDB() {
     }
   } catch {}
 
-  // Verifier / Regenerer automatiquement la Base Plate si la version du jeu a change
   const bpIdx = db.survivals.findIndex(s => s.id === BASEPLATE_ID);
   if (db.basePlateVersion !== GAME_VERSION || bpIdx === -1) {
     const freshBP = createBasePlateRecord();
@@ -268,9 +281,7 @@ function readSurvivalsDB() {
 }
 
 function writeSurvivalsDB(db) {
-  try {
-    localStorage.setItem(SURVIVALS_DB_KEY, JSON.stringify(db));
-  } catch {}
+  try { localStorage.setItem(SURVIVALS_DB_KEY, JSON.stringify(db)); } catch {}
 }
 
 function saveCurrentSurvival(showFeedback = false) {
@@ -300,15 +311,16 @@ function saveCurrentSurvival(showFeedback = false) {
     },
     world: {
       seed: world.seed,
+      profileIndex: world.profileIndex ?? 0,
       profileName: world.profileName,
       isBasePlate: isCurrentBasePlate,
       spawnX: world.spawnX,
       spawnY: world.spawnY,
-      tiles: world.tiles,
-      decor: world.decor,
+      chunks: world.chunks,
       floors: world.floors,
       roofs: world.roofs,
       objects: world.objects,
+      animals: world.animals,
       corpses: world.corpses,
       mobs: world.mobs
     }
@@ -326,25 +338,35 @@ function launchSurvivalRecord(rec) {
   currentSurvivalName = rec.name;
   isCurrentBasePlate = Boolean(rec.isBasePlate);
 
-  // Mise a niveau douce des mobs/objets pour compatibilite entre versions
-  const upgradedMobs = (rec.world.mobs || []).map(m => ({
+  const migratedWorld = migrateLegacyTilesToChunks(rec.world);
+
+  const upgradedMobs = (migratedWorld.mobs || []).map(m => ({
     burnTimer: 0,
     burnTickTimer: 0,
+    stunTimer: 0,
     spawnTimer: 0,
     spawnDuration: 1.15,
     ...m
   }));
 
+  const upgradedAnimals = (migratedWorld.animals || []).map(a => ({
+    burnTimer: 0,
+    burnTickTimer: 0,
+    stunTimer: 0,
+    ...a
+  }));
+
   world = {
-    ...rec.world,
+    ...migratedWorld,
     mobs: upgradedMobs,
+    animals: upgradedAnimals,
     projectiles: [],
     footprints: [],
     particles: [],
     slashes: [],
     floatingTexts: []
   };
-  syncNextObjId(world.objects, world.corpses);
+  syncNextObjId(world.objects, world.corpses, world.animals, world.mobs);
 
   player = {
     x: rec.player.x,
@@ -374,6 +396,8 @@ function launchSurvivalRecord(rec) {
     }
   };
 
+  ensureChunksAround(world, player.x, player.y, 2);
+
   camera = { x: player.x, y: player.y, zoom: BASE_ZOOM };
   dayCount = rec.dayCount || 1;
   timeOfDay = rec.timeOfDay ?? 0.08;
@@ -383,6 +407,7 @@ function launchSurvivalRecord(rec) {
   paused = false;
   invOpen = false;
   activeCorpse = null;
+  activeFurnace = null;
   pickedSlotIndex = null;
   activeRoofKeys = new Set();
   roofAlpha = 1;
@@ -398,6 +423,7 @@ function launchSurvivalRecord(rec) {
   changelogModal.classList.add('hidden');
   pauseOverlay.classList.add('hidden');
   invOverlay.classList.add('hidden');
+  furnaceOverlay.classList.add('hidden');
   corpseOverlay.classList.add('hidden');
   lowHpVignette.classList.add('hidden');
   gameUI.classList.remove('hidden');
@@ -517,7 +543,7 @@ function handleImportFile(file) {
   reader.onload = () => {
     try {
       const rec = JSON.parse(reader.result);
-      if (!rec || !rec.world || !rec.player || !Array.isArray(rec.world.tiles)) return;
+      if (!rec || !rec.world || !rec.player) return;
       rec.id = 'surv_imp_' + Date.now();
       rec.isBasePlate = false;
       rec.version = GAME_VERSION;
@@ -535,12 +561,8 @@ function handleImportFile(file) {
 function initMenuPreviewWorld() {
   world = createWorld();
   player = {
-    x: world.spawnX,
-    y: world.spawnY,
-    angle: 0,
-    slots: Array(24).fill(null),
-    selectedSlot: 0,
-    spawnBedId: null,
+    x: world.spawnX, y: world.spawnY, angle: 0,
+    slots: Array(24).fill(null), selectedSlot: 0, spawnBedId: null,
     get heldItemId() { return null; }
   };
   camera = { x: world.spawnX, y: world.spawnY, zoom: 1.25 };
@@ -553,11 +575,13 @@ function returnToMenu() {
   paused = false;
   invOpen = false;
   activeCorpse = null;
+  activeFurnace = null;
   pickedSlotIndex = null;
   hideTooltip();
   gameUI.classList.add('hidden');
   gameoverScreen.classList.add('hidden');
   invOverlay.classList.add('hidden');
+  furnaceOverlay.classList.add('hidden');
   corpseOverlay.classList.add('hidden');
   pauseOverlay.classList.add('hidden');
   lowHpVignette.classList.add('hidden');
@@ -585,20 +609,15 @@ function respawnInWorld() {
 
   if (player.spawnBedId) {
     const bed = world.objects.find(o => o.id === player.spawnBedId);
-    if (bed) {
-      rx = bed.x;
-      ry = bed.y;
-    } else {
+    if (bed) { rx = bed.x; ry = bed.y; }
+    else {
       player.spawnBedId = null;
-      rx = world.spawnX;
-      ry = world.spawnY;
-      player.spawnX = rx;
-      player.spawnY = ry;
+      rx = world.spawnX; ry = world.spawnY;
+      player.spawnX = rx; player.spawnY = ry;
     }
   }
 
-  player.x = rx;
-  player.y = ry;
+  player.x = rx; player.y = ry;
   player.hp = player.maxHp;
   player.hunger = 80;
   player.thirst = 80;
@@ -627,6 +646,7 @@ function respawnInWorld() {
 function togglePause() {
   if (mode !== 'playing' || isDead) return;
   if (invOpen) { closeInventory(); return; }
+  if (activeFurnace) { closeFurnaceModal(); return; }
   if (activeCorpse) { closeCorpseModal(); return; }
   paused = !paused;
   mouse.down = false;
@@ -681,16 +701,12 @@ function showTooltip(itemId, x, y) {
   tooltipEl.style.top = `${ty}px`;
 }
 
-function hideTooltip() {
-  tooltipEl.classList.add('hidden');
-}
+function hideTooltip() { tooltipEl.classList.add('hidden'); }
 
-// ==================== INVENTAIRE & TRI ====================
+// ==================== INVENTAIRE, TRI & FOUR ====================
 function countItem(id) {
   let total = 0;
-  for (const s of player.slots) {
-    if (s && s.id === id) total += s.count;
-  }
+  for (const s of player.slots) if (s && s.id === id) total += s.count;
   return total;
 }
 
@@ -730,8 +746,7 @@ function consumeItem(id, amount, preferredSlot = -1) {
     const s = player.slots[preferredSlot];
     if (s && s.id === id) {
       const take = Math.min(remaining, s.count);
-      s.count -= take;
-      remaining -= take;
+      s.count -= take; remaining -= take;
       if (s.count <= 0) player.slots[preferredSlot] = null;
     }
   }
@@ -740,8 +755,7 @@ function consumeItem(id, amount, preferredSlot = -1) {
     const s = player.slots[i];
     if (s && s.id === id) {
       const take = Math.min(remaining, s.count);
-      s.count -= take;
-      remaining -= take;
+      s.count -= take; remaining -= take;
       if (s.count <= 0) player.slots[i] = null;
     }
   }
@@ -760,8 +774,7 @@ function sortBackpack() {
       for (const existing of bagItems) {
         if (existing.id === s.id && existing.count < maxStack && rem > 0) {
           const add = Math.min(rem, maxStack - existing.count);
-          existing.count += add;
-          rem -= add;
+          existing.count += add; rem -= add;
         }
       }
     }
@@ -773,15 +786,12 @@ function sortBackpack() {
   }
 
   bagItems.sort((a, b) => {
-    const ia = ITEMS[a.id];
-    const ib = ITEMS[b.id];
+    const ia = ITEMS[a.id]; const ib = ITEMS[b.id];
     if (ia.sortGroup !== ib.sortGroup) return ia.sortGroup - ib.sortGroup;
     return ia.name.localeCompare(ib.name);
   });
 
-  for (let i = 6; i < 24; i++) {
-    player.slots[i] = bagItems[i - 6] || null;
-  }
+  for (let i = 6; i < 24; i++) player.slots[i] = bagItems[i - 6] || null;
   pickedSlotIndex = null;
   playSfx('place');
   refreshInventoryUI();
@@ -790,6 +800,7 @@ function sortBackpack() {
 function openInventory(station = 'hand') {
   if (paused || isDead) return;
   closeCorpseModal();
+  closeFurnaceModal();
   invOpen = true;
   invStation = station;
   craftCategory = 'all';
@@ -802,7 +813,7 @@ function openInventory(station = 'hand') {
 
   if (station === 'combiner') {
     invTitle.textContent = 'COMBINEUR & INVENTAIRE';
-    craftSectionTitle.textContent = 'RECETTES DE COMBINAISON';
+    craftSectionTitle.textContent = 'FUSION D OUTILS & OBJETS';
     craftTabsEl.classList.add('hidden');
   } else if (station === 'workbench') {
     invTitle.textContent = 'ETABLI & INVENTAIRE';
@@ -826,9 +837,115 @@ function closeInventory() {
   refreshInventoryUI();
 }
 
+function openFurnaceModal(furnace) {
+  if (paused || isDead) return;
+  closeInventory();
+  closeCorpseModal();
+  activeFurnace = furnace;
+  if (activeFurnace.fuelCharges === undefined) activeFurnace.fuelCharges = 0;
+  mouse.down = false;
+  furnaceOverlay.classList.remove('hidden');
+  renderFurnaceUI();
+}
+
+function closeFurnaceModal() {
+  activeFurnace = null;
+  hideTooltip();
+  furnaceOverlay.classList.add('hidden');
+}
+
+function renderFurnaceUI() {
+  if (!activeFurnace) return;
+  const charges = activeFurnace.fuelCharges || 0;
+  furnaceChargesEl.textContent = charges;
+
+  furnaceFuelListEl.innerHTML = '';
+  for (const f of FURNACE_FUELS) {
+    const have = countItem(f.id);
+    const isTool = f.id.startsWith('wood_');
+    if (isTool && have <= 0) continue; // N'affiche les vieux outils en bois que si tu en possedes
+
+    const card = document.createElement('div');
+    card.className = 'recipe-card ' + (have > 0 ? 'craftable' : 'locked');
+
+    const icon = document.createElement('canvas');
+    icon.width = 36; icon.height = 36; icon.className = 'recipe-icon';
+    drawItemSprite(icon.getContext('2d'), f.id, 36);
+    card.appendChild(icon);
+
+    const body = document.createElement('div');
+    body.className = 'recipe-body';
+    body.innerHTML = `
+      <div class="recipe-head"><strong>${f.label}</strong></div>
+      <div class="recipe-desc">En stock : ${have}</div>
+    `;
+    card.appendChild(body);
+
+    const tag = document.createElement('div');
+    tag.className = 'craft-tag';
+    tag.textContent = `+${f.charges} FEU`;
+    card.appendChild(tag);
+
+    if (have > 0) {
+      card.onclick = () => {
+        consumeItem(f.id, 1);
+        activeFurnace.fuelCharges = (activeFurnace.fuelCharges || 0) + f.charges;
+        playSfx('fire');
+        addParticles(activeFurnace.x, activeFurnace.y, '#ff9f43', 8, true);
+        renderFurnaceUI();
+        saveCurrentSurvival();
+      };
+    }
+    furnaceFuelListEl.appendChild(card);
+  }
+
+  furnaceCookListEl.innerHTML = '';
+  for (const c of FURNACE_COOKS) {
+    const haveRaw = countItem(c.input);
+    const canCook = haveRaw > 0 && charges > 0;
+    const outItem = ITEMS[c.output];
+
+    const card = document.createElement('div');
+    card.className = 'recipe-card ' + (canCook ? 'craftable' : 'locked');
+
+    const icon = document.createElement('canvas');
+    icon.width = 40; icon.height = 40; icon.className = 'recipe-icon';
+    drawItemSprite(icon.getContext('2d'), c.output, 40);
+    card.appendChild(icon);
+
+    const body = document.createElement('div');
+    body.className = 'recipe-body';
+    body.innerHTML = `
+      <div class="recipe-head"><strong>${outItem.name}</strong></div>
+      <div class="recipe-desc">${c.label} (+${outItem.hunger} Faim, +${outItem.heal} Vie) &bull; Cru en sac : ${haveRaw}</div>
+    `;
+    card.appendChild(body);
+
+    const tag = document.createElement('div');
+    tag.className = 'craft-tag';
+    tag.textContent = 'CUIRE';
+    card.appendChild(tag);
+
+    if (canCook) {
+      card.onclick = () => {
+        consumeItem(c.input, 1);
+        activeFurnace.fuelCharges -= 1;
+        addItem(c.output, 1);
+        playSfx('cook');
+        addParticles(activeFurnace.x, activeFurnace.y - 4, '#ffd166', 10, true);
+        addFloatingText(player.x, player.y - 24, `+1 ${outItem.name}`, '#f5c378');
+        renderFurnaceUI();
+        saveCurrentSurvival();
+      };
+    }
+    furnaceCookListEl.appendChild(card);
+  }
+}
+
 function openCorpseModal(corpse) {
   if (paused || isDead) return;
   closeInventory();
+  closeFurnaceModal();
   activeCorpse = corpse;
   mouse.down = false;
   corpseOverlay.classList.remove('hidden');
@@ -853,9 +970,7 @@ function renderCorpseUI() {
     if (data && ITEMS[data.id]) {
       const item = ITEMS[data.id];
       const iconCanvas = document.createElement('canvas');
-      iconCanvas.width = 34;
-      iconCanvas.height = 34;
-      iconCanvas.className = 'slot-sprite';
+      iconCanvas.width = 34; iconCanvas.height = 34; iconCanvas.className = 'slot-sprite';
       drawItemSprite(iconCanvas.getContext('2d'), data.id, 34);
       slot.appendChild(iconCanvas);
 
@@ -939,8 +1054,7 @@ function handleSlotClick(index, isShift) {
         const dst = player.slots[i];
         if (dst && dst.id === src.id && dst.count < maxStack) {
           const move = Math.min(src.count, maxStack - dst.count);
-          dst.count += move;
-          src.count -= move;
+          dst.count += move; src.count -= move;
         }
       }
     }
@@ -948,8 +1062,7 @@ function handleSlotClick(index, isShift) {
       for (let i = start; i < end; i++) {
         if (!player.slots[i]) {
           player.slots[i] = { id: src.id, count: src.count };
-          src.count = 0;
-          break;
+          src.count = 0; break;
         }
       }
     }
@@ -960,18 +1073,10 @@ function handleSlotClick(index, isShift) {
   }
 
   if (pickedSlotIndex === null) {
-    if (player.slots[index]) {
-      pickedSlotIndex = index;
-      refreshInventoryUI();
-    }
+    if (player.slots[index]) { pickedSlotIndex = index; refreshInventoryUI(); }
     return;
   }
-
-  if (pickedSlotIndex === index) {
-    pickedSlotIndex = null;
-    refreshInventoryUI();
-    return;
-  }
+  if (pickedSlotIndex === index) { pickedSlotIndex = null; refreshInventoryUI(); return; }
 
   const from = player.slots[pickedSlotIndex];
   const to = player.slots[index];
@@ -979,12 +1084,9 @@ function handleSlotClick(index, isShift) {
     const maxStack = ITEMS[from.id].maxStack || 64;
     if (maxStack > 1 && to.count < maxStack) {
       const move = Math.min(from.count, maxStack - to.count);
-      to.count += move;
-      from.count -= move;
+      to.count += move; from.count -= move;
       if (from.count <= 0) player.slots[pickedSlotIndex] = null;
-      pickedSlotIndex = null;
-      refreshInventoryUI();
-      return;
+      pickedSlotIndex = null; refreshInventoryUI(); return;
     }
   }
 
@@ -1012,9 +1114,7 @@ function buildSlotElement(index, isHudHotbar = false) {
     const item = ITEMS[data.id];
     const iconSize = isHudHotbar ? 32 : 36;
     const iconCanvas = document.createElement('canvas');
-    iconCanvas.width = iconSize;
-    iconCanvas.height = iconSize;
-    iconCanvas.className = 'slot-sprite';
+    iconCanvas.width = iconSize; iconCanvas.height = iconSize; iconCanvas.className = 'slot-sprite';
     drawItemSprite(iconCanvas.getContext('2d'), data.id, iconSize);
     slot.appendChild(iconCanvas);
 
@@ -1036,33 +1136,22 @@ function buildSlotElement(index, isHudHotbar = false) {
   }
 
   slot.onclick = e => {
-    if (isHudHotbar) {
-      player.selectedSlot = index;
-      refreshInventoryUI();
-    } else {
-      handleSlotClick(index, e.shiftKey);
-    }
+    if (isHudHotbar) { player.selectedSlot = index; refreshInventoryUI(); }
+    else { handleSlotClick(index, e.shiftKey); }
   };
   return slot;
 }
 
 function refreshInventoryUI() {
   hotbarEl.innerHTML = '';
-  for (let i = 0; i < 6; i++) {
-    hotbarEl.appendChild(buildSlotElement(i, true));
-  }
-
+  for (let i = 0; i < 6; i++) hotbarEl.appendChild(buildSlotElement(i, true));
   if (!invOpen) return;
 
   bagGrid.innerHTML = '';
-  for (let i = 6; i < 24; i++) {
-    bagGrid.appendChild(buildSlotElement(i, false));
-  }
+  for (let i = 6; i < 24; i++) bagGrid.appendChild(buildSlotElement(i, false));
 
   invHotbarGrid.innerHTML = '';
-  for (let i = 0; i < 6; i++) {
-    invHotbarGrid.appendChild(buildSlotElement(i, false));
-  }
+  for (let i = 0; i < 6; i++) invHotbarGrid.appendChild(buildSlotElement(i, false));
 
   craftList.innerHTML = '';
   const visibleRecipes = RECIPES.filter(r => {
@@ -1091,20 +1180,14 @@ function refreshInventoryUI() {
     card.className = 'recipe-card ' + (canCraft ? 'craftable' : 'locked');
 
     const iconCanvas = document.createElement('canvas');
-    iconCanvas.width = 42;
-    iconCanvas.height = 42;
-    iconCanvas.className = 'recipe-icon';
+    iconCanvas.width = 42; iconCanvas.height = 42; iconCanvas.className = 'recipe-icon';
     drawItemSprite(iconCanvas.getContext('2d'), r.output, 42);
     card.appendChild(iconCanvas);
 
     const body = document.createElement('div');
     body.className = 'recipe-body';
-
     const titleText = r.amount > 1 ? `${outItem.name} x${r.amount}` : outItem.name;
-    body.innerHTML = `
-      <div class="recipe-head"><strong>${titleText}</strong></div>
-      <div class="recipe-desc">${r.desc}</div>
-    `;
+    body.innerHTML = `<div class="recipe-head"><strong>${titleText}</strong></div><div class="recipe-desc">${r.desc}</div>`;
 
     const costsWrap = document.createElement('div');
     costsWrap.className = 'recipe-costs';
@@ -1114,8 +1197,7 @@ function refreshInventoryUI() {
       pill.className = 'cost-pill ' + (have >= needed ? 'ok' : 'miss');
 
       const mini = document.createElement('canvas');
-      mini.width = 16;
-      mini.height = 16;
+      mini.width = 16; mini.height = 16;
       drawItemSprite(mini.getContext('2d'), matId, 16);
       pill.appendChild(mini);
 
@@ -1156,13 +1238,9 @@ function addParticles(x, y, color, count = 6, upward = false) {
     const a = upward ? (-Math.PI / 2 + (Math.random() - 0.5) * 0.9) : Math.random() * Math.PI * 2;
     const sp = upward ? (20 + Math.random() * 35) : (40 + Math.random() * 85);
     world.particles.push({
-      x, y,
-      vx: Math.cos(a) * sp,
-      vy: Math.sin(a) * sp,
-      size: 3 + Math.random() * 4,
-      color,
-      life: 0.35 + Math.random() * 0.3,
-      maxLife: 0.65
+      x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+      size: 3 + Math.random() * 4, color,
+      life: 0.35 + Math.random() * 0.3, maxLife: 0.65
     });
   }
 }
@@ -1179,10 +1257,41 @@ function spawnArrow(owner, x, y, angle, damage, speed = 440) {
     y: y + Math.sin(angle) * 16,
     vx: Math.cos(angle) * speed,
     vy: Math.sin(angle) * speed,
-    angle,
-    damage,
-    life: 1.35
+    angle, damage, life: 1.35
   });
+}
+
+function alertHerd(herdId, threatX, threatY) {
+  for (const other of world.animals) {
+    if (other.herdId !== herdId || other.stunTimer > 0) continue;
+    other.state = 'flee';
+    other.fleeTimer = 3.2;
+    other.fleeOriginX = threatX;
+    other.fleeOriginY = threatY;
+  }
+}
+
+function handleAnimalDeath(animal, idx) {
+  world.animals.splice(idx, 1);
+  screenShake = Math.max(screenShake, 0.38);
+  playSfx('animal');
+  if (animal.animalType === 'sheep') {
+    addParticles(animal.x, animal.y, '#f2ede4', 12);
+    addItem('mutton_raw', 1);
+    addFloatingText(animal.x, animal.y - 22, '+1 Mouton Cru', '#fab1a0');
+    if (Math.random() < 0.50) {
+      addItem('wool', 1);
+      addFloatingText(animal.x, animal.y - 38, '+1 Laine', '#ffffff');
+    }
+  } else {
+    addParticles(animal.x, animal.y, '#8f4d24', 12);
+    addItem('beef_raw', 1);
+    addFloatingText(animal.x, animal.y - 22, '+1 Boeuf Cru', '#fab1a0');
+    if (Math.random() < 0.50) {
+      addItem('leather', 1);
+      addFloatingText(animal.x, animal.y - 38, '+1 Cuir', '#d9965b');
+    }
+  }
 }
 
 function handleMobDeath(mob, idx) {
@@ -1207,12 +1316,11 @@ function handleMobDeath(mob, idx) {
 }
 
 function performAttack() {
-  if (isDead || paused || invOpen || activeCorpse || player.attackCooldown > 0) return;
+  if (isDead || paused || invOpen || activeFurnace || activeCorpse || player.attackCooldown > 0) return;
 
   const held = player.heldItemId ? ITEMS[player.heldItemId] : null;
   const cd = (held && held.cooldown) ? held.cooldown : 0.28;
 
-  // Tir a l'Arc
   if (held && held.toolType === 'bow') {
     player.attackCooldown = cd;
     if (countItem('arrow') <= 0) {
@@ -1231,20 +1339,16 @@ function performAttack() {
   player.swingTimer = Math.min(0.18, cd * 0.85);
 
   const isDagger = held && held.toolType === 'dagger';
+  const isClub = held && held.toolType === 'club';
   const isTorch = held && (held.id === 'torch' || held.id === 'bone_torch');
   const slashColor = isTorch
     ? 'rgba(255, 145, 45, 0.85)'
     : ((held && held.slashColor) ? held.slashColor : 'rgba(255, 255, 255, 0.55)');
 
   world.slashes.push({
-    x: player.x,
-    y: player.y,
-    angle: player.angle,
-    color: slashColor,
-    radius: isDagger ? 22 : 27,
-    width: isDagger ? 4 : 6,
-    life: isDagger ? 0.09 : 0.14,
-    maxLife: isDagger ? 0.09 : 0.14
+    x: player.x, y: player.y, angle: player.angle, color: slashColor,
+    radius: isDagger ? 22 : 27, width: isDagger ? 4 : 6,
+    life: isDagger ? 0.09 : 0.14, maxLife: isDagger ? 0.09 : 0.14
   });
 
   const reach = isDagger ? 31 : 36;
@@ -1259,7 +1363,13 @@ function performAttack() {
       if (hasWallBetween(world, player.x, player.y, mob.x, mob.y)) continue;
 
       let dmg = 10;
-      if (isTorch) {
+      if (isClub) {
+        dmg = held.power;
+        mob.stunTimer = held.stunDuration || 3.6;
+        playSfx('club');
+        addParticles(mob.x, mob.y - 10, '#ffe066', 9, true);
+        addFloatingText(mob.x, mob.y - 34, 'KO !', '#ffe066');
+      } else if (isTorch) {
         dmg = 8;
         mob.burnTimer = 4.2;
         mob.burnTickTimer = 0.6;
@@ -1277,24 +1387,68 @@ function performAttack() {
       mob.aiState = 'chase';
       mob.loseAggroTimer = 0;
       screenShake = Math.max(screenShake, isDagger ? 0.22 : 0.42);
-      if (!isTorch) playSfx(mob.mobType === 'skeleton' ? 'bone' : 'hitMob');
+      if (!isTorch && !isClub) playSfx(mob.mobType === 'skeleton' ? 'bone' : 'hitMob');
 
       const kbDist = isDagger ? 11 : 22;
       const kbAngle = Math.atan2(mob.y - player.y, mob.x - player.x);
       const nx = mob.x + Math.cos(kbAngle) * kbDist;
       const ny = mob.y + Math.sin(kbAngle) * kbDist;
-      if (!isBlocked(world, nx, ny, mob.radius)) {
-        mob.x = nx;
-        mob.y = ny;
-      }
+      if (!isBlocked(world, nx, ny, mob.radius)) { mob.x = nx; mob.y = ny; }
+
       addParticles(mob.x, mob.y, mob.mobType === 'skeleton' ? '#e8e0d0' : '#e74c3c', 7);
-      addFloatingText(mob.x, mob.y - 20, `-${dmg}`, isTorch ? '#ff9f43' : (isDagger ? '#ffd166' : '#ff7675'));
+      addFloatingText(mob.x, mob.y - 20, `-${dmg}`, isClub ? '#ffe066' : (isTorch ? '#ff9f43' : '#ff7675'));
       if (mob.hp <= 0) handleMobDeath(mob, i);
       return;
     }
   }
 
-  // 2. Ressources naturelles
+  // 2. Animaux (Moutons & Vaches)
+  for (let i = world.animals.length - 1; i >= 0; i--) {
+    const animal = world.animals[i];
+    if (Math.hypot(animal.x - hitX, animal.y - hitY) < animal.radius + 24) {
+      if (hasWallBetween(world, player.x, player.y, animal.x, animal.y)) continue;
+
+      let dmg = 10;
+      if (isClub) {
+        dmg = held.power;
+        animal.stunTimer = held.stunDuration || 3.6;
+        animal.state = 'wander';
+        playSfx('club');
+        addParticles(animal.x, animal.y - 10, '#ffe066', 9, true);
+        addFloatingText(animal.x, animal.y - 34, 'KO !', '#ffe066');
+      } else if (isTorch) {
+        dmg = 8;
+        animal.burnTimer = 4.0;
+        animal.burnTickTimer = 0.65;
+        playSfx('fire');
+        addParticles(animal.x, animal.y, '#ff9f43', 8, true);
+      } else if (held && (held.toolType === 'sword' || held.toolType === 'dagger')) {
+        dmg = held.power;
+      } else if (held && held.type === 'tool') {
+        dmg = 14;
+      }
+
+      animal.hp -= dmg;
+      animal.hurtTimer = 0.14;
+      screenShake = Math.max(screenShake, 0.25);
+      if (!isTorch && !isClub) playSfx('animal');
+
+      // Tout le troupeau fuit (sauf l'animal mis KO par le gourdin)
+      alertHerd(animal.herdId, player.x, player.y);
+
+      const kbAngle = Math.atan2(animal.y - player.y, animal.x - player.x);
+      const nx = animal.x + Math.cos(kbAngle) * 14;
+      const ny = animal.y + Math.sin(kbAngle) * 14;
+      if (!isBlocked(world, nx, ny, animal.radius)) { animal.x = nx; animal.y = ny; }
+
+      addParticles(animal.x, animal.y, '#e74c3c', 6);
+      addFloatingText(animal.x, animal.y - 20, `-${dmg}`, isClub ? '#ffe066' : '#ff7675');
+      if (animal.hp <= 0) handleAnimalDeath(animal, i);
+      return;
+    }
+  }
+
+  // 3. Ressources naturelles
   for (let i = world.objects.length - 1; i >= 0; i--) {
     const obj = world.objects[i];
     if (PLAYER_STRUCTURES.has(obj.type)) continue;
@@ -1302,7 +1456,7 @@ function performAttack() {
     if (Math.hypot(obj.x - hitX, obj.y - hitY) < obj.radius + 22) {
       if (hasWallBetween(world, player.x, player.y, obj.x, obj.y)) continue;
 
-      if (obj.type === 'rock' && (!held || held.toolType !== 'pick')) {
+      if ((obj.type === 'rock' || obj.type === 'coal_rock') && (!held || held.toolType !== 'pick')) {
         obj.shakeTimer = 0.12;
         playSfx('denied');
         addParticles(obj.x, obj.y, '#7f8c8d', 3);
@@ -1322,7 +1476,7 @@ function performAttack() {
       if (held && held.type === 'tool') {
         if (held.toolType === 'dagger' && obj.type === 'bush') dmg = held.bushPower || 25;
         else if (held.toolType === 'axe' && (obj.type === 'tree' || obj.type === 'big_tree')) dmg = held.power;
-        else if (held.toolType === 'pick' && obj.type === 'rock') dmg = held.power;
+        else if (held.toolType === 'pick' && (obj.type === 'rock' || obj.type === 'coal_rock')) dmg = held.power;
         else dmg = 12;
       }
 
@@ -1330,11 +1484,11 @@ function performAttack() {
       obj.shakeTimer = 0.18;
       screenShake = Math.max(screenShake, 0.24);
 
-      if (obj.type === 'rock') playSfx('stone');
+      if (obj.type === 'rock' || obj.type === 'coal_rock') playSfx('stone');
       else if (obj.type === 'bush') playSfx('bush');
       else playSfx('wood');
 
-      const pColor = obj.type === 'rock' ? '#95a5a6' : obj.type === 'bush' ? '#2ecc71' : '#8b5a2b';
+      const pColor = obj.type === 'coal_rock' ? '#2b2d30' : obj.type === 'rock' ? '#95a5a6' : obj.type === 'bush' ? '#2ecc71' : '#8b5a2b';
       addParticles(obj.x, obj.y, pColor, 7);
 
       if (obj.hp <= 0) {
@@ -1345,6 +1499,10 @@ function performAttack() {
         if (obj.type === 'rock' && Math.random() < 0.30) {
           addItem('flint', 1);
           addFloatingText(obj.x, obj.y - 34, '+1 Silex', '#a4b0be');
+        }
+        if (obj.type === 'coal_rock') {
+          addItem('stone', 1);
+          addFloatingText(obj.x, obj.y - 34, '+1 Pierre', '#95a5a6');
         }
 
         world.objects.splice(i, 1);
@@ -1372,7 +1530,7 @@ function getBuildPreview() {
   const key = `${gx},${gy}`;
 
   const inRange = Math.hypot(wm.x - player.x, wm.y - player.y) <= 145;
-  const notWater = world.tiles[gy]?.[gx] !== 0 && world.tiles[gy]?.[gx] !== undefined;
+  const notWater = getTileAtGrid(world, gx, gy) !== 0;
 
   let valid = inRange && notWater;
   if (item.layer === 'floor') {
@@ -1390,18 +1548,11 @@ function getBuildPreview() {
     valid = valid && notOnPlayer && tileFree;
   }
 
-  return {
-    gx, gy, cx, cy, key,
-    itemId,
-    layer: item.layer,
-    placeType: item.placeType,
-    color: item.color,
-    valid
-  };
+  return { gx, gy, cx, cy, key, itemId, layer: item.layer, placeType: item.placeType, color: item.color, valid };
 }
 
 function dismantleUnderMouse() {
-  if (isDead || paused || invOpen || activeCorpse) return;
+  if (isDead || paused || invOpen || activeFurnace || activeCorpse) return;
   const wm = screenToWorld(mouse.x, mouse.y);
   if (Math.hypot(wm.x - player.x, wm.y - player.y) > 155) {
     addFloatingText(player.x, player.y - 24, 'Trop loin', '#ff7675', true);
@@ -1424,7 +1575,7 @@ function dismantleUnderMouse() {
     }
     world.objects.splice(objIdx, 1);
     zombieFlowField = null;
-    playSfx(obj.type.startsWith('stone') || obj.type === 'combiner' ? 'stone' : 'wood');
+    playSfx(obj.type.startsWith('stone') || obj.type === 'combiner' || obj.type === 'furnace' ? 'stone' : 'wood');
     addParticles(cx, cy, ITEMS[obj.drop]?.color || '#8b5a2b', 7);
     addFloatingText(cx, cy - 14, `+1 ${ITEMS[obj.drop].name}`, '#ffeaa7');
     return;
@@ -1452,8 +1603,17 @@ function dismantleUnderMouse() {
   }
 }
 
+function tryFillHeldCanteen(item) {
+  const target = item.fillItem || 'canteen_full';
+  consumeItem(item.id, 1, player.selectedSlot);
+  addItem(target, 1);
+  playSfx('drink');
+  addParticles(player.x, player.y, '#4ba8f5', 10);
+  addFloatingText(player.x, player.y - 24, 'Gourde remplie', '#74c0fc');
+}
+
 function useSelectedItem(allowBedClick = false) {
-  if (isDead || paused || mode !== 'playing' || invOpen || activeCorpse) return;
+  if (isDead || paused || mode !== 'playing' || invOpen || activeFurnace || activeCorpse) return;
 
   const itemId = player.heldItemId;
   const item = itemId ? ITEMS[itemId] : null;
@@ -1463,9 +1623,7 @@ function useSelectedItem(allowBedClick = false) {
     const wm = screenToWorld(mouse.x, mouse.y);
     const bed = findBedAtPoint(world, wm.x, wm.y, player.x, player.y);
     if (bed) {
-      player.spawnX = bed.x;
-      player.spawnY = bed.y;
-      player.spawnBedId = bed.id;
+      player.spawnX = bed.x; player.spawnY = bed.y; player.spawnBedId = bed.id;
       playSfx('bed');
       addParticles(bed.x, bed.y, '#f5c378', 10, true);
       addFloatingText(bed.x, bed.y - 26, 'Spawn point ajoute au lit', '#72e69b');
@@ -1474,25 +1632,22 @@ function useSelectedItem(allowBedClick = false) {
     }
   }
 
-  if (item && item.type === 'canteen_empty') {
-    if (nearWater) {
-      consumeItem('canteen_empty', 1, player.selectedSlot);
-      addItem('canteen_full', 1);
-      playSfx('drink');
-      addParticles(player.x, player.y, '#4ba8f5', 10);
-      addFloatingText(player.x, player.y - 24, 'Gourde remplie', '#74c0fc');
-    } else {
+  // Remplissage gourde vide (ou gourde amelioree 1/2 pres de l'eau)
+  if (item && (item.type === 'canteen_empty' || (item.fillItem && nearWater && player.thirst >= player.maxThirst))) {
+    if (nearWater) { tryFillHeldCanteen(item); }
+    else {
       playSfx('denied');
       addFloatingText(player.x, player.y - 24, 'Approchez de l eau', '#74c0fc');
     }
     return;
   }
 
+  // Boire gourde (simple ou amelioree)
   if (item && item.type === 'drink') {
     if (player.thirst >= player.maxThirst) return;
     player.thirst = Math.min(player.maxThirst, player.thirst + item.thirst);
-    consumeItem('canteen_full', 1, player.selectedSlot);
-    addItem('canteen_empty', 1);
+    consumeItem(item.id, 1, player.selectedSlot);
+    addItem(item.nextItem || 'canteen_empty', 1);
     playSfx('drink');
     addParticles(player.x, player.y, '#4ba8f5', 8);
     addFloatingText(player.x, player.y - 24, `+${item.thirst} Soif`, '#74c0fc');
@@ -1528,7 +1683,7 @@ function useSelectedItem(allowBedClick = false) {
         if (newObj) world.objects.push(newObj);
       }
       consumeItem(itemId, 1, player.selectedSlot);
-      playSfx(preview.placeType.startsWith('stone') || preview.placeType === 'combiner' ? 'stone' : 'place');
+      playSfx(preview.placeType.startsWith('stone') || preview.placeType === 'combiner' || preview.placeType === 'furnace' ? 'stone' : 'place');
       addParticles(preview.cx, preview.cy, preview.color, 9);
       screenShake = Math.max(screenShake, 0.2);
       zombieFlowField = null;
@@ -1550,18 +1705,14 @@ function useSelectedItem(allowBedClick = false) {
 function handleInteractKey() {
   if (isDead || paused || mode !== 'playing') return;
   if (invOpen) { closeInventory(); return; }
+  if (activeFurnace) { closeFurnaceModal(); return; }
   if (activeCorpse) { closeCorpseModal(); return; }
 
   const near = findNearestInteractable(world, player.x, player.y, 74);
   if (near) {
-    if (near.kind === 'corpse') {
-      openCorpseModal(near.ref);
-      return;
-    }
-    if (near.kind === 'combiner') {
-      openInventory('combiner');
-      return;
-    }
+    if (near.kind === 'corpse') { openCorpseModal(near.ref); return; }
+    if (near.kind === 'combiner') { openInventory('combiner'); return; }
+    if (near.kind === 'furnace') { openFurnaceModal(near.ref); return; }
     if (near.kind === 'door') {
       const door = near.ref;
       if (door.open) {
@@ -1582,13 +1733,9 @@ function handleInteractKey() {
   }
 
   if (isNearWater(world, player.x, player.y)) {
-    const itemId = player.heldItemId;
-    if (itemId === 'canteen_empty') {
-      consumeItem('canteen_empty', 1, player.selectedSlot);
-      addItem('canteen_full', 1);
-      playSfx('drink');
-      addParticles(player.x, player.y, '#4ba8f5', 10);
-      addFloatingText(player.x, player.y - 24, 'Gourde remplie', '#74c0fc');
+    const item = player.heldItemId ? ITEMS[player.heldItemId] : null;
+    if (item && (item.type === 'canteen_empty' || item.fillItem)) {
+      tryFillHeldCanteen(item);
     } else if (player.thirst < player.maxThirst) {
       player.thirst = Math.min(player.maxThirst, player.thirst + 32);
       playSfx('drink');
@@ -1599,9 +1746,8 @@ function handleInteractKey() {
 }
 
 function toggleSmartInventory() {
-  if (invOpen) {
-    closeInventory();
-  } else {
+  if (invOpen) { closeInventory(); }
+  else {
     const nearBench = findNearestWorkbench(world, player.x, player.y, 86);
     openInventory(nearBench ? 'workbench' : 'hand');
   }
@@ -1619,6 +1765,9 @@ function update(dt, now) {
 
   if (isDead || paused) return;
 
+  // Generation en direct des chunks autour du joueur (monde infini)
+  ensureChunksAround(world, player.x, player.y, 2);
+
   autosaveTimer += dt;
   if (autosaveTimer >= 10) {
     autosaveTimer = 0;
@@ -1626,16 +1775,13 @@ function update(dt, now) {
   }
 
   timeOfDay += dt / 95;
-  if (timeOfDay >= 1) {
-    timeOfDay -= 1;
-    dayCount++;
-  }
+  if (timeOfDay >= 1) { timeOfDay -= 1; dayCount++; }
   const isNight = timeOfDay > 0.54 && timeOfDay < 0.90;
   const phase = timeOfDay < 0.45 ? 'Jour' : timeOfDay < 0.55 ? 'Crepuscule' : timeOfDay < 0.90 ? 'Nuit' : 'Aube';
   dayInfo.textContent = `Jour ${dayCount} - ${phase}`;
   drawDayNightClock(clockCanvas, timeOfDay);
 
-  const uiBusy = invOpen || Boolean(activeCorpse);
+  const uiBusy = invOpen || Boolean(activeFurnace) || Boolean(activeCorpse);
 
   if (!uiBusy) {
     let dx = 0, dy = 0;
@@ -1646,10 +1792,8 @@ function update(dt, now) {
 
     if (dx !== 0 || dy !== 0) {
       const len = Math.hypot(dx, dy);
-      dx /= len;
-      dy /= len;
-      const oldX = player.x;
-      const oldY = player.y;
+      dx /= len; dy /= len;
+      const oldX = player.x; const oldY = player.y;
       const nx = player.x + dx * player.speed * dt;
       const ny = player.y + dy * player.speed * dt;
       if (!isBlocked(world, nx, player.y, player.radius)) player.x = nx;
@@ -1663,9 +1807,7 @@ function update(dt, now) {
           player.stepDist = 0;
           player.stepSide *= -1;
           const moveAng = Math.atan2(dy, dx);
-          const sideX = Math.cos(moveAng + Math.PI / 2) * 4 * player.stepSide;
-          const sideY = Math.sin(moveAng + Math.PI / 2) * 4 * player.stepSide;
-          addFootprint(player.x + sideX, player.y + sideY + 6, moveAng, false);
+          addFootprint(player.x + Math.cos(moveAng + Math.PI / 2) * 4 * player.stepSide, player.y + Math.sin(moveAng + Math.PI / 2) * 4 * player.stepSide + 6, moveAng, false);
         }
       }
     }
@@ -1680,7 +1822,7 @@ function update(dt, now) {
   if (player.hurtTimer > 0) player.hurtTimer -= dt;
   if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 2.8);
 
-  // Toit dynamique + Mode maison close UNIQUEMENT LA NUIT (zoom encore plus proche + mobs exterieurs caches)
+  // Toit dynamique + Mode maison close UNIQUEMENT LA NUIT
   const pgx = Math.floor(player.x / TILE_SIZE);
   const pgy = Math.floor(player.y / TILE_SIZE);
   const underRoof = Boolean(world.roofs[`${pgx},${pgy}`]);
@@ -1694,11 +1836,8 @@ function update(dt, now) {
     interiorKeys = enc.interiorKeys;
     enclosedAtNight = enc.enclosed && isNight;
 
-    if (enclosedAtNight) {
-      enclosedAlpha = Math.min(1, enclosedAlpha + dt * 4.5);
-    } else {
-      enclosedAlpha = Math.max(0, enclosedAlpha - dt * 5.0);
-    }
+    if (enclosedAtNight) enclosedAlpha = Math.min(1, enclosedAlpha + dt * 4.5);
+    else enclosedAlpha = Math.max(0, enclosedAlpha - dt * 5.0);
   } else {
     roofAlpha = Math.min(1, roofAlpha + dt * 4.5);
     enclosedAlpha = Math.max(0, enclosedAlpha - dt * 5.0);
@@ -1728,9 +1867,7 @@ function update(dt, now) {
   if (!uiBusy) {
     const wm = screenToWorld(mouse.x, mouse.y);
     const heldItem = player.heldItemId ? ITEMS[player.heldItemId] : null;
-    const hoverBed = (!heldItem || heldItem.type !== 'placeable')
-      ? findBedAtPoint(world, wm.x, wm.y, player.x, player.y)
-      : null;
+    const hoverBed = (!heldItem || heldItem.type !== 'placeable') ? findBedAtPoint(world, wm.x, wm.y, player.x, player.y) : null;
     const nearBench = findNearestWorkbench(world, player.x, player.y, 86);
     const near = findNearestInteractable(world, player.x, player.y, 74);
     const nearWater = isNearWater(world, player.x, player.y);
@@ -1740,6 +1877,9 @@ function update(dt, now) {
       contextPrompt.classList.remove('hidden');
     } else if (near && near.kind === 'corpse') {
       contextPrompt.textContent = 'E : Fouiller le cadavre';
+      contextPrompt.classList.remove('hidden');
+    } else if (near && near.kind === 'furnace') {
+      contextPrompt.textContent = 'E : Ouvrir le Four';
       contextPrompt.classList.remove('hidden');
     } else if (near && near.kind === 'combiner') {
       contextPrompt.textContent = 'E : Ouvrir le Combineur';
@@ -1751,9 +1891,8 @@ function update(dt, now) {
       contextPrompt.textContent = 'Tab / I : Ouvrir l Etabli';
       contextPrompt.classList.remove('hidden');
     } else if (nearWater) {
-      contextPrompt.textContent = player.heldItemId === 'canteen_empty'
-        ? 'E / Clic Droit : Remplir la Gourde'
-        : 'E : Boire de l eau';
+      const canFill = heldItem && (heldItem.type === 'canteen_empty' || heldItem.fillItem);
+      contextPrompt.textContent = canFill ? 'E / Clic Droit : Remplir la Gourde' : 'E : Boire de l eau';
       contextPrompt.classList.remove('hidden');
     } else {
       contextPrompt.classList.add('hidden');
@@ -1766,6 +1905,7 @@ function update(dt, now) {
   if (player.hp <= 0) {
     isDead = true;
     closeInventory();
+    closeFurnaceModal();
     closeCorpseModal();
     const hasLoot = player.slots.some(Boolean);
     if (hasLoot) {
@@ -1784,7 +1924,7 @@ function update(dt, now) {
   emberTimer -= dt;
   for (const obj of world.objects) {
     if (obj.shakeTimer > 0) obj.shakeTimer = Math.max(0, obj.shakeTimer - dt);
-    if ((obj.type === 'campfire' || obj.type === 'bone_torch') && emberTimer <= 0 && Math.random() < 0.45) {
+    if ((obj.type === 'campfire' || obj.type === 'bone_torch' || (obj.type === 'furnace' && (obj.fuelCharges || 0) > 0)) && emberTimer <= 0 && Math.random() < 0.45) {
       const oy = obj.type === 'bone_torch' ? obj.y - 22 : obj.y - 4;
       addParticles(obj.x + (Math.random() - 0.5) * 8, oy, Math.random() < 0.5 ? '#ff9f43' : '#ffd166', 1, true);
     }
@@ -1794,17 +1934,13 @@ function update(dt, now) {
   // ==================== PROJECTILES ====================
   for (let i = world.projectiles.length - 1; i >= 0; i--) {
     const p = world.projectiles[i];
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
-    p.life -= dt;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
 
     let hit = false;
     for (const obj of world.objects) {
       if (!obj.solid) continue;
       if (Math.hypot(p.x - obj.x, p.y - obj.y) < obj.radius + 4) {
-        addParticles(p.x, p.y, '#c49a6c', 4);
-        hit = true;
-        break;
+        addParticles(p.x, p.y, '#c49a6c', 4); hit = true; break;
       }
     }
 
@@ -1813,23 +1949,32 @@ function update(dt, now) {
         const mob = world.mobs[mIdx];
         if (mob.spawnTimer > 0) continue;
         if (Math.hypot(p.x - mob.x, p.y - mob.y) < mob.radius + 6) {
-          mob.hp -= p.damage;
-          mob.hurtTimer = 0.14;
-          mob.aiState = 'chase';
-          mob.loseAggroTimer = 0;
+          mob.hp -= p.damage; mob.hurtTimer = 0.14; mob.aiState = 'chase'; mob.loseAggroTimer = 0;
           playSfx(mob.mobType === 'skeleton' ? 'bone' : 'hitMob');
           addParticles(mob.x, mob.y, mob.mobType === 'skeleton' ? '#e8e0d0' : '#e74c3c', 7);
           addFloatingText(mob.x, mob.y - 20, `-${p.damage}`, '#ffd166');
           if (mob.hp <= 0) handleMobDeath(mob, mIdx);
-          hit = true;
-          break;
+          hit = true; break;
+        }
+      }
+      if (!hit) {
+        for (let aIdx = world.animals.length - 1; aIdx >= 0; aIdx--) {
+          const animal = world.animals[aIdx];
+          if (Math.hypot(p.x - animal.x, p.y - animal.y) < animal.radius + 6) {
+            animal.hp -= p.damage; animal.hurtTimer = 0.14;
+            playSfx('animal');
+            alertHerd(animal.herdId, player.x, player.y);
+            addParticles(animal.x, animal.y, '#e74c3c', 6);
+            addFloatingText(animal.x, animal.y - 20, `-${p.damage}`, '#ffd166');
+            if (animal.hp <= 0) handleAnimalDeath(animal, aIdx);
+            hit = true; break;
+          }
         }
       }
     } else if (!hit && p.owner === 'skeleton') {
       if (Math.hypot(p.x - player.x, p.y - player.y) < player.radius + 5) {
         player.hp = Math.max(0, player.hp - p.damage);
-        player.hurtTimer = 0.22;
-        screenShake = Math.max(screenShake, 0.45);
+        player.hurtTimer = 0.22; screenShake = Math.max(screenShake, 0.45);
         playSfx('hurt');
         addParticles(player.x, player.y, '#e74c3c', 6);
         addFloatingText(player.x, player.y - 22, `-${p.damage}`, '#ff7675');
@@ -1840,7 +1985,57 @@ function update(dt, now) {
     if (hit || p.life <= 0) world.projectiles.splice(i, 1);
   }
 
-  // ==================== SPAWN & IA (ZOMBIES + SQUELETTES + FEU) ====================
+  // ==================== IA ANIMAUX (MOUTONS & VACHES) ====================
+  for (let aIdx = world.animals.length - 1; aIdx >= 0; aIdx--) {
+    const a = world.animals[aIdx];
+    if (Math.hypot(a.x - player.x, a.y - player.y) > 1300) continue; // Optimisation loin du joueur
+
+    if (a.hurtTimer > 0) a.hurtTimer -= dt;
+    if (a.burnTimer > 0) {
+      a.burnTimer -= dt;
+      a.burnTickTimer = (a.burnTickTimer || 0) - dt;
+      if (a.burnTickTimer <= 0) {
+        a.burnTickTimer = 0.65; a.hp -= 5; a.hurtTimer = 0.1;
+        addFloatingText(a.x, a.y - 22, '-5', '#ff9f43', true);
+        if (a.hp <= 0) { handleAnimalDeath(a, aIdx); continue; }
+      }
+    }
+
+    if (a.stunTimer > 0) {
+      a.stunTimer -= dt;
+      continue; // KO par le gourdin : reste totalement immobile
+    }
+
+    if (a.state === 'flee') {
+      a.fleeTimer -= dt;
+      const distFromThreat = Math.hypot(a.x - a.fleeOriginX, a.y - a.fleeOriginY);
+      if (a.fleeTimer <= 0 || distFromThreat > 270) {
+        a.state = 'wander';
+        a.wanderTimer = 1.5 + Math.random() * 2;
+      } else {
+        const awayAng = Math.atan2(a.y - a.fleeOriginY, a.x - a.fleeOriginX);
+        a.angle = awayAng;
+        moveMobSmart(a, awayAng, a.fleeSpeed * dt);
+      }
+    } else {
+      a.wanderTimer -= dt;
+      if (a.wanderTimer <= 0) {
+        a.wanderAngle = Math.random() * Math.PI * 2;
+        a.wanderTimer = 2.0 + Math.random() * 3.5;
+      }
+      const step = a.wanderSpeed * dt;
+      const nx = a.x + Math.cos(a.wanderAngle) * step;
+      const ny = a.y + Math.sin(a.wanderAngle) * step;
+      if (!isBlocked(world, nx, ny, a.radius)) {
+        a.x = nx; a.y = ny; a.angle = a.wanderAngle;
+      } else {
+        a.wanderAngle += Math.PI * 0.6;
+        a.wanderTimer = 1.2;
+      }
+    }
+  }
+
+  // ==================== SPAWN & IA MONSTRES ====================
   if (isNight) {
     spawnTimer -= dt;
     if (spawnTimer <= 0 && world.mobs.length < 10) {
@@ -1875,7 +2070,6 @@ function update(dt, now) {
     if (mob.hurtTimer > 0) mob.hurtTimer -= dt;
     if (mob.attackCooldown > 0) mob.attackCooldown -= dt;
 
-    // Degats de brulure si enflamme par une torche
     if (mob.burnTimer > 0) {
       mob.burnTimer -= dt;
       mob.burnTickTimer = (mob.burnTickTimer || 0) - dt;
@@ -1883,65 +2077,44 @@ function update(dt, now) {
         addParticles(mob.x + (Math.random() - 0.5) * 10, mob.y - 6, Math.random() < 0.5 ? '#ff7b29' : '#ffd166', 1, true);
       }
       if (mob.burnTickTimer <= 0) {
-        mob.burnTickTimer = 0.65;
-        mob.hp -= 5;
-        mob.hurtTimer = 0.1;
+        mob.burnTickTimer = 0.65; mob.hp -= 5; mob.hurtTimer = 0.1;
         addFloatingText(mob.x, mob.y - 24, '-5', '#ff9f43', true);
-        if (mob.hp <= 0) {
-          handleMobDeath(mob, mIdx);
-          continue;
-        }
+        if (mob.hp <= 0) { handleMobDeath(mob, mIdx); continue; }
       }
     }
 
     if (mob.spawnTimer > 0) {
       mob.spawnTimer -= dt;
-      if (Math.random() < 0.25) {
-        addParticles(mob.x + (Math.random() - 0.5) * 14, mob.y + 6, '#5c3c20', 1, true);
-      }
+      if (Math.random() < 0.25) addParticles(mob.x + (Math.random() - 0.5) * 14, mob.y + 6, '#5c3c20', 1, true);
       continue;
     }
 
-    const oldMx = mob.x;
-    const oldMy = mob.y;
+    if (mob.stunTimer > 0) {
+      mob.stunTimer -= dt;
+      continue; // KO par le gourdin
+    }
+
+    const oldMx = mob.x; const oldMy = mob.y;
     const distToPlayer = Math.hypot(player.x - mob.x, player.y - mob.y);
     const wallBlocksSight = hasWallBetween(world, mob.x, mob.y, player.x, player.y);
 
     if (mob.aiState !== 'chase') {
-      if (distToPlayer < VISION_RANGE && !wallBlocksSight) {
-        mob.aiState = 'chase';
-        mob.loseAggroTimer = 0;
-      }
+      if (distToPlayer < VISION_RANGE && !wallBlocksSight) { mob.aiState = 'chase'; mob.loseAggroTimer = 0; }
     } else {
       if (distToPlayer > LOSE_RANGE) {
         mob.loseAggroTimer = (mob.loseAggroTimer || 0) + dt;
-        if (mob.loseAggroTimer > 4.5) {
-          mob.aiState = 'wander';
-          mob.loseAggroTimer = 0;
-          mob.raidTargetId = null;
-        }
-      } else {
-        mob.loseAggroTimer = 0;
-      }
+        if (mob.loseAggroTimer > 4.5) { mob.aiState = 'wander'; mob.loseAggroTimer = 0; mob.raidTargetId = null; }
+      } else { mob.loseAggroTimer = 0; }
     }
 
     if (mob.aiState !== 'chase') {
       mob.wanderTimer = (mob.wanderTimer || 0) - dt;
-      if (mob.wanderTimer <= 0) {
-        mob.wanderAngle = Math.random() * Math.PI * 2;
-        mob.wanderTimer = 1.8 + Math.random() * 3.0;
-      }
+      if (mob.wanderTimer <= 0) { mob.wanderAngle = Math.random() * Math.PI * 2; mob.wanderTimer = 1.8 + Math.random() * 3.0; }
       const step = (mob.wanderSpeed || 40) * dt;
       const nx = mob.x + Math.cos(mob.wanderAngle) * step;
       const ny = mob.y + Math.sin(mob.wanderAngle) * step;
-      if (!isBlocked(world, nx, ny, mob.radius)) {
-        mob.x = nx;
-        mob.y = ny;
-        mob.angle = mob.wanderAngle;
-      } else {
-        mob.wanderAngle += Math.PI * 0.6 + (Math.random() - 0.5) * 0.8;
-        mob.wanderTimer = 1.2;
-      }
+      if (!isBlocked(world, nx, ny, mob.radius)) { mob.x = nx; mob.y = ny; mob.angle = mob.wanderAngle; }
+      else { mob.wanderAngle += Math.PI * 0.6 + (Math.random() - 0.5) * 0.8; mob.wanderTimer = 1.2; }
     } else if (mob.mobType === 'skeleton') {
       const flow = getFlowDirection(world, zombieFlowField, mob.x, mob.y, player.x, player.y);
       const angToPlayer = Math.atan2(player.y - mob.y, player.x - mob.x);
@@ -1952,100 +2125,70 @@ function update(dt, now) {
           ally = findNearbyZombieForRaid(world, mob.x, mob.y, 440);
           mob.raidTargetId = ally ? ally.id : null;
         }
-
         if (ally && ally.aiState !== 'chase') {
           const dAlly = Math.hypot(ally.x - mob.x, ally.y - mob.y);
           const angAlly = Math.atan2(ally.y - mob.y, ally.x - mob.x);
           mob.angle = angAlly;
           if (dAlly <= mob.radius + ally.radius + 10) {
-            ally.aiState = 'chase';
-            ally.loseAggroTimer = 0;
+            ally.aiState = 'chase'; ally.loseAggroTimer = 0;
             if (enclosedAlpha < 0.72) {
               addFloatingText(ally.x, ally.y - 24, '!', '#ff9f43');
               addParticles(ally.x, ally.y, '#ff9f43', 6, true);
             }
             mob.raidTargetId = null;
-          } else {
-            moveMobSmart(mob, angAlly, mob.speed * 1.05 * dt);
-          }
+          } else { moveMobSmart(mob, angAlly, mob.speed * 1.05 * dt); }
         } else {
           const targetStruct = findSiegeTarget(world, mob.x, mob.y, player.x, player.y);
           if (targetStruct) {
             const dStruct = Math.hypot(targetStruct.x - mob.x, targetStruct.y - mob.y);
             const angStruct = Math.atan2(targetStruct.y - mob.y, targetStruct.x - mob.x);
             mob.angle = angStruct;
-            if (dStruct > 120) {
-              moveMobSmart(mob, angStruct, mob.speed * 0.85 * dt);
-            } else if (dStruct < 80) {
-              moveMobSmart(mob, angStruct + Math.PI, mob.speed * 0.6 * dt);
-            }
+            if (dStruct > 120) moveMobSmart(mob, angStruct, mob.speed * 0.85 * dt);
+            else if (dStruct < 80) moveMobSmart(mob, angStruct + Math.PI, mob.speed * 0.6 * dt);
           }
         }
       } else {
-        mob.raidTargetId = null;
-        mob.angle = angToPlayer;
+        mob.raidTargetId = null; mob.angle = angToPlayer;
         mob.strafeTimer = (mob.strafeTimer || 1.5) - dt;
-        if (mob.strafeTimer <= 0) {
-          mob.strafeDir = (mob.strafeDir || 1) * -1;
-          mob.strafeTimer = 1.2 + Math.random() * 1.4;
-        }
-
-        if (wallBlocksSight) {
-          moveMobSmart(mob, flow.angle, mob.speed * dt);
-        } else {
-          if (distToPlayer < 130) {
-            const retreatAng = angToPlayer + Math.PI + (mob.strafeDir || 1) * 0.35;
-            moveMobSmart(mob, retreatAng, mob.speed * 0.95 * dt);
-          } else if (distToPlayer > 225) {
-            moveMobSmart(mob, flow.angle, mob.speed * 0.9 * dt);
-          } else {
-            const strafeAng = angToPlayer + (mob.strafeDir || 1) * (Math.PI / 2);
-            moveMobSmart(mob, strafeAng, mob.speed * 0.72 * dt);
-          }
+        if (mob.strafeTimer <= 0) { mob.strafeDir = (mob.strafeDir || 1) * -1; mob.strafeTimer = 1.2 + Math.random() * 1.4; }
+        if (wallBlocksSight) { moveMobSmart(mob, flow.angle, mob.speed * dt); }
+        else {
+          if (distToPlayer < 130) moveMobSmart(mob, angToPlayer + Math.PI + (mob.strafeDir || 1) * 0.35, mob.speed * 0.95 * dt);
+          else if (distToPlayer > 225) moveMobSmart(mob, flow.angle, mob.speed * 0.9 * dt);
+          else moveMobSmart(mob, angToPlayer + (mob.strafeDir || 1) * (Math.PI / 2), mob.speed * 0.72 * dt);
 
           if (mob.attackCooldown <= 0 && distToPlayer < 310) {
             mob.attackCooldown = 1.65;
-            const spread = (Math.random() - 0.5) * 0.1;
-            spawnArrow('skeleton', mob.x, mob.y, angToPlayer + spread, 10, 340);
+            spawnArrow('skeleton', mob.x, mob.y, angToPlayer + (Math.random() - 0.5) * 0.1, 10, 340);
             playSfx('bow');
           }
         }
       }
     } else {
       const canHitPlayerDirectly = distToPlayer <= 26 && !wallBlocksSight;
-
       if (canHitPlayerDirectly) {
         mob.angle = Math.atan2(player.y - mob.y, player.x - mob.x);
         if (mob.attackCooldown <= 0) {
           player.hp = Math.max(0, player.hp - 12);
-          player.hurtTimer = 0.22;
-          screenShake = Math.max(screenShake, 0.55);
-          mob.attackCooldown = 1.0;
-          playSfx('hurt');
+          player.hurtTimer = 0.22; screenShake = Math.max(screenShake, 0.55);
+          mob.attackCooldown = 1.0; playSfx('hurt');
           addFloatingText(player.x, player.y - 20, '-12', '#ff7675');
         }
       } else {
         const flow = getFlowDirection(world, zombieFlowField, mob.x, mob.y, player.x, player.y);
-
-        if (flow.reachable) {
-          mob.angle = flow.angle;
-          moveMobSmart(mob, flow.angle, mob.speed * dt);
-        } else {
+        if (flow.reachable) { mob.angle = flow.angle; moveMobSmart(mob, flow.angle, mob.speed * dt); }
+        else {
           const targetStruct = findSiegeTarget(world, mob.x, mob.y, player.x, player.y);
           if (targetStruct) {
             const dStruct = Math.hypot(targetStruct.x - mob.x, targetStruct.y - mob.y);
             const angStruct = Math.atan2(targetStruct.y - mob.y, targetStruct.x - mob.x);
             mob.angle = angStruct;
-
             if (dStruct <= mob.radius + targetStruct.radius + 10) {
               if (mob.attackCooldown <= 0) {
                 mob.attackCooldown = 1.05;
-                targetStruct.hp -= 14;
-                targetStruct.shakeTimer = 0.18;
-                playSfx('siege');
+                targetStruct.hp -= 14; targetStruct.shakeTimer = 0.18; playSfx('siege');
                 const pCol = targetStruct.type.startsWith('stone') ? '#95a5a6' : '#8b5a2b';
                 addParticles(targetStruct.x, targetStruct.y, pCol, 6);
-
                 if (targetStruct.hp <= 0) {
                   const idx = world.objects.indexOf(targetStruct);
                   if (idx !== -1) world.objects.splice(idx, 1);
@@ -2053,9 +2196,7 @@ function update(dt, now) {
                   zombieFlowField = null;
                 }
               }
-            } else {
-              moveMobSmart(mob, angStruct, mob.speed * dt);
-            }
+            } else { moveMobSmart(mob, angStruct, mob.speed * dt); }
           }
         }
       }
@@ -2072,25 +2213,14 @@ function update(dt, now) {
     }
   }
 
-  for (let i = world.footprints.length - 1; i >= 0; i--) {
-    world.footprints[i].life -= dt;
-    if (world.footprints[i].life <= 0) world.footprints.splice(i, 1);
-  }
-  for (let i = world.slashes.length - 1; i >= 0; i--) {
-    world.slashes[i].life -= dt;
-    if (world.slashes[i].life <= 0) world.slashes.splice(i, 1);
-  }
+  for (let i = world.footprints.length - 1; i >= 0; i--) { world.footprints[i].life -= dt; if (world.footprints[i].life <= 0) world.footprints.splice(i, 1); }
+  for (let i = world.slashes.length - 1; i >= 0; i--) { world.slashes[i].life -= dt; if (world.slashes[i].life <= 0) world.slashes.splice(i, 1); }
   for (let i = world.particles.length - 1; i >= 0; i--) {
-    const p = world.particles[i];
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
-    p.life -= dt;
+    const p = world.particles[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
     if (p.life <= 0) world.particles.splice(i, 1);
   }
   for (let i = world.floatingTexts.length - 1; i >= 0; i--) {
-    const ft = world.floatingTexts[i];
-    ft.y -= 26 * dt;
-    ft.life -= dt;
+    const ft = world.floatingTexts[i]; ft.y -= 26 * dt; ft.life -= dt;
     if (ft.life <= 0) world.floatingTexts.splice(i, 1);
   }
 
@@ -2099,10 +2229,7 @@ function update(dt, now) {
 
   if (showMinimap) {
     minimapTimer -= dt;
-    if (minimapTimer <= 0) {
-      renderMinimap(minimapCanvas, world, player);
-      minimapTimer = 0.1;
-    }
+    if (minimapTimer <= 0) { renderMinimap(minimapCanvas, world, player); minimapTimer = 0.1; }
   }
 }
 
@@ -2110,32 +2237,20 @@ function moveMobSmart(mob, moveAngle, step) {
   const nx = mob.x + Math.cos(moveAngle) * step;
   const ny = mob.y + Math.sin(moveAngle) * step;
   let moved = false;
-  if (!isBlocked(world, nx, mob.y, mob.radius)) {
-    mob.x = nx;
-    moved = true;
-  }
-  if (!isBlocked(world, mob.x, ny, mob.radius)) {
-    mob.y = ny;
-    moved = true;
-  }
+  if (!isBlocked(world, nx, mob.y, mob.radius)) { mob.x = nx; moved = true; }
+  if (!isBlocked(world, mob.x, ny, mob.radius)) { mob.y = ny; moved = true; }
   if (!moved) {
     for (const offset of [0.65, -0.65, 1.25, -1.25]) {
       const alt = moveAngle + offset;
       const ax = mob.x + Math.cos(alt) * step;
       const ay = mob.y + Math.sin(alt) * step;
-      if (!isBlocked(world, ax, ay, mob.radius)) {
-        mob.x = ax;
-        mob.y = ay;
-        mob.angle = alt;
-        return;
-      }
+      if (!isBlocked(world, ax, ay, mob.radius)) { mob.x = ax; mob.y = ay; mob.angle = alt; return; }
     }
   }
 }
 
 // ==================== EVENEMENTS ====================
 window.addEventListener('keydown', e => {
-  // Ne pas intercepter les touches quand l'utilisateur tape le nom de sa survie
   if (document.activeElement === newSurvivalNameInput) {
     if (e.code === 'Enter') createAndLaunchNewSurvival();
     return;
@@ -2152,60 +2267,31 @@ window.addEventListener('keydown', e => {
     return;
   }
 
-  if (e.code === 'Escape') {
-    togglePause();
-    return;
-  }
-
+  if (e.code === 'Escape') { togglePause(); return; }
   if (paused || isDead) return;
 
-  if (e.code === 'Tab' || e.code === 'KeyI') {
-    e.preventDefault();
-    toggleSmartInventory();
-    return;
-  }
+  if (e.code === 'Tab' || e.code === 'KeyI') { e.preventDefault(); toggleSmartInventory(); return; }
+  if (e.code === 'KeyE') { handleInteractKey(); return; }
+  if (e.code === 'KeyC') { useSelectedItem(false); return; }
+  if (e.code === 'KeyX') { dismantleUnderMouse(); return; }
 
-  if (e.code === 'KeyE') {
-    handleInteractKey();
-    return;
-  }
-
-  if (e.code === 'KeyC') {
-    useSelectedItem(false);
-    return;
-  }
-
-  if (e.code === 'KeyX') {
-    dismantleUnderMouse();
-    return;
-  }
-
-  if (!invOpen && !activeCorpse && e.code.startsWith('Digit')) {
+  if (!invOpen && !activeFurnace && !activeCorpse && e.code.startsWith('Digit')) {
     const idx = parseInt(e.code.replace('Digit', ''), 10) - 1;
-    if (idx >= 0 && idx < 6) {
-      player.selectedSlot = idx;
-      refreshInventoryUI();
-    }
+    if (idx >= 0 && idx < 6) { player.selectedSlot = idx; refreshInventoryUI(); }
   }
 });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
 
-canvas.addEventListener('mousemove', e => {
-  mouse.x = e.clientX;
-  mouse.y = e.clientY;
-});
+canvas.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
 canvas.addEventListener('mousedown', e => {
-  if (mode !== 'playing' || paused || isDead || invOpen || activeCorpse) return;
+  if (mode !== 'playing' || paused || isDead || invOpen || activeFurnace || activeCorpse) return;
   if (e.button === 0) mouse.down = true;
   if (e.button === 2) useSelectedItem(true);
 });
-window.addEventListener('mouseup', e => {
-  if (e.button === 0) mouse.down = false;
-});
+window.addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
 canvas.addEventListener('wheel', e => {
-  if (mode !== 'playing' || paused || invOpen || activeCorpse) return;
-  const dir = e.deltaY > 0 ? 1 : -1;
-  player.selectedSlot = (player.selectedSlot + dir + 6) % 6;
+  if (mode !== 'playing' || paused || invOpen || activeFurnace || activeCorpse) return;
+  player.selectedSlot = (player.selectedSlot + (e.deltaY > 0 ? 1 : -1) + 6) % 6;
   refreshInventoryUI();
 });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -2219,60 +2305,38 @@ document.querySelectorAll('.craft-tab').forEach(btn => {
   };
 });
 
-// Menu principal & Selecteur de Survies
-document.getElementById('btn-survivals').onclick = () => {
-  renderSurvivalsModal();
-  survivalsModal.classList.remove('hidden');
-};
+document.getElementById('btn-survivals').onclick = () => { renderSurvivalsModal(); survivalsModal.classList.remove('hidden'); };
 document.getElementById('btn-create-survival').onclick = createAndLaunchNewSurvival;
 document.getElementById('btn-import-survival').onclick = () => importFileInput.click();
-importFileInput.onchange = e => {
-  handleImportFile(e.target.files?.[0]);
-  importFileInput.value = '';
-};
+importFileInput.onchange = e => { handleImportFile(e.target.files?.[0]); importFileInput.value = ''; };
 
-document.getElementById('btn-settings').onclick = () => {
-  updateSettingsUI();
-  settingsModal.classList.remove('hidden');
-};
+document.getElementById('btn-settings').onclick = () => { updateSettingsUI(); settingsModal.classList.remove('hidden'); };
 document.getElementById('btn-changelog').onclick = () => changelogModal.classList.remove('hidden');
 document.querySelectorAll('[data-close]').forEach(btn => {
   btn.onclick = () => document.getElementById(btn.dataset.close).classList.add('hidden');
 });
 
-settingSoundBtn.onclick = () => {
-  setSoundEnabled(!isSoundEnabled());
-  updateSettingsUI();
-};
-settingMinimapBtn.onclick = () => {
-  showMinimap = !showMinimap;
-  updateSettingsUI();
-};
+settingSoundBtn.onclick = () => { setSoundEnabled(!isSoundEnabled()); updateSettingsUI(); };
+settingMinimapBtn.onclick = () => { showMinimap = !showMinimap; updateSettingsUI(); };
 
 document.getElementById('inv-toggle').onclick = toggleSmartInventory;
 document.getElementById('inv-close').onclick = closeInventory;
 document.getElementById('sort-bag-btn').onclick = sortBackpack;
 
+document.getElementById('furnace-close').onclick = closeFurnaceModal;
 document.getElementById('corpse-close').onclick = closeCorpseModal;
 document.getElementById('corpse-take-all').onclick = takeAllFromCorpse;
 
 document.getElementById('pause-toggle').onclick = togglePause;
 document.getElementById('pause-resume').onclick = togglePause;
-pauseSoundBtn.onclick = () => {
-  setSoundEnabled(!isSoundEnabled());
-  updateSettingsUI();
-};
-document.getElementById('pause-save').onclick = () => {
-  saveCurrentSurvival(true);
-  togglePause();
-};
+pauseSoundBtn.onclick = () => { setSoundEnabled(!isSoundEnabled()); updateSettingsUI(); };
+document.getElementById('pause-save').onclick = () => { saveCurrentSurvival(true); togglePause(); };
 document.getElementById('pause-menu').onclick = returnToMenu;
 
 document.getElementById('respawn-btn').onclick = respawnInWorld;
 document.getElementById('restart-btn').onclick = resetCurrentSurvival;
 document.getElementById('menu-return-btn').onclick = returnToMenu;
 
-// Demarrage
 readSurvivalsDB();
 initMenuPreviewWorld();
 updateSettingsUI();
@@ -2282,21 +2346,14 @@ function loop(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
   update(dt, now);
-  const preview = mode === 'playing' && !paused && !isDead && !invOpen && !activeCorpse ? getBuildPreview() : null;
+  const preview = mode === 'playing' && !paused && !isDead && !invOpen && !activeFurnace && !activeCorpse ? getBuildPreview() : null;
   renderGame(ctx, canvas, {
-    world,
-    player,
-    camera,
-    timeOfDay,
-    now,
-    shake: screenShake,
-    preview,
+    world, player, camera, timeOfDay, now,
+    shake: screenShake, preview,
     isMenu: mode === 'menu',
-    activeRoofKeys,
-    roofAlpha,
+    activeRoofKeys, roofAlpha,
     holdingRoof: player.heldItemId === 'wood_roof' || player.heldItemId === 'stone_roof',
-    interiorKeys,
-    enclosedAlpha
+    interiorKeys, enclosedAlpha
   });
   requestAnimationFrame(loop);
 }

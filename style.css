@@ -360,6 +360,54 @@ body {
   margin-bottom: 4px;
 }
 
+/* ==================== FOUR (MODAL CUISSON) ==================== */
+#furnace-window {
+  width: 580px;
+  max-width: 94vw;
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #271d17 0%, #1a130f 100%);
+  border: 3px solid #634733;
+  box-shadow: inset 0 0 0 2px #36251a, 0 22px 60px rgba(0, 0, 0, 0.88);
+  border-radius: 10px;
+  padding: 18px;
+  overflow-y: auto;
+}
+
+.furnace-fuel-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #1d1510;
+  border: 2px solid #593924;
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+
+.furnace-fuel-sub {
+  font-size: 11px;
+  color: #a89482;
+}
+
+.furnace-charges-pill {
+  min-width: 54px;
+  text-align: center;
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #d96426 0%, #9c3814 100%);
+  border: 2px solid #f5a649;
+  font-size: 20px;
+  font-weight: 900;
+  color: #fff8ee;
+}
+
+.furnace-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 /* ==================== HUD EN JEU ==================== */
 #hud-top {
   position: fixed;

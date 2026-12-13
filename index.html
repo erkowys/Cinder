@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CINDER v0.7 - Survie 2D</title>
+  <title>CINDER v0.8 - Survie 2D</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -25,7 +25,7 @@
         <button id="btn-settings" class="menu-btn">PARAMETRES</button>
         <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
       </div>
-      <div class="menu-version">v0.7 &mdash; Flame &amp; Flint Update</div>
+      <div class="menu-version">v0.8 &mdash; Wildlands &amp; Forge Update</div>
     </div>
   </div>
 
@@ -57,7 +57,7 @@
         <div class="setting-row">
           <div>
             <strong>Effets sonores</strong>
-            <span>Bruitages de recolte, combat, feu, arc, portes et eau</span>
+            <span>Bruitages de recolte, combat, feu, arc, animaux, four et eau</span>
           </div>
           <button id="setting-sound-btn" class="hud-btn">ACTIVE</button>
         </div>
@@ -81,31 +81,32 @@
       </div>
       <div class="modal-body changelog-content">
         <div class="log-entry">
+          <div class="log-ver">v0.8 &mdash; Wildlands &amp; Forge Update</div>
+          <ul>
+            <li>Monde infini par chunks : la carte se genere en direct devant vous a mesure que vous explorez, tout en conservant vos zones deja visitees.</li>
+            <li>Animaux sauvages : Moutons (par groupe de 2 : 1 male + 1 femelle, loot 100% Viande de Mouton + 50% Laine) et Vaches (par troupeau de 5, loot 100% Viande de Vache + 50% Cuir). Fuite coordonnee du troupeau a la vitesse du joueur.</li>
+            <li>Nouveau craft du Lit : exige desormais 2 Laines en plus du bois et de la pierre.</li>
+            <li>Minerai de Charbon (50% plus rare que la pierre) et Four (Etabli, ouvert avec E) : cuisez vos viandes avec du Bois (1 cuisson), du Charbon (2 cuissons) ou en recyclant vos vieux outils en bois.</li>
+            <li>Gourde Amelioree (Combineur : Gourde + 2 Cuirs) : stocke 2x plus d'eau.</li>
+            <li>Gourdin (Etabli : Os + Bois + Pierre + Cuir) : faibles degats mais met KO (etourdit) les animaux et ennemis pour les achever facilement.</li>
+          </ul>
+        </div>
+        <div class="log-entry">
           <div class="log-ver">v0.7 &mdash; Flame &amp; Flint Update</div>
           <ul>
-            <li>Selecteur "Mes Survies" permanent : vos survies sont conservees entre les mises a jour, avec Export/Import (.json) et une "Base Plate (Test)" equipee d'une grande villa en pierre mise a jour automatiquement a chaque version.</li>
-            <li>Maison close la nuit : l'assombrissement exterieur ne s'active que la nuit avec un zoom plus rapproche, et les monstres exterieurs deviennent totalement invisibles tant que la porte reste fermee.</li>
-            <li>Torche amelioree : tenue droite et realiste en main, et frapper un zombie ou un squelette avec une Torche l'enflamme (sprite de feu + degats de brulure progressifs).</li>
-            <li>Refonte du sprite de la Torche en Os : grande torche en bois ornee d'os tranchants a la base pour la planter solidement dans la terre.</li>
-            <li>Nouveaux outils en Silex (Etabli) : Hache en Silex et Pioche en Silex (puissance du bois, vitesse de frappe tres rapide).</li>
+            <li>Selecteur "Mes Survies" permanent + Base Plate (Test) auto-maj, maison close la nuit (zoom + mobs exterieurs invisibles), Torche enflammant les ennemis, refonte Torche en Os, Hache &amp; Pioche en Silex.</li>
           </ul>
         </div>
         <div class="log-entry">
           <div class="log-ver">v0.6 &mdash; Bone &amp; Bow Update</div>
           <ul>
-            <li>Squelettes (arc, strafe, raids avec zombies, loot Os / Arc / Fleches), animation de sortie de terre, Arc &amp; Fleches, Torche, Combineur (E), Torche en Os, Grand Arbre (+5 Bois) et Etabli sur Tab/I.</li>
+            <li>Squelettes (arc, strafe, raids avec zombies, loot Os / Arc / Fleches), sortie de terre, Arc &amp; Fleches, Torche, Combineur (E), Torche en Os, Grand Arbre (+5 Bois) et Etabli sur Tab/I.</li>
           </ul>
         </div>
         <div class="log-entry">
           <div class="log-ver">v0.5 &mdash; Stone Fortress Update</div>
           <ul>
-            <li>Constructions en Pierre (Mur, Porte, Sol, Toit), IA Zombies errance + siege, inventaire agrandi avec categories, demontage (X), traces de pas dans le sable et 5 profils de mondes.</li>
-          </ul>
-        </div>
-        <div class="log-entry">
-          <div class="log-ver">v0.4 &mdash; Quality of Life Update</div>
-          <ul>
-            <li>Construction C / Clic Droit, pathfinding zombies, Lit (spawn point), cadavre fouillable (E) et 10 ajouts QoL.</li>
+            <li>Constructions en Pierre, IA Zombies errance + siege, inventaire agrandi avec categories, demontage (X), traces de pas dans le sable.</li>
           </ul>
         </div>
       </div>
@@ -157,7 +158,7 @@
     <div id="context-prompt" class="hidden"></div>
 
     <div id="controls-hint">
-      ZQSD : Bouger &bull; Clic Gauche : Taper / Tirer &bull; Clic Droit / C : Poser / Utiliser &bull; E : Porte / Combineur / Eau &bull; X : Demonter &bull; Tab / I : Sac / Etabli
+      ZQSD : Bouger &bull; Clic Gauche : Taper / Tirer &bull; Clic Droit / C : Poser / Utiliser &bull; E : Four / Combineur / Porte / Eau &bull; X : Demonter &bull; Tab / I : Sac / Etabli
     </div>
 
     <div id="hotbar"></div>
@@ -193,6 +194,29 @@
             <div id="craft-list"></div>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- FOUR (CUISSON & RECYCLAGE) -->
+    <div id="furnace-overlay" class="modal-overlay hidden">
+      <div id="furnace-window">
+        <div class="panel-header">
+          <span>FOUR &mdash; CUISSON &amp; RECYCLAGE</span>
+          <button id="furnace-close" class="close-btn">X</button>
+        </div>
+        <div class="furnace-fuel-banner">
+          <div>
+            <div class="section-label" style="margin-bottom: 2px;">CHARGES DE FEU DISPONIBLES</div>
+            <div class="furnace-fuel-sub">1 Bois = 1 cuisson &bull; 1 Charbon = 2 cuissons &bull; Outils en bois recyclables</div>
+          </div>
+          <div id="furnace-charges" class="furnace-charges-pill">0</div>
+        </div>
+
+        <div class="section-label" style="margin-top: 12px;">ALIMENTER LE FOUR (COMBUSTIBLES &amp; RECYCLAGE)</div>
+        <div id="furnace-fuel-list" class="furnace-list"></div>
+
+        <div class="section-label" style="margin-top: 14px;">CUIRE LA VIANDE (1 CHARGE PAR VIANDE)</div>
+        <div id="furnace-cook-list" class="furnace-list"></div>
       </div>
     </div>
 

@@ -41,33 +41,43 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       ctx.strokeStyle = '#2b3033';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(-10, 4);
-      ctx.lineTo(-7, -8);
-      ctx.lineTo(4, -10);
-      ctx.lineTo(11, -1);
-      ctx.lineTo(7, 9);
-      ctx.lineTo(-6, 9);
+      ctx.moveTo(-10, 4); ctx.lineTo(-7, -8); ctx.lineTo(4, -10);
+      ctx.lineTo(11, -1); ctx.lineTo(7, 9); ctx.lineTo(-6, 9);
       ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      ctx.fill(); ctx.stroke();
 
       ctx.fillStyle = '#9aa5ad';
       ctx.beginPath();
-      ctx.moveTo(-6, -6);
-      ctx.lineTo(3, -8);
-      ctx.lineTo(7, -1);
-      ctx.lineTo(-2, 1);
-      ctx.closePath();
-      ctx.fill();
+      ctx.moveTo(-6, -6); ctx.lineTo(3, -8); ctx.lineTo(7, -1); ctx.lineTo(-2, 1);
+      ctx.closePath(); ctx.fill();
 
       ctx.fillStyle = '#525b61';
       ctx.beginPath();
-      ctx.moveTo(-2, 1);
-      ctx.lineTo(7, -1);
-      ctx.lineTo(6, 7);
-      ctx.lineTo(-5, 7);
+      ctx.moveTo(-2, 1); ctx.lineTo(7, -1); ctx.lineTo(6, 7); ctx.lineTo(-5, 7);
+      ctx.closePath(); ctx.fill();
+      break;
+    }
+
+    case 'coal': {
+      ctx.fillStyle = '#222529';
+      ctx.strokeStyle = '#0d0e10';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-10, 3); ctx.lineTo(-6, -9); ctx.lineTo(5, -10);
+      ctx.lineTo(11, 0); ctx.lineTo(6, 10); ctx.lineTo(-7, 9);
       ctx.closePath();
-      ctx.fill();
+      ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = '#3f454d';
+      ctx.beginPath();
+      ctx.moveTo(-5, -7); ctx.lineTo(4, -8); ctx.lineTo(7, -1); ctx.lineTo(-2, 1);
+      ctx.closePath(); ctx.fill();
+
+      ctx.strokeStyle = '#737d87';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(-3, -5); ctx.lineTo(3, -6);
+      ctx.stroke();
       break;
     }
 
@@ -77,30 +87,19 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       ctx.strokeStyle = '#14181c';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(0, -12);
-      ctx.lineTo(9, -2);
-      ctx.lineTo(6, 10);
-      ctx.lineTo(-6, 11);
-      ctx.lineTo(-9, 1);
+      ctx.moveTo(0, -12); ctx.lineTo(9, -2); ctx.lineTo(6, 10);
+      ctx.lineTo(-6, 11); ctx.lineTo(-9, 1);
       ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      ctx.fill(); ctx.stroke();
 
       ctx.fillStyle = '#5d6b78';
       ctx.beginPath();
-      ctx.moveTo(0, -10);
-      ctx.lineTo(7, -2);
-      ctx.lineTo(1, 3);
-      ctx.lineTo(-5, 0);
-      ctx.closePath();
-      ctx.fill();
+      ctx.moveTo(0, -10); ctx.lineTo(7, -2); ctx.lineTo(1, 3); ctx.lineTo(-5, 0);
+      ctx.closePath(); ctx.fill();
 
       ctx.strokeStyle = '#c8d6e5';
       ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(0, -11);
-      ctx.lineTo(7.5, -2.5);
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(7.5, -2.5); ctx.stroke();
       break;
     }
 
@@ -110,18 +109,147 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       ctx.strokeStyle = '#3b352c';
       ctx.lineWidth = 1.5;
       roundRect(ctx, -9, -2.8, 18, 5.6, 2);
-      ctx.fill();
-      ctx.stroke();
+      ctx.fill(); ctx.stroke();
       const ends = [[-9.5, -3], [-9.5, 3], [9.5, -3], [9.5, 3]];
       for (const [ex, ey] of ends) {
-        ctx.beginPath();
-        ctx.arc(ex, ey, 3.1, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        ctx.beginPath(); ctx.arc(ex, ey, 3.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
       ctx.fillRect(-8.5, -2.2, 17, 4.4);
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(-6, -1.2, 12, 1.3);
+      break;
+    }
+
+    case 'wool': {
+      ctx.fillStyle = '#ede8de';
+      ctx.strokeStyle = '#6b6358';
+      ctx.lineWidth = 1.4;
+      const puffs = [[-5, -3, 6], [5, -3, 6], [0, -6, 6], [-4, 4, 6], [4, 4, 6], [0, 1, 7]];
+      for (const [px, py, pr] of puffs) {
+        ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      ctx.fillStyle = '#f8f5ef';
+      ctx.beginPath(); ctx.arc(-1, -1, 6.5, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+
+    case 'leather': {
+      ctx.fillStyle = '#8f4d24';
+      ctx.strokeStyle = '#331909';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-9, -9); ctx.quadraticCurveTo(0, -6, 9, -9);
+      ctx.lineTo(11, -3); ctx.quadraticCurveTo(7, 2, 10, 9);
+      ctx.quadraticCurveTo(0, 7, -10, 9);
+      ctx.quadraticCurveTo(-7, 2, -11, -3);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      ctx.strokeStyle = '#b86c39';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(6, -4); ctx.moveTo(-5, 3); ctx.lineTo(5, 3); ctx.stroke();
+      break;
+    }
+
+    case 'mutton_raw':
+    case 'mutton_cooked': {
+      const cooked = itemId === 'mutton_cooked';
+      ctx.rotate(-0.3);
+      // Petit os qui depasse
+      ctx.fillStyle = '#ede5d5';
+      ctx.strokeStyle = '#3b3329';
+      ctx.lineWidth = 1.3;
+      ctx.fillRect(-12, -2, 8, 4);
+      ctx.strokeRect(-12, -2, 8, 4);
+
+      ctx.fillStyle = cooked ? '#964322' : '#d65d5d';
+      ctx.strokeStyle = cooked ? '#3d190a' : '#5e1a1a';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(2, 0, 9.5, 7, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = cooked ? '#c46a3b' : '#f29b9b';
+      ctx.beginPath();
+      ctx.ellipse(3, -1.5, 5, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+
+    case 'beef_raw':
+    case 'beef_cooked': {
+      const cooked = itemId === 'beef_cooked';
+      ctx.fillStyle = cooked ? '#7d3217' : '#b83232';
+      ctx.strokeStyle = cooked ? '#301106' : '#4f1111';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-10, -4); ctx.quadraticCurveTo(-2, -11, 9, -6);
+      ctx.quadraticCurveTo(13, 2, 6, 9);
+      ctx.quadraticCurveTo(-4, 11, -11, 4);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      ctx.strokeStyle = cooked ? '#4a1b0a' : '#f0b6b6';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-6, -2); ctx.lineTo(5, -4);
+      ctx.moveTo(-5, 3); ctx.lineTo(6, 1);
+      ctx.stroke();
+      break;
+    }
+
+    case 'club': {
+      // Gourdin (os + bois + pierre + cuir)
+      ctx.rotate(-0.68);
+      // Poignee en bois entouree de cuir
+      ctx.fillStyle = '#6e411f';
+      ctx.strokeStyle = '#261408';
+      ctx.lineWidth = 1.5;
+      roundRect(ctx, -13, -2.5, 13, 5, 1.5);
+      ctx.fill(); ctx.stroke();
+
+      // Laniere cuir
+      ctx.fillStyle = '#9e5324';
+      ctx.fillRect(-10, -2.8, 5, 5.6);
+
+      // Tete lourde en bois + pierre + pointes d'os
+      ctx.fillStyle = '#7d4d25';
+      ctx.beginPath();
+      ctx.ellipse(5, 0, 8.5, 6.2, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+
+      // Bande de pierre incrustee
+      ctx.fillStyle = '#7b858d';
+      ctx.fillRect(1, -5.5, 6, 11);
+      ctx.strokeRect(1, -5.5, 6, 11);
+
+      // Pointes d'os
+      ctx.fillStyle = '#ede5d5';
+      ctx.beginPath();
+      ctx.moveTo(4, -5.5); ctx.lineTo(6, -10); ctx.lineTo(8, -5); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(4, 5.5); ctx.lineTo(6, 10); ctx.lineTo(8, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+      break;
+    }
+
+    case 'furnace': {
+      ctx.fillStyle = '#535c63';
+      ctx.strokeStyle = '#202426';
+      ctx.lineWidth = 1.6;
+      roundRect(ctx, -11, -11, 22, 22, 3);
+      ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = '#737d85';
+      ctx.fillRect(-9, -9, 18, 7);
+
+      // Foyer incandescent
+      ctx.fillStyle = '#1f1612';
+      roundRect(ctx, -7, 0, 14, 9, 2);
+      ctx.fill();
+      ctx.fillStyle = '#e86420';
+      ctx.fillRect(-5, 3, 10, 5);
+      ctx.fillStyle = '#ffd15c';
+      ctx.fillRect(-3, 5, 6, 3);
       break;
     }
 
@@ -134,22 +262,13 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       ctx.strokeRect(-11, -1.3, 20, 2.6);
 
       ctx.fillStyle = '#e8dfd5';
-      ctx.beginPath();
-      ctx.moveTo(-12, -1.5); ctx.lineTo(-7, -5.5); ctx.lineTo(-5, -1.5);
-      ctx.closePath(); ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(-12, 1.5); ctx.lineTo(-7, 5.5); ctx.lineTo(-5, 1.5);
-      ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-12, -1.5); ctx.lineTo(-7, -5.5); ctx.lineTo(-5, -1.5); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-12, 1.5); ctx.lineTo(-7, 5.5); ctx.lineTo(-5, 1.5); ctx.closePath(); ctx.fill();
 
       ctx.fillStyle = '#8f9ba3';
       ctx.strokeStyle = '#22272b';
-      ctx.beginPath();
-      ctx.moveTo(7, -4.2);
-      ctx.lineTo(13.5, 0);
-      ctx.lineTo(7, 4.2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(7, -4.2); ctx.lineTo(13.5, 0); ctx.lineTo(7, 4.2); ctx.closePath();
+      ctx.fill(); ctx.stroke();
       break;
     }
 
@@ -157,26 +276,16 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       ctx.rotate(-0.45);
       ctx.strokeStyle = '#d9cbbd';
       ctx.lineWidth = 1.3;
-      ctx.beginPath();
-      ctx.moveTo(-3, -12);
-      ctx.lineTo(-7, 0);
-      ctx.lineTo(-3, 12);
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-3, -12); ctx.lineTo(-7, 0); ctx.lineTo(-3, 12); ctx.stroke();
 
       ctx.strokeStyle = '#331c0b';
       ctx.lineWidth = 5;
       ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-3, -12);
-      ctx.quadraticCurveTo(11, 0, -3, 12);
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-3, -12); ctx.quadraticCurveTo(11, 0, -3, 12); ctx.stroke();
 
       ctx.strokeStyle = '#9e6532';
       ctx.lineWidth = 2.8;
-      ctx.beginPath();
-      ctx.moveTo(-3, -12);
-      ctx.quadraticCurveTo(11, 0, -3, 12);
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-3, -12); ctx.quadraticCurveTo(11, 0, -3, 12); ctx.stroke();
 
       ctx.fillStyle = '#485460';
       ctx.fillRect(2, -2.5, 3.5, 5);
@@ -184,98 +293,59 @@ export function drawItemSprite(ctx, itemId, size = 32) {
     }
 
     case 'torch': {
-      // Torche en bois droite et propre
       ctx.fillStyle = '#6e421f';
       ctx.strokeStyle = '#291509';
       ctx.lineWidth = 1.5;
       roundRect(ctx, -2.6, -2, 5.2, 15, 1.5);
-      ctx.fill();
-      ctx.stroke();
+      ctx.fill(); ctx.stroke();
 
       ctx.fillStyle = '#4a4e52';
       ctx.fillRect(-3.6, -4.5, 7.2, 3.5);
 
       ctx.fillStyle = '#e85d1a';
       ctx.beginPath();
-      ctx.moveTo(0, -14.5);
-      ctx.quadraticCurveTo(6.5, -8, 4, -3.5);
-      ctx.quadraticCurveTo(0, -1.5, -4, -3.5);
-      ctx.quadraticCurveTo(-6.5, -8, 0, -14.5);
+      ctx.moveTo(0, -14.5); ctx.quadraticCurveTo(6.5, -8, 4, -3.5);
+      ctx.quadraticCurveTo(0, -1.5, -4, -3.5); ctx.quadraticCurveTo(-6.5, -8, 0, -14.5);
       ctx.fill();
 
       ctx.fillStyle = '#ffd15c';
       ctx.beginPath();
-      ctx.moveTo(0, -10.5);
-      ctx.quadraticCurveTo(3.2, -7, 2, -4);
-      ctx.quadraticCurveTo(0, -3, -2, -4);
-      ctx.quadraticCurveTo(-3.2, -7, 0, -10.5);
+      ctx.moveTo(0, -10.5); ctx.quadraticCurveTo(3.2, -7, 2, -4);
+      ctx.quadraticCurveTo(0, -3, -2, -4); ctx.quadraticCurveTo(-3.2, -7, 0, -10.5);
       ctx.fill();
       break;
     }
 
     case 'bone_torch': {
-      // Grande torche en bois ornee d'os tranchants en bas pour la planter dans la terre
-      // Manche en bois robuste
       ctx.fillStyle = '#6e421f';
       ctx.strokeStyle = '#291509';
       ctx.lineWidth = 1.5;
       roundRect(ctx, -2.8, -4, 5.6, 15, 1.5);
-      ctx.fill();
-      ctx.stroke();
+      ctx.fill(); ctx.stroke();
 
-      // Os tranchants plantes / fixes tout en bas en pointe
       ctx.fillStyle = '#ede5d5';
       ctx.strokeStyle = '#332c24';
       ctx.lineWidth = 1.2;
 
-      // Pointe osseuse centrale vers le bas
-      ctx.beginPath();
-      ctx.moveTo(-2.2, 8);
-      ctx.lineTo(2.2, 8);
-      ctx.lineTo(0, 15);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-2.2, 8); ctx.lineTo(2.2, 8); ctx.lineTo(0, 15); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-3, 3); ctx.lineTo(-7.5, 11.5); ctx.lineTo(-1.5, 9.5); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(3, 3); ctx.lineTo(7.5, 11.5); ctx.lineTo(1.5, 9.5); ctx.closePath(); ctx.fill(); ctx.stroke();
 
-      // Os tranchant gauche incline
-      ctx.beginPath();
-      ctx.moveTo(-3, 3);
-      ctx.lineTo(-7.5, 11.5);
-      ctx.lineTo(-1.5, 9.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Os tranchant droit incline
-      ctx.beginPath();
-      ctx.moveTo(3, 3);
-      ctx.lineTo(7.5, 11.5);
-      ctx.lineTo(1.5, 9.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Ligatures cuir qui attachent les os sur le bois
       ctx.fillStyle = '#9e5324';
       ctx.fillRect(-3.6, 4.5, 7.2, 2.6);
       ctx.fillStyle = '#4a4e52';
       ctx.fillRect(-3.8, -5.5, 7.6, 3.2);
 
-      // Grande flamme vive au sommet
       ctx.fillStyle = '#e85d1a';
       ctx.beginPath();
-      ctx.moveTo(0, -15);
-      ctx.quadraticCurveTo(7.2, -9, 4.5, -4);
-      ctx.quadraticCurveTo(0, -2, -4.5, -4);
-      ctx.quadraticCurveTo(-7.2, -9, 0, -15);
+      ctx.moveTo(0, -15); ctx.quadraticCurveTo(7.2, -9, 4.5, -4);
+      ctx.quadraticCurveTo(0, -2, -4.5, -4); ctx.quadraticCurveTo(-7.2, -9, 0, -15);
       ctx.fill();
 
       ctx.fillStyle = '#ffd666';
       ctx.beginPath();
-      ctx.moveTo(0, -11);
-      ctx.quadraticCurveTo(3.5, -7.5, 2.2, -4.5);
-      ctx.quadraticCurveTo(0, -3.5, -2.2, -4.5);
-      ctx.quadraticCurveTo(-3.5, -7.5, 0, -11);
+      ctx.moveTo(0, -11); ctx.quadraticCurveTo(3.5, -7.5, 2.2, -4.5);
+      ctx.quadraticCurveTo(0, -3.5, -2.2, -4.5); ctx.quadraticCurveTo(-3.5, -7.5, 0, -11);
       ctx.fill();
       break;
     }
@@ -285,8 +355,7 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       ctx.strokeStyle = '#202426';
       ctx.lineWidth = 1.6;
       roundRect(ctx, -11, -11, 22, 22, 3);
-      ctx.fill();
-      ctx.stroke();
+      ctx.fill(); ctx.stroke();
 
       ctx.fillStyle = '#7b868f';
       ctx.fillRect(-8.5, -8.5, 17, 17);
@@ -295,9 +364,7 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       ctx.fillRect(-7, -5, 5, 5);
       ctx.fillRect(2, -5, 5, 5);
       ctx.fillStyle = '#f5a649';
-      ctx.beginPath();
-      ctx.arc(0, 4, 3.6, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 4, 3.6, 0, Math.PI * 2); ctx.fill();
       break;
     }
 
@@ -305,28 +372,14 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       ctx.fillStyle = '#2e7d32';
       ctx.strokeStyle = '#173d19';
       ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.ellipse(-4, -7, 6, 3.2, -0.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.ellipse(4, -7, 6, 3.2, 0.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(-4, -7, 6, 3.2, -0.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(4, -7, 6, 3.2, 0.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-      const berries = [[-5, 2], [5, 2], [0, 6], [0, -1]];
-      for (const [bx, by] of berries) {
-        ctx.fillStyle = '#c0392b';
-        ctx.strokeStyle = '#591610';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.arc(bx, by, 4.6, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+      for (const [bx, by] of [[-5, 2], [5, 2], [0, 6], [0, -1]]) {
+        ctx.fillStyle = '#c0392b'; ctx.strokeStyle = '#591610'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(bx, by, 4.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#ff8a7a';
-        ctx.beginPath();
-        ctx.arc(bx - 1.5, by - 1.5, 1.3, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(bx - 1.5, by - 1.5, 1.3, 0, Math.PI * 2); ctx.fill();
       }
       break;
     }
@@ -337,31 +390,18 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       const isStone = itemId === 'stone_axe';
       const isFlint = itemId === 'flint_axe';
       ctx.rotate(-0.65);
-      ctx.fillStyle = '#7d502b';
-      ctx.strokeStyle = '#331d0c';
-      ctx.lineWidth = 1.5;
-      roundRect(ctx, -13, -2, 23, 4.2, 1.5);
-      ctx.fill();
-      ctx.stroke();
+      ctx.fillStyle = '#7d502b'; ctx.strokeStyle = '#331d0c'; ctx.lineWidth = 1.5;
+      roundRect(ctx, -13, -2, 23, 4.2, 1.5); ctx.fill(); ctx.stroke();
 
       ctx.fillStyle = isFlint ? '#3c4752' : isStone ? '#95a3ad' : '#b57f48';
       ctx.strokeStyle = isFlint ? '#14181c' : isStone ? '#2b3136' : '#4a2e13';
       ctx.beginPath();
-      ctx.moveTo(4, -2);
-      ctx.lineTo(11, -9);
-      ctx.quadraticCurveTo(14.5, -1, 10, 7);
-      ctx.lineTo(3, 2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      ctx.moveTo(4, -2); ctx.lineTo(11, -9); ctx.quadraticCurveTo(14.5, -1, 10, 7); ctx.lineTo(3, 2);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
 
       ctx.strokeStyle = isFlint ? '#dfe6e9' : isStone ? '#e6eef5' : '#e0b37d';
       ctx.lineWidth = 1.3;
-      ctx.beginPath();
-      ctx.moveTo(10.5, -7.5);
-      ctx.quadraticCurveTo(13.2, -1, 9.5, 5.5);
-      ctx.stroke();
-
+      ctx.beginPath(); ctx.moveTo(10.5, -7.5); ctx.quadraticCurveTo(13.2, -1, 9.5, 5.5); ctx.stroke();
       ctx.fillStyle = isFlint ? '#d98a36' : '#c97a36';
       ctx.fillRect(3, -2.5, 3, 5.2);
       break;
@@ -373,34 +413,21 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       const isStone = itemId === 'stone_pick';
       const isFlint = itemId === 'flint_pick';
       ctx.rotate(-0.65);
-      ctx.fillStyle = '#7d502b';
-      ctx.strokeStyle = '#331d0c';
-      ctx.lineWidth = 1.5;
-      roundRect(ctx, -13, -2, 22, 4, 1.5);
-      ctx.fill();
-      ctx.stroke();
+      ctx.fillStyle = '#7d502b'; ctx.strokeStyle = '#331d0c'; ctx.lineWidth = 1.5;
+      roundRect(ctx, -13, -2, 22, 4, 1.5); ctx.fill(); ctx.stroke();
 
       ctx.fillStyle = isFlint ? '#3c4752' : isStone ? '#8f9ba3' : '#b57f48';
       ctx.strokeStyle = isFlint ? '#14181c' : isStone ? '#262b2e' : '#4a2e13';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(5, -12.5);
-      ctx.quadraticCurveTo(12.5, 0, 5, 12.5);
-      ctx.lineTo(2, 10);
-      ctx.quadraticCurveTo(7.5, 0, 2, -10);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      ctx.moveTo(5, -12.5); ctx.quadraticCurveTo(12.5, 0, 5, 12.5);
+      ctx.lineTo(2, 10); ctx.quadraticCurveTo(7.5, 0, 2, -10);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
 
       if (isFlint) {
-        ctx.strokeStyle = '#dfe6e9';
-        ctx.lineWidth = 1.1;
-        ctx.beginPath();
-        ctx.moveTo(5.5, -11);
-        ctx.quadraticCurveTo(11, 0, 5.5, 11);
-        ctx.stroke();
+        ctx.strokeStyle = '#dfe6e9'; ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.moveTo(5.5, -11); ctx.quadraticCurveTo(11, 0, 5.5, 11); ctx.stroke();
       }
-
       ctx.fillStyle = isFlint ? '#d98a36' : '#c97a36';
       ctx.fillRect(4.5, -2.5, 3.2, 5);
       break;
@@ -410,150 +437,78 @@ export function drawItemSprite(ctx, itemId, size = 32) {
     case 'stone_sword': {
       const isStone = itemId === 'stone_sword';
       ctx.rotate(-0.7);
-      ctx.fillStyle = '#6e4123';
-      ctx.strokeStyle = '#291509';
-      ctx.lineWidth = 1.4;
-      ctx.fillRect(-13, -2, 7, 4);
-      ctx.strokeRect(-13, -2, 7, 4);
+      ctx.fillStyle = '#6e4123'; ctx.strokeStyle = '#291509'; ctx.lineWidth = 1.4;
+      ctx.fillRect(-13, -2, 7, 4); ctx.strokeRect(-13, -2, 7, 4);
 
       ctx.fillStyle = isStone ? '#b88844' : '#8a5a2b';
-      ctx.fillRect(-6, -6.5, 3.2, 13);
-      ctx.strokeRect(-6, -6.5, 3.2, 13);
+      ctx.fillRect(-6, -6.5, 3.2, 13); ctx.strokeRect(-6, -6.5, 3.2, 13);
 
       ctx.fillStyle = isStone ? '#b4c0c9' : '#c48f56';
       ctx.strokeStyle = isStone ? '#2c3338' : '#4a2e13';
       ctx.beginPath();
-      ctx.moveTo(-2.8, -3.5);
-      ctx.lineTo(9.5, -2.6);
-      ctx.lineTo(14, 0);
-      ctx.lineTo(9.5, 2.6);
-      ctx.lineTo(-2.8, 3.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      ctx.moveTo(-2.8, -3.5); ctx.lineTo(9.5, -2.6); ctx.lineTo(14, 0); ctx.lineTo(9.5, 2.6); ctx.lineTo(-2.8, 3.5);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
 
       ctx.strokeStyle = isStone ? '#edf4fa' : '#e8be8c';
       ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(-1, 0);
-      ctx.lineTo(11, 0);
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-1, 0); ctx.lineTo(11, 0); ctx.stroke();
       break;
     }
 
     case 'flint_dagger': {
       ctx.rotate(-0.72);
-      ctx.fillStyle = '#5c361a';
-      ctx.strokeStyle = '#241206';
-      ctx.lineWidth = 1.4;
-      roundRect(ctx, -11, -2.2, 7, 4.4, 1.5);
-      ctx.fill();
-      ctx.stroke();
+      ctx.fillStyle = '#5c361a'; ctx.strokeStyle = '#241206'; ctx.lineWidth = 1.4;
+      roundRect(ctx, -11, -2.2, 7, 4.4, 1.5); ctx.fill(); ctx.stroke();
 
-      ctx.fillStyle = '#d98a36';
-      ctx.fillRect(-4.5, -3.5, 3, 7);
+      ctx.fillStyle = '#d98a36'; ctx.fillRect(-4.5, -3.5, 3, 7);
 
-      ctx.fillStyle = '#3f4a54';
-      ctx.strokeStyle = '#15191c';
+      ctx.fillStyle = '#3f4a54'; ctx.strokeStyle = '#15191c';
       ctx.beginPath();
-      ctx.moveTo(-1.5, -3.8);
-      ctx.lineTo(5, -2.8);
-      ctx.lineTo(12.5, 0);
-      ctx.lineTo(5, 2.8);
-      ctx.lineTo(-1.5, 3.8);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      ctx.moveTo(-1.5, -3.8); ctx.lineTo(5, -2.8); ctx.lineTo(12.5, 0); ctx.lineTo(5, 2.8); ctx.lineTo(-1.5, 3.8);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
 
-      ctx.strokeStyle = '#dfe6e9';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(0, -1.6);
-      ctx.lineTo(10.5, -0.3);
-      ctx.stroke();
+      ctx.strokeStyle = '#dfe6e9'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(0, -1.6); ctx.lineTo(10.5, -0.3); ctx.stroke();
       break;
     }
 
     case 'workbench': {
-      ctx.fillStyle = '#734822';
-      ctx.strokeStyle = '#291608';
-      ctx.lineWidth = 1.6;
-      roundRect(ctx, -11, -11, 22, 22, 2);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#b07b46';
-      ctx.fillRect(-9, -9, 18, 18);
-
-      ctx.strokeStyle = '#593718';
-      ctx.lineWidth = 1.1;
-      ctx.strokeRect(-6, -6, 12, 12);
-      ctx.beginPath();
-      ctx.moveTo(0, -6); ctx.lineTo(0, 6);
-      ctx.moveTo(-6, 0); ctx.lineTo(6, 0);
-      ctx.stroke();
-
-      ctx.fillStyle = '#8b99a3';
-      ctx.fillRect(4, -9, 4, 2.5);
+      ctx.fillStyle = '#734822'; ctx.strokeStyle = '#291608'; ctx.lineWidth = 1.6;
+      roundRect(ctx, -11, -11, 22, 22, 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#b07b46'; ctx.fillRect(-9, -9, 18, 18);
+      ctx.strokeStyle = '#593718'; ctx.lineWidth = 1.1; ctx.strokeRect(-6, -6, 12, 12);
+      ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(0, 6); ctx.moveTo(-6, 0); ctx.lineTo(6, 0); ctx.stroke();
+      ctx.fillStyle = '#8b99a3'; ctx.fillRect(4, -9, 4, 2.5);
       break;
     }
 
     case 'bed': {
-      ctx.fillStyle = '#5e3819';
-      ctx.strokeStyle = '#241206';
-      ctx.lineWidth = 1.6;
-      roundRect(ctx, -9, -12, 18, 24, 2);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#efe5d8';
-      roundRect(ctx, -7, -10, 14, 6, 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#b8382c';
-      ctx.fillRect(-7, -3, 14, 13);
-      ctx.fillStyle = '#d95345';
-      ctx.fillRect(-7, -3, 14, 3);
+      ctx.fillStyle = '#5e3819'; ctx.strokeStyle = '#241206'; ctx.lineWidth = 1.6;
+      roundRect(ctx, -9, -12, 18, 24, 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#efe5d8'; roundRect(ctx, -7, -10, 14, 6, 2); ctx.fill();
+      ctx.fillStyle = '#b8382c'; ctx.fillRect(-7, -3, 14, 13);
+      ctx.fillStyle = '#d95345'; ctx.fillRect(-7, -3, 14, 3);
       break;
     }
 
     case 'wood_wall': {
-      ctx.fillStyle = '#5c3a1a';
-      ctx.strokeStyle = '#261608';
-      ctx.lineWidth = 1.6;
-      roundRect(ctx, -11, -10, 22, 20, 2);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#7d5027';
-      ctx.fillRect(-9, -8, 18, 7);
-      ctx.fillRect(-9, 1, 18, 7);
-
+      ctx.fillStyle = '#5c3a1a'; ctx.strokeStyle = '#261608'; ctx.lineWidth = 1.6;
+      roundRect(ctx, -11, -10, 22, 20, 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#7d5027'; ctx.fillRect(-9, -8, 18, 7); ctx.fillRect(-9, 1, 18, 7);
       ctx.fillStyle = '#3b240f';
-      ctx.fillRect(-6, -5.5, 2, 2);
-      ctx.fillRect(4, -5.5, 2, 2);
-      ctx.fillRect(-6, 3.5, 2, 2);
-      ctx.fillRect(4, 3.5, 2, 2);
+      ctx.fillRect(-6, -5.5, 2, 2); ctx.fillRect(4, -5.5, 2, 2);
+      ctx.fillRect(-6, 3.5, 2, 2); ctx.fillRect(4, 3.5, 2, 2);
       break;
     }
 
     case 'stone_wall': {
-      ctx.fillStyle = '#4e565c';
-      ctx.strokeStyle = '#202426';
-      ctx.lineWidth = 1.6;
-      roundRect(ctx, -11, -10, 22, 20, 2);
-      ctx.fill();
-      ctx.stroke();
-
+      ctx.fillStyle = '#4e565c'; ctx.strokeStyle = '#202426'; ctx.lineWidth = 1.6;
+      roundRect(ctx, -11, -10, 22, 20, 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#7b858d';
-      ctx.fillRect(-9, -8, 8, 7);
-      ctx.fillRect(1, -8, 8, 7);
-      ctx.fillRect(-9, 1, 5, 7);
-      ctx.fillRect(-2, 1, 11, 7);
-
+      ctx.fillRect(-9, -8, 8, 7); ctx.fillRect(1, -8, 8, 7);
+      ctx.fillRect(-9, 1, 5, 7); ctx.fillRect(-2, 1, 11, 7);
       ctx.fillStyle = '#9aa5ad';
-      ctx.fillRect(-9, -8, 8, 2);
-      ctx.fillRect(1, -8, 8, 2);
+      ctx.fillRect(-9, -8, 8, 2); ctx.fillRect(1, -8, 8, 2);
       break;
     }
 
@@ -563,133 +518,69 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       ctx.fillStyle = isStone ? '#667078' : '#6e431f';
       ctx.strokeStyle = isStone ? '#23272b' : '#261608';
       ctx.lineWidth = 1.6;
-      roundRect(ctx, -8, -12, 16, 24, 2);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.strokeStyle = isStone ? '#42494f' : '#4a2b12';
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.moveTo(-2.5, -11); ctx.lineTo(-2.5, 11);
-      ctx.moveTo(2.5, -11); ctx.lineTo(2.5, 11);
-      ctx.stroke();
-
+      roundRect(ctx, -8, -12, 16, 24, 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = isStone ? '#42494f' : '#4a2b12'; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(-2.5, -11); ctx.lineTo(-2.5, 11); ctx.moveTo(2.5, -11); ctx.lineTo(2.5, 11); ctx.stroke();
       ctx.fillStyle = isStone ? '#2d3338' : '#3a4045';
-      ctx.fillRect(-7.5, -7, 15, 2.5);
-      ctx.fillRect(-7.5, 5, 15, 2.5);
-
+      ctx.fillRect(-7.5, -7, 15, 2.5); ctx.fillRect(-7.5, 5, 15, 2.5);
       ctx.fillStyle = isStone ? '#cfd8e3' : '#f2c15a';
-      ctx.beginPath();
-      ctx.arc(4.5, 0, 2, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(4.5, 0, 2, 0, Math.PI * 2); ctx.fill();
       break;
     }
 
     case 'wood_floor': {
-      ctx.fillStyle = '#8f6034';
-      ctx.strokeStyle = '#3b2410';
-      ctx.lineWidth = 1.5;
-      roundRect(ctx, -11, -11, 22, 22, 2);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.strokeStyle = '#5c3a1a';
-      ctx.lineWidth = 1.2;
+      ctx.fillStyle = '#8f6034'; ctx.strokeStyle = '#3b2410'; ctx.lineWidth = 1.5;
+      roundRect(ctx, -11, -11, 22, 22, 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#5c3a1a'; ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.moveTo(-11, -4); ctx.lineTo(11, -4);
-      ctx.moveTo(-11, 4); ctx.lineTo(11, 4);
-      ctx.moveTo(-2, -11); ctx.lineTo(-2, -4);
-      ctx.moveTo(4, -4); ctx.lineTo(4, 4);
-      ctx.moveTo(-3, 4); ctx.lineTo(-3, 11);
+      ctx.moveTo(-11, -4); ctx.lineTo(11, -4); ctx.moveTo(-11, 4); ctx.lineTo(11, 4);
+      ctx.moveTo(-2, -11); ctx.lineTo(-2, -4); ctx.moveTo(4, -4); ctx.lineTo(4, 4); ctx.moveTo(-3, 4); ctx.lineTo(-3, 11);
       ctx.stroke();
       break;
     }
 
     case 'stone_floor': {
-      ctx.fillStyle = '#6c757d';
-      ctx.strokeStyle = '#2c3136';
-      ctx.lineWidth = 1.5;
-      roundRect(ctx, -11, -11, 22, 22, 2);
-      ctx.fill();
-      ctx.stroke();
-
+      ctx.fillStyle = '#6c757d'; ctx.strokeStyle = '#2c3136'; ctx.lineWidth = 1.5;
+      roundRect(ctx, -11, -11, 22, 22, 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#858f98';
-      ctx.fillRect(-9, -9, 8, 8);
-      ctx.fillRect(1, -9, 8, 8);
-      ctx.fillRect(-9, 1, 8, 8);
-      ctx.fillRect(1, 1, 8, 8);
+      ctx.fillRect(-9, -9, 8, 8); ctx.fillRect(1, -9, 8, 8);
+      ctx.fillRect(-9, 1, 8, 8); ctx.fillRect(1, 1, 8, 8);
       break;
     }
 
     case 'wood_roof': {
-      ctx.fillStyle = '#753b1e';
-      ctx.strokeStyle = '#2e1408';
-      ctx.lineWidth = 1.6;
-      roundRect(ctx, -11, -11, 22, 22, 2);
-      ctx.fill();
-      ctx.stroke();
-
+      ctx.fillStyle = '#753b1e'; ctx.strokeStyle = '#2e1408'; ctx.lineWidth = 1.6;
+      roundRect(ctx, -11, -11, 22, 22, 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#944e2b';
-      ctx.fillRect(-9, -9, 18, 5);
-      ctx.fillRect(-9, -2, 18, 5);
-      ctx.fillRect(-9, 5, 18, 4);
-
-      ctx.strokeStyle = '#47200e';
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.moveTo(-11, -3); ctx.lineTo(11, -3);
-      ctx.moveTo(-11, 4); ctx.lineTo(11, 4);
-      ctx.stroke();
+      ctx.fillRect(-9, -9, 18, 5); ctx.fillRect(-9, -2, 18, 5); ctx.fillRect(-9, 5, 18, 4);
+      ctx.strokeStyle = '#47200e'; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(-11, -3); ctx.lineTo(11, -3); ctx.moveTo(-11, 4); ctx.lineTo(11, 4); ctx.stroke();
       break;
     }
 
     case 'stone_roof': {
-      ctx.fillStyle = '#4c545c';
-      ctx.strokeStyle = '#1e2226';
-      ctx.lineWidth = 1.6;
-      roundRect(ctx, -11, -11, 22, 22, 2);
-      ctx.fill();
-      ctx.stroke();
-
+      ctx.fillStyle = '#4c545c'; ctx.strokeStyle = '#1e2226'; ctx.lineWidth = 1.6;
+      roundRect(ctx, -11, -11, 22, 22, 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#68737d';
-      ctx.fillRect(-9, -9, 18, 5);
-      ctx.fillRect(-9, -2, 18, 5);
-      ctx.fillRect(-9, 5, 18, 4);
-
-      ctx.strokeStyle = '#2e343a';
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.moveTo(-11, -3); ctx.lineTo(11, -3);
-      ctx.moveTo(-11, 4); ctx.lineTo(11, 4);
-      ctx.stroke();
+      ctx.fillRect(-9, -9, 18, 5); ctx.fillRect(-9, -2, 18, 5); ctx.fillRect(-9, 5, 18, 4);
+      ctx.strokeStyle = '#2e343a'; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(-11, -3); ctx.lineTo(11, -3); ctx.moveTo(-11, 4); ctx.lineTo(11, 4); ctx.stroke();
       break;
     }
 
     case 'campfire': {
-      ctx.fillStyle = '#6c767d';
-      ctx.strokeStyle = '#282d30';
-      ctx.lineWidth = 1.1;
+      ctx.fillStyle = '#6c767d'; ctx.strokeStyle = '#282d30'; ctx.lineWidth = 1.1;
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2;
-        ctx.beginPath();
-        ctx.arc(Math.cos(a) * 9.5, Math.sin(a) * 9.5 + 2, 3.2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        ctx.beginPath(); ctx.arc(Math.cos(a) * 9.5, Math.sin(a) * 9.5 + 2, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
       ctx.fillStyle = '#e86420';
       ctx.beginPath();
-      ctx.moveTo(0, -11);
-      ctx.quadraticCurveTo(8, -2, 5, 5);
-      ctx.quadraticCurveTo(0, 8, -5, 5);
-      ctx.quadraticCurveTo(-8, -2, 0, -11);
+      ctx.moveTo(0, -11); ctx.quadraticCurveTo(8, -2, 5, 5); ctx.quadraticCurveTo(0, 8, -5, 5); ctx.quadraticCurveTo(-8, -2, 0, -11);
       ctx.fill();
-
       ctx.fillStyle = '#ffd15c';
       ctx.beginPath();
-      ctx.moveTo(0, -6);
-      ctx.quadraticCurveTo(4, 0, 2.5, 4);
-      ctx.quadraticCurveTo(0, 6, -2.5, 4);
-      ctx.quadraticCurveTo(-4, 0, 0, -6);
+      ctx.moveTo(0, -6); ctx.quadraticCurveTo(4, 0, 2.5, 4); ctx.quadraticCurveTo(0, 6, -2.5, 4); ctx.quadraticCurveTo(-4, 0, 0, -6);
       ctx.fill();
       break;
     }
@@ -697,39 +588,45 @@ export function drawItemSprite(ctx, itemId, size = 32) {
     case 'canteen_empty':
     case 'canteen_full': {
       const full = itemId === 'canteen_full';
-      ctx.fillStyle = '#c49a6c';
-      ctx.strokeStyle = '#332011';
-      ctx.lineWidth = 1.3;
-      ctx.fillRect(-2.5, -12, 5, 4);
-      ctx.strokeRect(-2.5, -12, 5, 4);
+      ctx.fillStyle = '#c49a6c'; ctx.strokeStyle = '#332011'; ctx.lineWidth = 1.3;
+      ctx.fillRect(-2.5, -12, 5, 4); ctx.strokeRect(-2.5, -12, 5, 4);
 
       ctx.fillStyle = full ? '#784826' : '#63432c';
-      ctx.beginPath();
-      ctx.arc(0, 2, 9.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 2, 9.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-      ctx.strokeStyle = '#3b2210';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.moveTo(-6, -5);
-      ctx.lineTo(6, 9);
-      ctx.stroke();
+      ctx.strokeStyle = '#3b2210'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(-6, -5); ctx.lineTo(6, 9); ctx.stroke();
 
       ctx.fillStyle = full ? '#38a3f1' : '#3a291d';
-      ctx.strokeStyle = '#24170e';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(0, 2, 4.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
+      ctx.strokeStyle = '#24170e'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(0, 2, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       if (full) {
         ctx.fillStyle = '#b3e5fc';
-        ctx.beginPath();
-        ctx.arc(-1.2, 0.8, 1.3, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(-1.2, 0.8, 1.3, 0, Math.PI * 2); ctx.fill();
       }
+      break;
+    }
+
+    case 'big_canteen_0':
+    case 'big_canteen_1':
+    case 'big_canteen_2': {
+      const level = itemId === 'big_canteen_2' ? 2 : itemId === 'big_canteen_1' ? 1 : 0;
+      ctx.fillStyle = '#d9b182'; ctx.strokeStyle = '#2b1608'; ctx.lineWidth = 1.4;
+      ctx.fillRect(-3.2, -13, 6.4, 4.5); ctx.strokeRect(-3.2, -13, 6.4, 4.5);
+
+      // Grande gourde renforcee de cuir + cerclage dore
+      ctx.fillStyle = '#8c4b23';
+      roundRect(ctx, -10.5, -8, 21, 20, 7);
+      ctx.fill(); ctx.stroke();
+
+      ctx.strokeStyle = '#d9963b'; ctx.lineWidth = 1.6;
+      ctx.strokeRect(-9, -4, 18, 12);
+
+      // 2 jauges d'eau
+      ctx.fillStyle = level >= 1 ? '#38a3f1' : '#2e1d13';
+      ctx.beginPath(); ctx.arc(-3.5, 2, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = level >= 2 ? '#38a3f1' : '#2e1d13';
+      ctx.beginPath(); ctx.arc(3.5, 2, 3.2, 0, Math.PI * 2); ctx.fill();
       break;
     }
   }
@@ -746,54 +643,33 @@ export function drawHudIcon(canvas, type) {
   ctx.translate(w / 2, h / 2);
 
   if (type === 'hp') {
-    ctx.fillStyle = '#e0483e';
-    ctx.strokeStyle = '#47100c';
-    ctx.lineWidth = 1.6;
+    ctx.fillStyle = '#e0483e'; ctx.strokeStyle = '#47100c'; ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(0, 7);
     ctx.bezierCurveTo(-9, 1, -9, -7, -4, -7);
     ctx.bezierCurveTo(-1, -7, 0, -4, 0, -4);
     ctx.bezierCurveTo(0, -4, 1, -7, 4, -7);
     ctx.bezierCurveTo(9, -7, 9, 1, 0, 7);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#ff9a8f';
-    ctx.beginPath();
-    ctx.arc(-3.5, -3.5, 1.5, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(-3.5, -3.5, 1.5, 0, Math.PI * 2); ctx.fill();
   } else if (type === 'hunger') {
     ctx.rotate(-0.4);
-    ctx.fillStyle = '#ede0d4';
-    ctx.strokeStyle = '#3d281a';
-    ctx.lineWidth = 1.4;
-    ctx.fillRect(-8, -1.8, 7, 3.6);
-    ctx.strokeRect(-8, -1.8, 7, 3.6);
-
+    ctx.fillStyle = '#ede0d4'; ctx.strokeStyle = '#3d281a'; ctx.lineWidth = 1.4;
+    ctx.fillRect(-8, -1.8, 7, 3.6); ctx.strokeRect(-8, -1.8, 7, 3.6);
     ctx.fillStyle = '#d9842b';
-    ctx.beginPath();
-    ctx.ellipse(2.5, 0, 6.2, 4.8, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(2.5, 0, 6.2, 4.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#f5be6e';
-    ctx.beginPath();
-    ctx.ellipse(1.5, -1.6, 2.8, 1.4, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.ellipse(1.5, -1.6, 2.8, 1.4, 0, 0, Math.PI * 2); ctx.fill();
   } else if (type === 'thirst') {
-    ctx.fillStyle = '#3a9ef0';
-    ctx.strokeStyle = '#113354';
-    ctx.lineWidth = 1.6;
+    ctx.fillStyle = '#3a9ef0'; ctx.strokeStyle = '#113354'; ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(0, -8);
     ctx.bezierCurveTo(6.5, -1, 7, 7, 0, 7.5);
     ctx.bezierCurveTo(-7, 7, -6.5, -1, 0, -8);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#b8e4ff';
-    ctx.beginPath();
-    ctx.ellipse(-2, 1.5, 1.4, 2.5, -0.3, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-2, 1.5, 1.4, 2.5, -0.3, 0, Math.PI * 2); ctx.fill();
   }
 
   ctx.restore();
@@ -810,43 +686,29 @@ export function drawDayNightClock(canvas, timeOfDay) {
 
   const isNight = timeOfDay > 0.54 && timeOfDay < 0.90;
   ctx.fillStyle = isNight ? '#15203b' : '#2d6a9f';
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
 
   ctx.save();
-  ctx.beginPath();
-  ctx.arc(0, 0, r - 1, 0, Math.PI * 2);
-  ctx.clip();
+  ctx.beginPath(); ctx.arc(0, 0, r - 1, 0, Math.PI * 2); ctx.clip();
 
   const angle = timeOfDay * Math.PI * 2 - Math.PI / 2;
   const sx = Math.cos(angle) * (r * 0.55);
   const sy = Math.sin(angle) * (r * 0.55);
 
   ctx.fillStyle = '#ffd15c';
-  ctx.beginPath();
-  ctx.arc(sx, sy, 4.5, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.beginPath(); ctx.arc(sx, sy, 4.5, 0, Math.PI * 2); ctx.fill();
 
   ctx.fillStyle = '#d8e6f5';
-  ctx.beginPath();
-  ctx.arc(-sx, -sy, 4, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.beginPath(); ctx.arc(-sx, -sy, 4, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#15203b';
-  ctx.beginPath();
-  ctx.arc(-sx + 1.8, -sy - 1, 3.2, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.beginPath(); ctx.arc(-sx + 1.8, -sy - 1, 3.2, 0, Math.PI * 2); ctx.fill();
 
   ctx.fillStyle = '#382518';
   ctx.fillRect(-r, 4, r * 2, r);
   ctx.restore();
 
-  ctx.strokeStyle = '#9c744c';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.stroke();
-
+  ctx.strokeStyle = '#9c744c'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
   ctx.restore();
 }
 
@@ -864,50 +726,37 @@ export function drawLogoEmblem(canvas, now) {
   grad.addColorStop(0.55, 'rgba(217, 90, 30, 0.22)');
   grad.addColorStop(1, 'rgba(217, 90, 30, 0)');
   ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.arc(0, -6, 42 * pulse, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.beginPath(); ctx.arc(0, -6, 42 * pulse, 0, Math.PI * 2); ctx.fill();
 
-  ctx.strokeStyle = '#291509';
-  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = '#291509'; ctx.lineWidth = 2.5;
   for (const ang of [-0.38, 0.38]) {
-    ctx.save();
-    ctx.translate(0, 14);
-    ctx.rotate(ang);
+    ctx.save(); ctx.translate(0, 14); ctx.rotate(ang);
     ctx.fillStyle = '#6b4020';
-    roundRect(ctx, -24, -4.5, 48, 9, 3);
-    ctx.fill();
-    ctx.stroke();
+    roundRect(ctx, -24, -4.5, 48, 9, 3); ctx.fill(); ctx.stroke();
     ctx.restore();
   }
 
   const sway = Math.sin(now * 0.007) * 3.5;
-  ctx.fillStyle = '#d94d1a';
-  ctx.strokeStyle = '#3b1206';
-  ctx.lineWidth = 2;
+  ctx.fillStyle = '#d94d1a'; ctx.strokeStyle = '#3b1206'; ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(sway, -34);
   ctx.bezierCurveTo(22, -16, 20, 12, 0, 14);
   ctx.bezierCurveTo(-20, 12, -22, -16, sway, -34);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+  ctx.closePath(); ctx.fill(); ctx.stroke();
 
   ctx.fillStyle = '#f59833';
   ctx.beginPath();
   ctx.moveTo(sway * 0.6, -22);
   ctx.bezierCurveTo(13, -8, 12, 10, 0, 12);
   ctx.bezierCurveTo(-12, 10, -13, -8, sway * 0.6, -22);
-  ctx.closePath();
-  ctx.fill();
+  ctx.closePath(); ctx.fill();
 
   ctx.fillStyle = '#fff0b3';
   ctx.beginPath();
   ctx.moveTo(sway * 0.3, -10);
   ctx.bezierCurveTo(6, -1, 6, 8, 0, 10);
   ctx.bezierCurveTo(-6, 8, -6, -1, sway * 0.3, -10);
-  ctx.closePath();
-  ctx.fill();
+  ctx.closePath(); ctx.fill();
 
   for (let i = 0; i < 4; i++) {
     const phase = ((now * 0.0011 + i * 0.27) % 1);
@@ -918,7 +767,6 @@ export function drawLogoEmblem(canvas, now) {
     ctx.fillRect(ex - 1.5, ey - 1.5, 3, 3);
   }
   ctx.globalAlpha = 1;
-
   ctx.restore();
 }
 
