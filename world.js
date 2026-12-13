@@ -140,7 +140,6 @@ export function createWorld() {
       const bushChance = (tile === 3 ? 0.032 : 0.022) * profile.bushMul;
 
       if (roll < treeChance) {
-        // ~24% des arbres en foret (et ~12% en plaine) sont des Grands Arbres (+5 bois, hache requise)
         const bigChance = tile === 3 ? 0.24 : 0.12;
         objects.push(makeObject(Math.random() < bigChance ? 'big_tree' : 'tree', x, y));
       } else if (roll < treeChance + rockChance) {
@@ -154,12 +153,110 @@ export function createWorld() {
   return {
     seed,
     profileName: profile.name,
+    isBasePlate: false,
     spawnX: spawnGx * TILE_SIZE + TILE_SIZE / 2,
     spawnY: spawnGy * TILE_SIZE + TILE_SIZE / 2,
+    spawnBedId: null,
     tiles,
     decor,
     floors: {},
     roofs: {},
+    objects,
+    corpses: [],
+    mobs: [],
+    projectiles: [],
+    footprints: [],
+    particles: [],
+    slashes: [],
+    floatingTexts: []
+  };
+}
+
+// ==================== BASE PLATE (SANDBOX DE TEST AUTO-MAJ) ====================
+export function createBasePlateWorld() {
+  const tiles = [];
+  const decor = [];
+  const objects = [];
+  const floors = {};
+  const roofs = {};
+
+  const cx = Math.floor(MAP_SIZE / 2);
+  const cy = Math.floor(MAP_SIZE / 2);
+
+  // Terrain plat propre + petit lac de test a l'ouest
+  for (let y = 0; y < MAP_SIZE; y++) {
+    const row = [];
+    const decorRow = [];
+    for (let x = 0; x < MAP_SIZE; x++) {
+      const distEdge = Math.min(x, y, MAP_SIZE - 1 - x, MAP_SIZE - 1 - y);
+      const distLake = Math.hypot(x - (cx - 12), y - cy);
+
+      let tile = 2;
+      if (distEdge < 2 || distLake < 3.6) tile = 0;
+      else if (distEdge === 2 || distLake < 5.3) tile = 1;
+      else tile = 2;
+
+      row.push(tile);
+      decorRow.push(null);
+    }
+    tiles.push(row);
+    decor.push(decorRow);
+  }
+
+  // Grande Villa / Forteresse 100% Pierre au centre (9x9)
+  const half = 4;
+  for (let gy = cy - half; gy <= cy + half; gy++) {
+    for (let gx = cx - half; gx <= cx + half; gx++) {
+      const key = `${gx},${gy}`;
+      floors[key] = { type: 'stone_floor', hp: 300, maxHp: 300 };
+      roofs[key] = { type: 'stone_roof', hp: 300, maxHp: 300 };
+
+      const isBorder = gx === cx - half || gx === cx + half || gy === cy - half || gy === cy + half;
+      if (isBorder) {
+        if (gx === cx && gy === cy + half) {
+          objects.push(makeObject('stone_door', gx, gy));
+        } else {
+          objects.push(makeObject('stone_wall', gx, gy));
+        }
+      }
+    }
+  }
+
+  // Equipement complet a l'interieur de la villa
+  objects.push(makeObject('workbench', cx - 3, cy - 3));
+  objects.push(makeObject('combiner', cx - 1, cy - 3));
+  const bed = makeObject('bed', cx + 3, cy - 3);
+  objects.push(bed);
+  objects.push(makeObject('campfire', cx, cy));
+
+  // Plusieurs Torches en Os a l'interieur
+  objects.push(makeObject('bone_torch', cx - 3, cy + 3));
+  objects.push(makeObject('bone_torch', cx + 3, cy + 3));
+  objects.push(makeObject('bone_torch', cx - 3, cy));
+  objects.push(makeObject('bone_torch', cx + 3, cy));
+
+  // Zones de ressources organisees autour (pour tester haches, pioches, dague, etc.)
+  const testTrees = [[cx + 9, cy - 5], [cx + 11, cy - 3], [cx + 10, cy - 1]];
+  const testBigTrees = [[cx + 12, cy + 2], [cx + 9, cy + 4]];
+  const testRocks = [[cx - 5, cy - 10], [cx - 2, cy - 10], [cx + 1, cy - 10], [cx + 4, cy - 10]];
+  const testBushes = [[cx - 4, cy + 9], [cx - 2, cy + 9], [cx + 2, cy + 9], [cx + 4, cy + 9]];
+
+  for (const [gx, gy] of testTrees) objects.push(makeObject('tree', gx, gy));
+  for (const [gx, gy] of testBigTrees) objects.push(makeObject('big_tree', gx, gy));
+  for (const [gx, gy] of testRocks) objects.push(makeObject('rock', gx, gy));
+  for (const [gx, gy] of testBushes) objects.push(makeObject('bush', gx, gy));
+
+  return {
+    seed: 777007,
+    profileName: 'Base Plate (Test)',
+    isBasePlate: true,
+    spawnX: cx * TILE_SIZE + TILE_SIZE / 2,
+    spawnY: (cy + 2) * TILE_SIZE + TILE_SIZE / 2,
+    spawnBedId: bed.id,
+    tiles,
+    decor,
+    floors,
+    roofs,
     objects,
     corpses: [],
     mobs: [],
@@ -261,7 +358,6 @@ export function findNearestWorkbench(world, px, py, maxDist = 86) {
   return best;
 }
 
-// Touche E : Cadavre, Combineur, Porte (l'Etabli s'ouvre desormais directement avec Tab / I)
 export function findNearestInteractable(world, px, py, maxDist = 74) {
   let best = null;
   let bestDist = maxDist;
@@ -344,7 +440,6 @@ export function getConnectedRoofKeys(world, startGx, startGy) {
   return visited;
 }
 
-// Verifie si la piece sous le toit est entierement fermee (murs + porte fermee) -> reduit fortement la vision exterieure
 export function checkEnclosedIndoors(world, roofKeys) {
   if (!roofKeys || roofKeys.size === 0) return { enclosed: false, interiorKeys: new Set() };
 
@@ -361,7 +456,6 @@ export function checkEnclosedIndoors(world, roofKeys) {
   for (const key of roofKeys) {
     const [gx, gy] = key.split(',').map(Number);
 
-    // Si une porte est directement sous le toit et ouverte -> pas clos
     const selfObj = objByTile.get(key);
     if (selfObj && (selfObj.type === 'wood_door' || selfObj.type === 'stone_door') && selfObj.open) {
       return { enclosed: false, interiorKeys };
@@ -390,7 +484,6 @@ export function checkEnclosedIndoors(world, roofKeys) {
     }
   }
 
-  // Considere clos si au moins 75% du perimetre est ferme et aucune porte n'est ouverte
   const enclosed = boundaryCount > 0 && (walledCount / boundaryCount) >= 0.75;
   return { enclosed, interiorKeys };
 }
@@ -551,7 +644,6 @@ export function findNearbyZombieForRaid(world, skelX, skelY, maxDist = 420) {
   let bestDist = maxDist;
   for (const m of world.mobs) {
     if (m.mobType !== 'zombie' || m.spawnTimer > 0) continue;
-    // Priorite aux zombies qui ne chassent pas encore, mais peut aussi ramener un zombie proche
     const d = Math.hypot(m.x - skelX, m.y - skelY);
     const priority = m.aiState === 'chase' ? d + 180 : d;
     if (d < maxDist && priority < bestDist) {
@@ -562,8 +654,6 @@ export function findNearbyZombieForRaid(world, skelX, skelY, maxDist = 420) {
   return best;
 }
 
-// Spawn actif autour du joueur (et sur la map) avec animation de sortie de terre
-// Squelette : taux de spawn 10% inferieur aux zombies (45% squelette / 55% zombie)
 export function spawnMobAroundPlayer(world, player) {
   for (let tries = 0; tries < 20; tries++) {
     const angle = Math.random() * Math.PI * 2;
@@ -579,7 +669,7 @@ export function spawnMobAroundPlayer(world, player) {
     if (world.roofs[key] || world.floors[key]) continue;
 
     if (!isBlocked(world, x, y, 16)) {
-      const isSkeleton = Math.random() < 0.45; // 45% squelette vs 55% zombie (-10%)
+      const isSkeleton = Math.random() < 0.45;
       world.mobs.push({
         id: nextObjId++,
         mobType: isSkeleton ? 'skeleton' : 'zombie',
@@ -600,6 +690,8 @@ export function spawnMobAroundPlayer(world, player) {
         loseAggroTimer: 0,
         stepDist: 0,
         hurtTimer: 0,
+        burnTimer: 0,
+        burnTickTimer: 0,
         attackCooldown: isSkeleton ? 0.9 : 0,
         spawnTimer: 1.15,
         spawnDuration: 1.15

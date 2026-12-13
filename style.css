@@ -145,7 +145,7 @@ body {
   letter-spacing: 1px;
 }
 
-/* ==================== MODALES ==================== */
+/* ==================== MODALES & SELECTEUR DE SURVIES ==================== */
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -157,9 +157,9 @@ body {
 }
 
 .modal-box {
-  width: 540px;
-  max-width: 92vw;
-  max-height: 84vh;
+  width: 560px;
+  max-width: 94vw;
+  max-height: 85vh;
   display: flex;
   flex-direction: column;
   background: linear-gradient(180deg, #271d17 0%, #1a130f 100%);
@@ -167,6 +167,104 @@ body {
   box-shadow: inset 0 0 0 2px #36251a, 0 16px 40px rgba(0, 0, 0, 0.8);
   border-radius: 8px;
   padding: 18px;
+}
+
+.survivals-box {
+  width: 680px;
+}
+
+.survivals-create-bar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.survivals-create-bar input[type="text"] {
+  flex: 1;
+  background: #17110d;
+  border: 2px solid #4d3728;
+  border-radius: 5px;
+  padding: 8px 11px;
+  color: #f4ebe1;
+  font-size: 13px;
+  outline: none;
+  user-select: text;
+}
+
+.survivals-create-bar input[type="text"]:focus {
+  border-color: #f5a649;
+}
+
+.survivals-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.survival-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #211813;
+  border: 2px solid #473325;
+  border-radius: 7px;
+  padding: 12px 14px;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.survival-card:hover {
+  border-color: #9e7150;
+  background: #2b1f18;
+}
+
+.survival-card.baseplate {
+  border-color: #c77b30;
+  background: linear-gradient(90deg, #2b1f16 0%, #221914 100%);
+}
+
+.survival-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.survival-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.survival-title-row strong {
+  font-size: 15px;
+  color: #fff2de;
+}
+
+.survival-badge {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: #8c3512;
+  color: #ffe29e;
+  border: 1px solid #f5a649;
+}
+
+.survival-meta {
+  font-size: 11px;
+  color: #b5a18f;
+}
+
+.survival-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.hud-btn.danger {
+  background: linear-gradient(180deg, #8a2c22 0%, #5c1a13 100%);
+  border-color: #b54535;
 }
 
 .panel-header {

@@ -1,6 +1,6 @@
-import { TILE_SIZE, MAP_SIZE, ITEMS, RECIPES, PLAYER_STRUCTURES } from './data.js';
+import { GAME_VERSION, TILE_SIZE, MAP_SIZE, ITEMS, RECIPES, PLAYER_STRUCTURES } from './data.js';
 import {
-  createWorld, makeObject, createCorpse, syncNextObjId,
+  createWorld, createBasePlateWorld, makeObject, createCorpse, syncNextObjId,
   getTileAt, isBlocked, isNearWater, findNearestWorkbench,
   findNearestInteractable, findBedAtPoint, hasWallBetween,
   getConnectedRoofKeys, checkEnclosedIndoors, computeZombieFlowField,
@@ -10,16 +10,22 @@ import { drawItemSprite, drawHudIcon, drawDayNightClock, drawLogoEmblem } from '
 import { playSfx, isSoundEnabled, setSoundEnabled } from './audio.js';
 import { renderGame, renderMinimap } from './render.js';
 
-const SAVE_KEY = 'cinder_save_v06';
+const SURVIVALS_DB_KEY = 'cinder_survivals_db';
+const LEGACY_V06_KEY = 'cinder_save_v06';
+const BASEPLATE_ID = 'baseplate_default';
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 
 const mainMenu = document.getElementById('main-menu');
-const btnContinue = document.getElementById('btn-continue');
 const logoCanvas = document.getElementById('logo-canvas');
 const gameUI = document.getElementById('game-ui');
 const lowHpVignette = document.getElementById('low-hp-vignette');
+
+const survivalsModal = document.getElementById('survivals-modal');
+const survivalsListEl = document.getElementById('survivals-list');
+const newSurvivalNameInput = document.getElementById('new-survival-name');
+const importFileInput = document.getElementById('import-file-input');
 
 const settingsModal = document.getElementById('settings-modal');
 const changelogModal = document.getElementById('changelog-modal');
@@ -61,11 +67,15 @@ const tooltipEl = document.getElementById('item-tooltip');
 let mode = 'menu';
 let paused = false;
 let invOpen = false;
-let invStation = 'hand'; // 'hand' | 'workbench' | 'combiner'
+let invStation = 'hand';
 let craftCategory = 'all';
 let pickedSlotIndex = null;
 let activeCorpse = null;
 let showMinimap = true;
+
+let currentSurvivalId = null;
+let currentSurvivalName = '';
+let isCurrentBasePlate = false;
 
 let world, player, camera, dayCount, timeOfDay, isDead, spawnTimer;
 let screenShake = 0;
@@ -80,7 +90,8 @@ let interiorKeys = new Set();
 let enclosedAlpha = 0;
 
 const BASE_ZOOM = 1.48;
-const INDOOR_ZOOM = 1.72;
+const INDOOR_ZOOM = 1.70;
+const INDOOR_NIGHT_ZOOM = 1.94;
 
 const keys = {};
 const mouse = { x: 0, y: 0, down: false };
@@ -103,177 +114,260 @@ function screenToWorld(sx, sy) {
   };
 }
 
-// ==================== SAUVEGARDE AUTO ====================
-function hasSave() {
-  try { return Boolean(localStorage.getItem(SAVE_KEY)); } catch { return false; }
+// ==================== BASE DE SAUVEGARDES PERMANENTE (MES SURVIES) ====================
+function createBasePlateRecord() {
+  const bpWorld = createBasePlateWorld();
+  const slots = Array(24).fill(null);
+  // Hotbar equipee pour tester immediatement toutes les mecaniques de la version
+  slots[0] = { id: 'stone_sword', count: 1 };
+  slots[1] = { id: 'flint_dagger', count: 1 };
+  slots[2] = { id: 'flint_axe', count: 1 };
+  slots[3] = { id: 'flint_pick', count: 1 };
+  slots[4] = { id: 'bow', count: 1 };
+  slots[5] = { id: 'torch', count: 4 };
+  // Sac de test
+  slots[6] = { id: 'arrow', count: 32 };
+  slots[7] = { id: 'berry', count: 16 };
+  slots[8] = { id: 'canteen_full', count: 1 };
+  slots[9] = { id: 'bone_torch', count: 8 };
+  slots[10] = { id: 'wood', count: 32 };
+  slots[11] = { id: 'stone', count: 32 };
+  slots[12] = { id: 'flint', count: 16 };
+  slots[13] = { id: 'bone', count: 16 };
+  slots[14] = { id: 'stone_wall', count: 16 };
+  slots[15] = { id: 'stone_floor', count: 16 };
+
+  return {
+    id: BASEPLATE_ID,
+    name: `Base Plate — Test (v${GAME_VERSION})`,
+    isBasePlate: true,
+    version: GAME_VERSION,
+    updatedAt: Date.now(),
+    dayCount: 1,
+    timeOfDay: 0.08,
+    isDead: false,
+    player: {
+      x: bpWorld.spawnX,
+      y: bpWorld.spawnY,
+      hp: 100,
+      hunger: 100,
+      thirst: 100,
+      slots,
+      selectedSlot: 5,
+      spawnX: bpWorld.spawnX,
+      spawnY: bpWorld.spawnY,
+      spawnBedId: bpWorld.spawnBedId
+    },
+    world: {
+      seed: bpWorld.seed,
+      profileName: bpWorld.profileName,
+      isBasePlate: true,
+      spawnX: bpWorld.spawnX,
+      spawnY: bpWorld.spawnY,
+      tiles: bpWorld.tiles,
+      decor: bpWorld.decor,
+      floors: bpWorld.floors,
+      roofs: bpWorld.roofs,
+      objects: bpWorld.objects,
+      corpses: [],
+      mobs: []
+    }
+  };
 }
 
-function saveGame(showFeedback = false) {
-  if (mode !== 'playing' || !world || !player) return;
+function createNewSurvivalRecord(name) {
+  const w = createWorld();
+  const slots = Array(24).fill(null);
+  slots[0] = { id: 'berry', count: 2 };
+  return {
+    id: 'surv_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
+    name: name || 'Ma Survie',
+    isBasePlate: false,
+    version: GAME_VERSION,
+    updatedAt: Date.now(),
+    dayCount: 1,
+    timeOfDay: 0.08,
+    isDead: false,
+    player: {
+      x: w.spawnX,
+      y: w.spawnY,
+      hp: 100,
+      hunger: 100,
+      thirst: 100,
+      slots,
+      selectedSlot: 0,
+      spawnX: w.spawnX,
+      spawnY: w.spawnY,
+      spawnBedId: null
+    },
+    world: {
+      seed: w.seed,
+      profileName: w.profileName,
+      isBasePlate: false,
+      spawnX: w.spawnX,
+      spawnY: w.spawnY,
+      tiles: w.tiles,
+      decor: w.decor,
+      floors: {},
+      roofs: {},
+      objects: w.objects,
+      corpses: [],
+      mobs: []
+    }
+  };
+}
+
+function readSurvivalsDB() {
+  let db = { basePlateVersion: null, survivals: [] };
   try {
-    const payload = {
-      dayCount,
-      timeOfDay,
-      isDead,
-      player: {
-        x: player.x,
-        y: player.y,
-        hp: player.hp,
-        hunger: player.hunger,
-        thirst: player.thirst,
-        slots: player.slots,
-        selectedSlot: player.selectedSlot,
-        spawnX: player.spawnX,
-        spawnY: player.spawnY,
-        spawnBedId: player.spawnBedId
-      },
-      world: {
-        seed: world.seed,
-        profileName: world.profileName,
-        spawnX: world.spawnX,
-        spawnY: world.spawnY,
-        tiles: world.tiles,
-        decor: world.decor,
-        floors: world.floors,
-        roofs: world.roofs,
-        objects: world.objects,
-        corpses: world.corpses,
-        mobs: world.mobs
+    const raw = localStorage.getItem(SURVIVALS_DB_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.survivals)) db = parsed;
+    }
+  } catch {}
+
+  // Migration automatique d'une ancienne sauvegarde v0.6 si elle existe
+  try {
+    const legacyRaw = localStorage.getItem(LEGACY_V06_KEY);
+    if (legacyRaw) {
+      const leg = JSON.parse(legacyRaw);
+      if (leg && leg.world && leg.player) {
+        db.survivals.push({
+          id: 'surv_migrated_v06_' + Date.now(),
+          name: 'Survie importee (v0.6)',
+          isBasePlate: false,
+          version: GAME_VERSION,
+          updatedAt: Date.now(),
+          dayCount: leg.dayCount || 1,
+          timeOfDay: leg.timeOfDay ?? 0.08,
+          isDead: Boolean(leg.isDead),
+          player: leg.player,
+          world: leg.world
+        });
       }
-    };
-    localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
-    updateContinueButton();
-    if (showFeedback) addFloatingText(player.x, player.y - 28, 'Partie sauvegardee', '#72e69b');
+      localStorage.removeItem(LEGACY_V06_KEY);
+    }
+  } catch {}
+
+  // Verifier / Regenerer automatiquement la Base Plate si la version du jeu a change
+  const bpIdx = db.survivals.findIndex(s => s.id === BASEPLATE_ID);
+  if (db.basePlateVersion !== GAME_VERSION || bpIdx === -1) {
+    const freshBP = createBasePlateRecord();
+    if (bpIdx !== -1) db.survivals.splice(bpIdx, 1);
+    db.survivals.unshift(freshBP);
+    db.basePlateVersion = GAME_VERSION;
+    writeSurvivalsDB(db);
+  } else if (bpIdx > 0) {
+    const [bp] = db.survivals.splice(bpIdx, 1);
+    db.survivals.unshift(bp);
+    writeSurvivalsDB(db);
+  }
+
+  return db;
+}
+
+function writeSurvivalsDB(db) {
+  try {
+    localStorage.setItem(SURVIVALS_DB_KEY, JSON.stringify(db));
   } catch {}
 }
 
-function loadSavedGame() {
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return false;
-    const data = JSON.parse(raw);
-
-    world = {
-      ...data.world,
-      projectiles: [],
-      footprints: [],
-      particles: [],
-      slashes: [],
-      floatingTexts: []
-    };
-    syncNextObjId(world.objects, world.corpses);
-
-    player = {
-      x: data.player.x,
-      y: data.player.y,
-      speed: 175,
-      radius: 14,
-      angle: 0,
-      hp: data.player.hp,
-      maxHp: 100,
-      hunger: data.player.hunger,
-      maxHunger: 100,
-      thirst: data.player.thirst,
-      maxThirst: 100,
-      swingTimer: 0,
-      attackCooldown: 0,
-      hurtTimer: 0,
-      stepDist: 0,
-      stepSide: 1,
-      slots: data.player.slots,
-      selectedSlot: data.player.selectedSlot || 0,
-      spawnX: data.player.spawnX ?? world.spawnX,
-      spawnY: data.player.spawnY ?? world.spawnY,
-      spawnBedId: data.player.spawnBedId ?? null,
-      get heldItemId() {
-        const s = this.slots[this.selectedSlot];
-        return s ? s.id : null;
-      }
-    };
-
-    camera = { x: player.x, y: player.y, zoom: BASE_ZOOM };
-    dayCount = data.dayCount || 1;
-    timeOfDay = data.timeOfDay ?? 0.08;
-    isDead = Boolean(data.isDead);
-    spawnTimer = 2;
-    screenShake = 0;
-    paused = false;
-    invOpen = false;
-    activeCorpse = null;
-    pickedSlotIndex = null;
-    activeRoofKeys = new Set();
-    roofAlpha = 1;
-    interiorKeys = new Set();
-    enclosedAlpha = 0;
-    zombieFlowField = null;
-
-    mode = 'playing';
-    minimapBiome.textContent = world.profileName || 'CARTE';
-    mainMenu.classList.add('hidden');
-    settingsModal.classList.add('hidden');
-    changelogModal.classList.add('hidden');
-    pauseOverlay.classList.add('hidden');
-    invOverlay.classList.add('hidden');
-    corpseOverlay.classList.add('hidden');
-    gameUI.classList.remove('hidden');
-
-    if (isDead) {
-      gameoverStats.textContent = `Vous avez survecu jusqu'au Jour ${dayCount}. Votre equipement repose sur votre cadavre.`;
-      gameoverScreen.classList.remove('hidden');
-    } else {
-      gameoverScreen.classList.add('hidden');
+function saveCurrentSurvival(showFeedback = false) {
+  if (mode !== 'playing' || !world || !player || !currentSurvivalId) return;
+  const db = readSurvivalsDB();
+  const idx = db.survivals.findIndex(s => s.id === currentSurvivalId);
+  const record = {
+    id: currentSurvivalId,
+    name: currentSurvivalName,
+    isBasePlate: isCurrentBasePlate,
+    version: GAME_VERSION,
+    updatedAt: Date.now(),
+    dayCount,
+    timeOfDay,
+    isDead,
+    player: {
+      x: player.x,
+      y: player.y,
+      hp: player.hp,
+      hunger: player.hunger,
+      thirst: player.thirst,
+      slots: player.slots,
+      selectedSlot: player.selectedSlot,
+      spawnX: player.spawnX,
+      spawnY: player.spawnY,
+      spawnBedId: player.spawnBedId
+    },
+    world: {
+      seed: world.seed,
+      profileName: world.profileName,
+      isBasePlate: isCurrentBasePlate,
+      spawnX: world.spawnX,
+      spawnY: world.spawnY,
+      tiles: world.tiles,
+      decor: world.decor,
+      floors: world.floors,
+      roofs: world.roofs,
+      objects: world.objects,
+      corpses: world.corpses,
+      mobs: world.mobs
     }
+  };
 
-    refreshInventoryUI();
-    return true;
-  } catch {
-    return false;
-  }
+  if (idx !== -1) db.survivals[idx] = record;
+  else db.survivals.push(record);
+
+  writeSurvivalsDB(db);
+  if (showFeedback) addFloatingText(player.x, player.y - 28, 'Survie sauvegardee', '#72e69b');
 }
 
-function clearSave() {
-  try { localStorage.removeItem(SAVE_KEY); } catch {}
-  updateContinueButton();
-}
+function launchSurvivalRecord(rec) {
+  currentSurvivalId = rec.id;
+  currentSurvivalName = rec.name;
+  isCurrentBasePlate = Boolean(rec.isBasePlate);
 
-function updateContinueButton() {
-  if (hasSave()) {
-    btnContinue.classList.remove('hidden');
-    document.getElementById('btn-play').classList.remove('primary');
-  } else {
-    btnContinue.classList.add('hidden');
-    document.getElementById('btn-play').classList.add('primary');
-  }
-}
+  // Mise a niveau douce des mobs/objets pour compatibilite entre versions
+  const upgradedMobs = (rec.world.mobs || []).map(m => ({
+    burnTimer: 0,
+    burnTickTimer: 0,
+    spawnTimer: 0,
+    spawnDuration: 1.15,
+    ...m
+  }));
 
-// ==================== INITIALISATION ====================
-function initWorldAndPlayer() {
-  world = createWorld();
-  const slots = Array(24).fill(null);
-  slots[0] = { id: 'berry', count: 2 };
+  world = {
+    ...rec.world,
+    mobs: upgradedMobs,
+    projectiles: [],
+    footprints: [],
+    particles: [],
+    slashes: [],
+    floatingTexts: []
+  };
+  syncNextObjId(world.objects, world.corpses);
 
   player = {
-    x: world.spawnX,
-    y: world.spawnY,
+    x: rec.player.x,
+    y: rec.player.y,
     speed: 175,
     radius: 14,
     angle: 0,
-    hp: 100,
+    hp: rec.player.hp ?? 100,
     maxHp: 100,
-    hunger: 100,
+    hunger: rec.player.hunger ?? 100,
     maxHunger: 100,
-    thirst: 100,
+    thirst: rec.player.thirst ?? 100,
     maxThirst: 100,
     swingTimer: 0,
     attackCooldown: 0,
     hurtTimer: 0,
     stepDist: 0,
     stepSide: 1,
-    slots,
-    selectedSlot: 0,
-    spawnX: world.spawnX,
-    spawnY: world.spawnY,
-    spawnBedId: null,
+    slots: rec.player.slots || Array(24).fill(null),
+    selectedSlot: rec.player.selectedSlot || 0,
+    spawnX: rec.player.spawnX ?? world.spawnX,
+    spawnY: rec.player.spawnY ?? world.spawnY,
+    spawnBedId: rec.player.spawnBedId ?? null,
     get heldItemId() {
       const s = this.slots[this.selectedSlot];
       return s ? s.id : null;
@@ -281,11 +375,11 @@ function initWorldAndPlayer() {
   };
 
   camera = { x: player.x, y: player.y, zoom: BASE_ZOOM };
-  dayCount = 1;
-  timeOfDay = 0.08;
-  spawnTimer = 0;
+  dayCount = rec.dayCount || 1;
+  timeOfDay = rec.timeOfDay ?? 0.08;
+  isDead = Boolean(rec.isDead);
+  spawnTimer = 2;
   screenShake = 0;
-  isDead = false;
   paused = false;
   invOpen = false;
   activeCorpse = null;
@@ -295,29 +389,166 @@ function initWorldAndPlayer() {
   interiorKeys = new Set();
   enclosedAlpha = 0;
   zombieFlowField = null;
-  minimapBiome.textContent = world.profileName || 'CARTE';
 
-  gameoverScreen.classList.add('hidden');
+  mode = 'playing';
+  minimapBiome.textContent = world.profileName || 'CARTE';
+  mainMenu.classList.add('hidden');
+  survivalsModal.classList.add('hidden');
+  settingsModal.classList.add('hidden');
+  changelogModal.classList.add('hidden');
+  pauseOverlay.classList.add('hidden');
   invOverlay.classList.add('hidden');
   corpseOverlay.classList.add('hidden');
-  pauseOverlay.classList.add('hidden');
   lowHpVignette.classList.add('hidden');
+  gameUI.classList.remove('hidden');
+
+  if (isDead) {
+    gameoverStats.textContent = `Vous avez survecu jusqu'au Jour ${dayCount}. Votre equipement repose sur votre cadavre.`;
+    gameoverScreen.classList.remove('hidden');
+  } else {
+    gameoverScreen.classList.add('hidden');
+  }
+
   refreshInventoryUI();
 }
 
-function startNewGame() {
-  clearSave();
-  initWorldAndPlayer();
-  mode = 'playing';
-  mainMenu.classList.add('hidden');
-  settingsModal.classList.add('hidden');
-  changelogModal.classList.add('hidden');
-  gameUI.classList.remove('hidden');
-  saveGame();
+function renderSurvivalsModal() {
+  const db = readSurvivalsDB();
+  survivalsListEl.innerHTML = '';
+
+  for (const rec of db.survivals) {
+    const card = document.createElement('div');
+    card.className = 'survival-card' + (rec.isBasePlate ? ' baseplate' : '');
+
+    const info = document.createElement('div');
+    info.className = 'survival-info';
+
+    const badge = rec.isBasePlate
+      ? `<span class="survival-badge">AUTO v${GAME_VERSION}</span>`
+      : `<span class="survival-badge" style="background:#382a20;border-color:#6b4e38;color:#d4c3b2;">v${rec.version || GAME_VERSION}</span>`;
+
+    const profile = rec.world?.profileName || 'Survie';
+    info.innerHTML = `
+      <div class="survival-title-row">
+        <strong>${rec.name}</strong>
+        ${badge}
+      </div>
+      <div class="survival-meta">Jour ${rec.dayCount || 1} &bull; ${profile}</div>
+    `;
+    card.appendChild(info);
+
+    const actions = document.createElement('div');
+    actions.className = 'survival-actions';
+
+    const playBtn = document.createElement('button');
+    playBtn.className = 'hud-btn';
+    playBtn.textContent = 'JOUER';
+    playBtn.onclick = () => launchSurvivalRecord(rec);
+    actions.appendChild(playBtn);
+
+    if (rec.isBasePlate) {
+      const resetBtn = document.createElement('button');
+      resetBtn.className = 'hud-btn secondary';
+      resetBtn.textContent = 'REINITIALISER';
+      resetBtn.onclick = () => {
+        const fresh = createBasePlateRecord();
+        const curDb = readSurvivalsDB();
+        const idx = curDb.survivals.findIndex(s => s.id === BASEPLATE_ID);
+        if (idx !== -1) curDb.survivals[idx] = fresh;
+        else curDb.survivals.unshift(fresh);
+        writeSurvivalsDB(curDb);
+        renderSurvivalsModal();
+      };
+      actions.appendChild(resetBtn);
+    } else {
+      const expBtn = document.createElement('button');
+      expBtn.className = 'hud-btn secondary';
+      expBtn.textContent = 'EXPORTER';
+      expBtn.onclick = () => exportSurvivalRecord(rec);
+      actions.appendChild(expBtn);
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'hud-btn danger';
+      delBtn.textContent = 'X';
+      delBtn.title = 'Supprimer cette survie';
+      delBtn.onclick = () => {
+        const curDb = readSurvivalsDB();
+        curDb.survivals = curDb.survivals.filter(s => s.id !== rec.id);
+        writeSurvivalsDB(curDb);
+        renderSurvivalsModal();
+      };
+      actions.appendChild(delBtn);
+    }
+
+    card.appendChild(actions);
+    survivalsListEl.appendChild(card);
+  }
+}
+
+function exportSurvivalRecord(rec) {
+  const blob = new Blob([JSON.stringify(rec)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const safeName = (rec.name || 'survie').toLowerCase().replace(/[^a-z0-9_-]+/g, '_');
+  a.href = url;
+  a.download = `cinder-${safeName}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function createAndLaunchNewSurvival() {
+  const db = readSurvivalsDB();
+  const userCount = db.survivals.filter(s => !s.isBasePlate).length;
+  const typed = newSurvivalNameInput.value.trim();
+  const name = typed || `Survie #${userCount + 1}`;
+  newSurvivalNameInput.value = '';
+
+  const rec = createNewSurvivalRecord(name);
+  db.survivals.push(rec);
+  writeSurvivalsDB(db);
+  launchSurvivalRecord(rec);
+}
+
+function handleImportFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const rec = JSON.parse(reader.result);
+      if (!rec || !rec.world || !rec.player || !Array.isArray(rec.world.tiles)) return;
+      rec.id = 'surv_imp_' + Date.now();
+      rec.isBasePlate = false;
+      rec.version = GAME_VERSION;
+      rec.name = (rec.name || 'Survie importee').slice(0, 26);
+      const db = readSurvivalsDB();
+      db.survivals.push(rec);
+      writeSurvivalsDB(db);
+      renderSurvivalsModal();
+    } catch {}
+  };
+  reader.readAsText(file);
+}
+
+// ==================== MENU BACKGROUND & RESPAWN ====================
+function initMenuPreviewWorld() {
+  world = createWorld();
+  player = {
+    x: world.spawnX,
+    y: world.spawnY,
+    angle: 0,
+    slots: Array(24).fill(null),
+    selectedSlot: 0,
+    spawnBedId: null,
+    get heldItemId() { return null; }
+  };
+  camera = { x: world.spawnX, y: world.spawnY, zoom: 1.25 };
+  timeOfDay = 0.08;
 }
 
 function returnToMenu() {
-  if (mode === 'playing') saveGame();
+  if (mode === 'playing') saveCurrentSurvival();
   mode = 'menu';
   paused = false;
   invOpen = false;
@@ -331,7 +562,20 @@ function returnToMenu() {
   pauseOverlay.classList.add('hidden');
   lowHpVignette.classList.add('hidden');
   mainMenu.classList.remove('hidden');
-  updateContinueButton();
+}
+
+function resetCurrentSurvival() {
+  const db = readSurvivalsDB();
+  const fresh = isCurrentBasePlate
+    ? createBasePlateRecord()
+    : createNewSurvivalRecord(currentSurvivalName || 'Survie');
+  if (!isCurrentBasePlate) fresh.id = currentSurvivalId;
+
+  const idx = db.survivals.findIndex(s => s.id === fresh.id);
+  if (idx !== -1) db.survivals[idx] = fresh;
+  else db.survivals.push(fresh);
+  writeSurvivalsDB(db);
+  launchSurvivalRecord(fresh);
 }
 
 function respawnInWorld() {
@@ -376,7 +620,7 @@ function respawnInWorld() {
   lowHpVignette.classList.add('hidden');
   refreshInventoryUI();
   addFloatingText(player.x, player.y - 26, 'Reapparu ! Retrouvez votre cadavre', '#f5c378');
-  saveGame();
+  saveCurrentSurvival();
 }
 
 // ==================== PAUSE & PARAMETRES ====================
@@ -388,7 +632,7 @@ function togglePause() {
   mouse.down = false;
   hideTooltip();
   if (paused) {
-    saveGame();
+    saveCurrentSurvival();
     pauseOverlay.classList.remove('hidden');
   } else {
     pauseOverlay.classList.add('hidden');
@@ -410,7 +654,7 @@ function showTooltip(itemId, x, y) {
 
   let statsHtml = '';
   if (item.type === 'tool') {
-    const speedTxt = item.cooldown <= 0.16 ? 'Tres rapide' : item.cooldown <= 0.28 ? 'Rapide' : 'Normale';
+    const speedTxt = item.cooldown <= 0.18 ? 'Tres rapide' : item.cooldown <= 0.28 ? 'Rapide' : 'Normale';
     statsHtml += `<div class="tt-stat">Puissance : ${item.power} &bull; Vitesse : ${speedTxt}</div>`;
   } else if (item.type === 'food') {
     statsHtml += `<div class="tt-stat">+${item.hunger} Faim &bull; +${item.heal} Vie${item.thirst ? ` &bull; +${item.thirst} Soif` : ''}</div>`;
@@ -675,7 +919,7 @@ function checkCorpseEmpty() {
     const idx = world.corpses.indexOf(activeCorpse);
     if (idx !== -1) world.corpses.splice(idx, 1);
     closeCorpseModal();
-    saveGame();
+    saveCurrentSurvival();
   } else {
     renderCorpseUI();
   }
@@ -894,7 +1138,7 @@ function refreshInventoryUI() {
         addItem(r.output, r.amount);
         playSfx('craft');
         addFloatingText(player.x, player.y - 26, `+${r.amount} ${outItem.name}`, '#f5c378');
-        saveGame();
+        saveCurrentSurvival();
       };
     }
 
@@ -987,7 +1231,11 @@ function performAttack() {
   player.swingTimer = Math.min(0.18, cd * 0.85);
 
   const isDagger = held && held.toolType === 'dagger';
-  const slashColor = (held && held.slashColor) ? held.slashColor : 'rgba(255, 255, 255, 0.55)';
+  const isTorch = held && (held.id === 'torch' || held.id === 'bone_torch');
+  const slashColor = isTorch
+    ? 'rgba(255, 145, 45, 0.85)'
+    : ((held && held.slashColor) ? held.slashColor : 'rgba(255, 255, 255, 0.55)');
+
   world.slashes.push({
     x: player.x,
     y: player.y,
@@ -1011,17 +1259,25 @@ function performAttack() {
       if (hasWallBetween(world, player.x, player.y, mob.x, mob.y)) continue;
 
       let dmg = 10;
-      if (held && (held.toolType === 'sword' || held.toolType === 'dagger')) {
+      if (isTorch) {
+        dmg = 8;
+        mob.burnTimer = 4.2;
+        mob.burnTickTimer = 0.6;
+        playSfx('fire');
+        addParticles(mob.x, mob.y, '#ff9f43', 10, true);
+        addFloatingText(mob.x, mob.y - 34, 'Enflamme !', '#ffb142', true);
+      } else if (held && (held.toolType === 'sword' || held.toolType === 'dagger')) {
         dmg = held.power;
       } else if (held && held.type === 'tool') {
         dmg = 14;
       }
+
       mob.hp -= dmg;
       mob.hurtTimer = 0.14;
       mob.aiState = 'chase';
       mob.loseAggroTimer = 0;
       screenShake = Math.max(screenShake, isDagger ? 0.22 : 0.42);
-      playSfx(mob.mobType === 'skeleton' ? 'bone' : 'hitMob');
+      if (!isTorch) playSfx(mob.mobType === 'skeleton' ? 'bone' : 'hitMob');
 
       const kbDist = isDagger ? 11 : 22;
       const kbAngle = Math.atan2(mob.y - player.y, mob.x - player.x);
@@ -1032,13 +1288,13 @@ function performAttack() {
         mob.y = ny;
       }
       addParticles(mob.x, mob.y, mob.mobType === 'skeleton' ? '#e8e0d0' : '#e74c3c', 7);
-      addFloatingText(mob.x, mob.y - 20, `-${dmg}`, isDagger ? '#ffd166' : '#ff7675');
+      addFloatingText(mob.x, mob.y - 20, `-${dmg}`, isTorch ? '#ff9f43' : (isDagger ? '#ffd166' : '#ff7675'));
       if (mob.hp <= 0) handleMobDeath(mob, i);
       return;
     }
   }
 
-  // 2. Ressources naturelles (constructions protegees : X pour demonter)
+  // 2. Ressources naturelles
   for (let i = world.objects.length - 1; i >= 0; i--) {
     const obj = world.objects[i];
     if (PLAYER_STRUCTURES.has(obj.type)) continue;
@@ -1213,7 +1469,7 @@ function useSelectedItem(allowBedClick = false) {
       playSfx('bed');
       addParticles(bed.x, bed.y, '#f5c378', 10, true);
       addFloatingText(bed.x, bed.y - 26, 'Spawn point ajoute au lit', '#72e69b');
-      saveGame();
+      saveCurrentSurvival();
       return;
     }
   }
@@ -1291,7 +1547,6 @@ function useSelectedItem(allowBedClick = false) {
   }
 }
 
-// Touche E : Cadavre, Combineur, Porte, Eau
 function handleInteractKey() {
   if (isDead || paused || mode !== 'playing') return;
   if (invOpen) { closeInventory(); return; }
@@ -1367,7 +1622,7 @@ function update(dt, now) {
   autosaveTimer += dt;
   if (autosaveTimer >= 10) {
     autosaveTimer = 0;
-    saveGame();
+    saveCurrentSurvival();
   }
 
   timeOfDay += dt / 95;
@@ -1425,10 +1680,11 @@ function update(dt, now) {
   if (player.hurtTimer > 0) player.hurtTimer -= dt;
   if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 2.8);
 
-  // Toit dynamique + vision reduite exterieure si interieur clos + zoom interieur
+  // Toit dynamique + Mode maison close UNIQUEMENT LA NUIT (zoom encore plus proche + mobs exterieurs caches)
   const pgx = Math.floor(player.x / TILE_SIZE);
   const pgy = Math.floor(player.y / TILE_SIZE);
   const underRoof = Boolean(world.roofs[`${pgx},${pgy}`]);
+  let enclosedAtNight = false;
 
   if (underRoof) {
     activeRoofKeys = getConnectedRoofKeys(world, pgx, pgy);
@@ -1436,7 +1692,9 @@ function update(dt, now) {
 
     const enc = checkEnclosedIndoors(world, activeRoofKeys);
     interiorKeys = enc.interiorKeys;
-    if (enc.enclosed) {
+    enclosedAtNight = enc.enclosed && isNight;
+
+    if (enclosedAtNight) {
       enclosedAlpha = Math.min(1, enclosedAlpha + dt * 4.5);
     } else {
       enclosedAlpha = Math.max(0, enclosedAlpha - dt * 5.0);
@@ -1448,7 +1706,7 @@ function update(dt, now) {
     if (enclosedAlpha <= 0.01) interiorKeys = new Set();
   }
 
-  const targetZoom = underRoof ? INDOOR_ZOOM : BASE_ZOOM;
+  const targetZoom = enclosedAtNight ? INDOOR_NIGHT_ZOOM : (underRoof ? INDOOR_ZOOM : BASE_ZOOM);
   camera.zoom += (targetZoom - camera.zoom) * Math.min(1, dt * 5.5);
 
   // Faim, Soif, Vie
@@ -1518,22 +1776,22 @@ function update(dt, now) {
     playSfx('hurt');
     gameoverStats.textContent = `Vous avez survecu jusqu'au Jour ${dayCount}. ${hasLoot ? 'Votre equipement repose sur votre cadavre.' : ''}`;
     gameoverScreen.classList.remove('hidden');
-    saveGame();
+    saveCurrentSurvival();
     return;
   }
 
-  // Objets, braises des feux de camp et torches en os
+  // Objets & braises
   emberTimer -= dt;
   for (const obj of world.objects) {
     if (obj.shakeTimer > 0) obj.shakeTimer = Math.max(0, obj.shakeTimer - dt);
     if ((obj.type === 'campfire' || obj.type === 'bone_torch') && emberTimer <= 0 && Math.random() < 0.45) {
-      const oy = obj.type === 'bone_torch' ? obj.y - 14 : obj.y - 4;
+      const oy = obj.type === 'bone_torch' ? obj.y - 22 : obj.y - 4;
       addParticles(obj.x + (Math.random() - 0.5) * 8, oy, Math.random() < 0.5 ? '#ff9f43' : '#ffd166', 1, true);
     }
   }
   if (emberTimer <= 0) emberTimer = 0.16;
 
-  // ==================== PROJECTILES (FLECHES) ====================
+  // ==================== PROJECTILES ====================
   for (let i = world.projectiles.length - 1; i >= 0; i--) {
     const p = world.projectiles[i];
     p.x += p.vx * dt;
@@ -1541,7 +1799,6 @@ function update(dt, now) {
     p.life -= dt;
 
     let hit = false;
-    // Collision avec murs, portes fermees, arbres, rochers
     for (const obj of world.objects) {
       if (!obj.solid) continue;
       if (Math.hypot(p.x - obj.x, p.y - obj.y) < obj.radius + 4) {
@@ -1583,7 +1840,7 @@ function update(dt, now) {
     if (hit || p.life <= 0) world.projectiles.splice(i, 1);
   }
 
-  // ==================== SPAWN & IA (ZOMBIES + SQUELETTES + RAIDS) ====================
+  // ==================== SPAWN & IA (ZOMBIES + SQUELETTES + FEU) ====================
   if (isNight) {
     spawnTimer -= dt;
     if (spawnTimer <= 0 && world.mobs.length < 10) {
@@ -1613,11 +1870,30 @@ function update(dt, now) {
   const VISION_RANGE = 265;
   const LOSE_RANGE = 430;
 
-  for (const mob of world.mobs) {
+  for (let mIdx = world.mobs.length - 1; mIdx >= 0; mIdx--) {
+    const mob = world.mobs[mIdx];
     if (mob.hurtTimer > 0) mob.hurtTimer -= dt;
     if (mob.attackCooldown > 0) mob.attackCooldown -= dt;
 
-    // Animation de sortie de terre : ne bouge pas encore, projette de la terre
+    // Degats de brulure si enflamme par une torche
+    if (mob.burnTimer > 0) {
+      mob.burnTimer -= dt;
+      mob.burnTickTimer = (mob.burnTickTimer || 0) - dt;
+      if (Math.random() < 0.32) {
+        addParticles(mob.x + (Math.random() - 0.5) * 10, mob.y - 6, Math.random() < 0.5 ? '#ff7b29' : '#ffd166', 1, true);
+      }
+      if (mob.burnTickTimer <= 0) {
+        mob.burnTickTimer = 0.65;
+        mob.hp -= 5;
+        mob.hurtTimer = 0.1;
+        addFloatingText(mob.x, mob.y - 24, '-5', '#ff9f43', true);
+        if (mob.hp <= 0) {
+          handleMobDeath(mob, mIdx);
+          continue;
+        }
+      }
+    }
+
     if (mob.spawnTimer > 0) {
       mob.spawnTimer -= dt;
       if (Math.random() < 0.25) {
@@ -1631,7 +1907,6 @@ function update(dt, now) {
     const distToPlayer = Math.hypot(player.x - mob.x, player.y - mob.y);
     const wallBlocksSight = hasWallBetween(world, mob.x, mob.y, player.x, player.y);
 
-    // Detection visuelle
     if (mob.aiState !== 'chase') {
       if (distToPlayer < VISION_RANGE && !wallBlocksSight) {
         mob.aiState = 'chase';
@@ -1651,7 +1926,6 @@ function update(dt, now) {
     }
 
     if (mob.aiState !== 'chase') {
-      // Errance libre
       mob.wanderTimer = (mob.wanderTimer || 0) - dt;
       if (mob.wanderTimer <= 0) {
         mob.wanderAngle = Math.random() * Math.PI * 2;
@@ -1669,12 +1943,10 @@ function update(dt, now) {
         mob.wanderTimer = 1.2;
       }
     } else if (mob.mobType === 'skeleton') {
-      // ==================== IA SQUELETTE (DISTANCE + STRAFE + RAID ZOMBIE) ====================
       const flow = getFlowDirection(world, zombieFlowField, mob.x, mob.y, player.x, player.y);
       const angToPlayer = Math.atan2(player.y - mob.y, player.x - mob.x);
 
       if (!flow.reachable && wallBlocksSight) {
-        // Joueur enferme -> le squelette va chercher un zombie en le touchant pour le ramener casser la porte
         let ally = mob.raidTargetId ? world.mobs.find(m => m.id === mob.raidTargetId && m.mobType === 'zombie') : null;
         if (!ally) {
           ally = findNearbyZombieForRaid(world, mob.x, mob.y, 440);
@@ -1686,17 +1958,17 @@ function update(dt, now) {
           const angAlly = Math.atan2(ally.y - mob.y, ally.x - mob.x);
           mob.angle = angAlly;
           if (dAlly <= mob.radius + ally.radius + 10) {
-            // Il touche le zombie pour l'alerter et lancer le raid !
             ally.aiState = 'chase';
             ally.loseAggroTimer = 0;
-            addFloatingText(ally.x, ally.y - 24, '!', '#ff9f43');
-            addParticles(ally.x, ally.y, '#ff9f43', 6, true);
+            if (enclosedAlpha < 0.72) {
+              addFloatingText(ally.x, ally.y - 24, '!', '#ff9f43');
+              addParticles(ally.x, ally.y, '#ff9f43', 6, true);
+            }
             mob.raidTargetId = null;
           } else {
             moveMobSmart(mob, angAlly, mob.speed * 1.05 * dt);
           }
         } else {
-          // Attendre en retrait pres de la porte pendant que les zombies la cassent
           const targetStruct = findSiegeTarget(world, mob.x, mob.y, player.x, player.y);
           if (targetStruct) {
             const dStruct = Math.hypot(targetStruct.x - mob.x, targetStruct.y - mob.y);
@@ -1710,7 +1982,6 @@ function update(dt, now) {
           }
         }
       } else {
-        // Combat a distance normal : recule si trop proche, strafe gauche/droite, tire des fleches
         mob.raidTargetId = null;
         mob.angle = angToPlayer;
         mob.strafeTimer = (mob.strafeTimer || 1.5) - dt;
@@ -1720,18 +1991,14 @@ function update(dt, now) {
         }
 
         if (wallBlocksSight) {
-          // Contournement jusqu'a avoir une ligne de tir
           moveMobSmart(mob, flow.angle, mob.speed * dt);
         } else {
           if (distToPlayer < 130) {
-            // Recule tout en strafant legerement
             const retreatAng = angToPlayer + Math.PI + (mob.strafeDir || 1) * 0.35;
             moveMobSmart(mob, retreatAng, mob.speed * 0.95 * dt);
           } else if (distToPlayer > 225) {
-            // Se rapproche
             moveMobSmart(mob, flow.angle, mob.speed * 0.9 * dt);
           } else {
-            // Strafe gauche / droite
             const strafeAng = angToPlayer + (mob.strafeDir || 1) * (Math.PI / 2);
             moveMobSmart(mob, strafeAng, mob.speed * 0.72 * dt);
           }
@@ -1745,7 +2012,6 @@ function update(dt, now) {
         }
       }
     } else {
-      // ==================== IA ZOMBIE (POURSUITE + SIEGE) ====================
       const canHitPlayerDirectly = distToPlayer <= 26 && !wallBlocksSight;
 
       if (canHitPlayerDirectly) {
@@ -1795,7 +2061,6 @@ function update(dt, now) {
       }
     }
 
-    // Traces de pas des monstres dans le sable
     const mobMoved = Math.hypot(mob.x - oldMx, mob.y - oldMy);
     if (mobMoved > 0.1) {
       mob.stepDist = (mob.stepDist || 0) + mobMoved;
@@ -1807,7 +2072,6 @@ function update(dt, now) {
     }
   }
 
-  // Traces de pas, arcs, particules, textes
   for (let i = world.footprints.length - 1; i >= 0; i--) {
     world.footprints[i].life -= dt;
     if (world.footprints[i].life <= 0) world.footprints.splice(i, 1);
@@ -1871,10 +2135,17 @@ function moveMobSmart(mob, moveAngle, step) {
 
 // ==================== EVENEMENTS ====================
 window.addEventListener('keydown', e => {
+  // Ne pas intercepter les touches quand l'utilisateur tape le nom de sa survie
+  if (document.activeElement === newSurvivalNameInput) {
+    if (e.code === 'Enter') createAndLaunchNewSurvival();
+    return;
+  }
+
   keys[e.code] = true;
 
   if (mode !== 'playing') {
     if (e.code === 'Escape') {
+      survivalsModal.classList.add('hidden');
       settingsModal.classList.add('hidden');
       changelogModal.classList.add('hidden');
     }
@@ -1948,10 +2219,18 @@ document.querySelectorAll('.craft-tab').forEach(btn => {
   };
 });
 
-btnContinue.onclick = () => {
-  if (!loadSavedGame()) startNewGame();
+// Menu principal & Selecteur de Survies
+document.getElementById('btn-survivals').onclick = () => {
+  renderSurvivalsModal();
+  survivalsModal.classList.remove('hidden');
 };
-document.getElementById('btn-play').onclick = startNewGame;
+document.getElementById('btn-create-survival').onclick = createAndLaunchNewSurvival;
+document.getElementById('btn-import-survival').onclick = () => importFileInput.click();
+importFileInput.onchange = e => {
+  handleImportFile(e.target.files?.[0]);
+  importFileInput.value = '';
+};
+
 document.getElementById('btn-settings').onclick = () => {
   updateSettingsUI();
   settingsModal.classList.remove('hidden');
@@ -1984,17 +2263,18 @@ pauseSoundBtn.onclick = () => {
   updateSettingsUI();
 };
 document.getElementById('pause-save').onclick = () => {
-  saveGame(true);
+  saveCurrentSurvival(true);
   togglePause();
 };
 document.getElementById('pause-menu').onclick = returnToMenu;
 
 document.getElementById('respawn-btn').onclick = respawnInWorld;
-document.getElementById('restart-btn').onclick = startNewGame;
+document.getElementById('restart-btn').onclick = resetCurrentSurvival;
 document.getElementById('menu-return-btn').onclick = returnToMenu;
 
-initWorldAndPlayer();
-updateContinueButton();
+// Demarrage
+readSurvivalsDB();
+initMenuPreviewWorld();
 updateSettingsUI();
 
 let lastTime = performance.now();

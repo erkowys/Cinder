@@ -1,3 +1,4 @@
+export const GAME_VERSION = '0.7';
 export const TILE_SIZE = 48;
 export const MAP_SIZE = 76;
 
@@ -111,7 +112,52 @@ export const ITEMS = {
     info: 'Arme legere de debut de survie.'
   },
 
-  // Outils & Armes - Tier Pierre
+  // Outils & Armes - Tier Silex (Rapide)
+  flint_axe: {
+    id: 'flint_axe',
+    name: 'Hache Silex',
+    type: 'tool',
+    toolType: 'axe',
+    sortGroup: 1,
+    tier: 2,
+    power: 24,
+    cooldown: 0.16,
+    maxStack: 1,
+    slashColor: 'rgba(255, 210, 120, 0.85)',
+    color: '#576574',
+    info: 'Meme puissance que le bois, mais coupe tres rapidement.'
+  },
+  flint_pick: {
+    id: 'flint_pick',
+    name: 'Pioche Silex',
+    type: 'tool',
+    toolType: 'pick',
+    sortGroup: 1,
+    tier: 2,
+    power: 24,
+    cooldown: 0.17,
+    maxStack: 1,
+    slashColor: 'rgba(255, 210, 120, 0.85)',
+    color: '#576574',
+    info: 'Meme puissance que le bois, mais mine tres rapidement.'
+  },
+  flint_dagger: {
+    id: 'flint_dagger',
+    name: 'Dague Silex',
+    type: 'tool',
+    toolType: 'dagger',
+    sortGroup: 1,
+    tier: 2,
+    power: 16,
+    bushPower: 25,
+    cooldown: 0.13,
+    maxStack: 1,
+    slashColor: 'rgba(255, 210, 120, 0.9)',
+    color: '#576574',
+    info: 'Attaque ultra rapide + coupe les buissons a baies en un coup.'
+  },
+
+  // Outils & Armes - Tier Pierre (Puissant)
   stone_axe: {
     id: 'stone_axe',
     name: 'Hache Pierre',
@@ -155,22 +201,7 @@ export const ITEMS = {
     info: 'Lame lourde tres efficace la nuit.'
   },
 
-  // Armes speciales
-  flint_dagger: {
-    id: 'flint_dagger',
-    name: 'Dague Silex',
-    type: 'tool',
-    toolType: 'dagger',
-    sortGroup: 1,
-    tier: 2,
-    power: 16,
-    bushPower: 25,
-    cooldown: 0.13,
-    maxStack: 1,
-    slashColor: 'rgba(255, 210, 120, 0.9)',
-    color: '#576574',
-    info: 'Attaque ultra rapide + coupe les buissons a baies en un coup.'
-  },
+  // Arc
   bow: {
     id: 'bow',
     name: 'Arc',
@@ -193,7 +224,7 @@ export const ITEMS = {
     sortGroup: 2,
     maxStack: 16,
     color: '#f59833',
-    info: 'Tenue en main, eclaire loin la nuit. Combinable avec un Os.'
+    info: 'Eclaire loin la nuit et enflamme les ennemis si vous les frappez.'
   },
   canteen_empty: {
     id: 'canteen_empty',
@@ -269,7 +300,7 @@ export const ITEMS = {
     sortGroup: 3,
     maxStack: 16,
     color: '#e8d7b7',
-    info: 'Torche renforcee d os, plantable au sol pour eclairer en continu (X pour recuperer).'
+    info: 'Grande torche en bois ornee d os tranchants, plantable au sol (X pour recuperer).'
   },
 
   // Constructions - Bois
@@ -322,7 +353,7 @@ export const ITEMS = {
     info: 'Toiture (100 PV). S efface quand vous entrez.'
   },
 
-  // Constructions - Pierre (Fortress)
+  // Constructions - Pierre
   stone_wall: {
     id: 'stone_wall',
     name: 'Mur Pierre',
@@ -373,209 +404,42 @@ export const ITEMS = {
   }
 };
 
-// station: 'hand' | 'workbench' | 'combiner'
 export const RECIPES = [
   // Craft a main nue
-  {
-    output: 'workbench',
-    amount: 1,
-    station: 'hand',
-    category: 'build',
-    cost: { wood: 4 },
-    desc: 'Debloque les outils, armes et constructions (Tab / I a cote)'
-  },
-  {
-    output: 'wood_axe',
-    amount: 1,
-    station: 'hand',
-    category: 'tools',
-    cost: { wood: 3 },
-    desc: 'Coupe les arbres plus vite (requise pour Grands Arbres)'
-  },
-  {
-    output: 'wood_pick',
-    amount: 1,
-    station: 'hand',
-    category: 'tools',
-    cost: { wood: 3 },
-    desc: 'Indispensable pour miner la pierre'
-  },
-  {
-    output: 'wood_sword',
-    amount: 1,
-    station: 'hand',
-    category: 'tools',
-    cost: { wood: 3 },
-    desc: 'Arme legere pour se defendre au debut'
-  },
+  { output: 'workbench', amount: 1, station: 'hand', category: 'build', cost: { wood: 4 }, desc: 'Debloque les outils, armes et constructions (Tab / I a cote)' },
+  { output: 'wood_axe', amount: 1, station: 'hand', category: 'tools', cost: { wood: 3 }, desc: 'Coupe les arbres plus vite (requise pour Grands Arbres)' },
+  { output: 'wood_pick', amount: 1, station: 'hand', category: 'tools', cost: { wood: 3 }, desc: 'Indispensable pour miner la pierre' },
+  { output: 'wood_sword', amount: 1, station: 'hand', category: 'tools', cost: { wood: 3 }, desc: 'Arme legere pour se defendre au debut' },
 
   // Etabli - Outils & Armes
-  {
-    output: 'stone_axe',
-    amount: 1,
-    station: 'workbench',
-    category: 'tools',
-    cost: { wood: 2, stone: 3 },
-    desc: 'Abat les arbres et Grands Arbres tres rapidement'
-  },
-  {
-    output: 'stone_pick',
-    amount: 1,
-    station: 'workbench',
-    category: 'tools',
-    cost: { wood: 2, stone: 3 },
-    desc: 'Brise la pierre a grande vitesse'
-  },
-  {
-    output: 'stone_sword',
-    amount: 1,
-    station: 'workbench',
-    category: 'tools',
-    cost: { wood: 2, stone: 3 },
-    desc: 'Gros degats au corps a corps'
-  },
-  {
-    output: 'flint_dagger',
-    amount: 1,
-    station: 'workbench',
-    category: 'tools',
-    cost: { wood: 1, flint: 2 },
-    desc: 'Attaque fulgurante + recolte rapide des baies'
-  },
-  {
-    output: 'bow',
-    amount: 1,
-    station: 'workbench',
-    category: 'tools',
-    cost: { flint: 5, stone: 3, wood: 4 },
-    desc: 'Arc de chasse puissant (tire des fleches a distance)'
-  },
-  {
-    output: 'arrow',
-    amount: 4,
-    station: 'workbench',
-    category: 'tools',
-    cost: { wood: 2, stone: 1 },
-    desc: 'Lot de 4 fleches pour l Arc'
-  },
+  { output: 'flint_axe', amount: 1, station: 'workbench', category: 'tools', cost: { wood: 2, flint: 2 }, desc: 'Puissance du bois mais cadence ultra rapide' },
+  { output: 'flint_pick', amount: 1, station: 'workbench', category: 'tools', cost: { wood: 2, flint: 2 }, desc: 'Puissance du bois mais minage ultra rapide' },
+  { output: 'flint_dagger', amount: 1, station: 'workbench', category: 'tools', cost: { wood: 1, flint: 2 }, desc: 'Attaque fulgurante + recolte rapide des baies' },
+  { output: 'stone_axe', amount: 1, station: 'workbench', category: 'tools', cost: { wood: 2, stone: 3 }, desc: 'Abat les arbres et Grands Arbres avec grosse puissance' },
+  { output: 'stone_pick', amount: 1, station: 'workbench', category: 'tools', cost: { wood: 2, stone: 3 }, desc: 'Brise la pierre avec grosse puissance' },
+  { output: 'stone_sword', amount: 1, station: 'workbench', category: 'tools', cost: { wood: 2, stone: 3 }, desc: 'Gros degats au corps a corps' },
+  { output: 'bow', amount: 1, station: 'workbench', category: 'tools', cost: { flint: 5, stone: 3, wood: 4 }, desc: 'Arc de chasse puissant (tire des fleches a distance)' },
+  { output: 'arrow', amount: 4, station: 'workbench', category: 'tools', cost: { wood: 2, stone: 1 }, desc: 'Lot de 4 fleches pour l Arc' },
 
   // Etabli - Survie & Stations
-  {
-    output: 'torch',
-    amount: 1,
-    station: 'workbench',
-    category: 'survival',
-    cost: { wood: 2, stone: 1 },
-    desc: 'Eclaire loin quand tenue en main (combinable avec un Os)'
-  },
-  {
-    output: 'combiner',
-    amount: 1,
-    station: 'workbench',
-    category: 'build',
-    cost: { wood: 4, stone: 4 },
-    desc: 'Station de combinaison (E a cote) pour ameliorer vos objets'
-  },
-  {
-    output: 'bed',
-    amount: 1,
-    station: 'workbench',
-    category: 'survival',
-    cost: { wood: 5, stone: 2 },
-    desc: 'Permet de definir votre point de respawn (Clic Droit)'
-  },
-  {
-    output: 'campfire',
-    amount: 1,
-    station: 'workbench',
-    category: 'survival',
-    cost: { wood: 3, stone: 2 },
-    desc: 'Eclaire une large zone la nuit'
-  },
-  {
-    output: 'canteen_empty',
-    amount: 1,
-    station: 'workbench',
-    category: 'survival',
-    cost: { wood: 2, stone: 2 },
-    desc: 'A remplir pres de l eau pour boire partout'
-  },
+  { output: 'torch', amount: 1, station: 'workbench', category: 'survival', cost: { wood: 2, stone: 1 }, desc: 'Eclaire loin et enflamme les ennemis au contact' },
+  { output: 'combiner', amount: 1, station: 'workbench', category: 'build', cost: { wood: 4, stone: 4 }, desc: 'Station de combinaison (E a cote) pour ameliorer vos objets' },
+  { output: 'bed', amount: 1, station: 'workbench', category: 'survival', cost: { wood: 5, stone: 2 }, desc: 'Permet de definir votre point de respawn (Clic Droit)' },
+  { output: 'campfire', amount: 1, station: 'workbench', category: 'survival', cost: { wood: 3, stone: 2 }, desc: 'Eclaire une large zone la nuit' },
+  { output: 'canteen_empty', amount: 1, station: 'workbench', category: 'survival', cost: { wood: 2, stone: 2 }, desc: 'A remplir pres de l eau pour boire partout' },
 
   // Etabli - Constructions Bois
-  {
-    output: 'wood_wall',
-    amount: 1,
-    station: 'workbench',
-    category: 'build',
-    cost: { wood: 2 },
-    desc: 'Mur en bois (110 PV)'
-  },
-  {
-    output: 'wood_door',
-    amount: 1,
-    station: 'workbench',
-    category: 'build',
-    cost: { wood: 3 },
-    desc: 'Porte en bois (95 PV) - E pour ouvrir/fermer'
-  },
-  {
-    output: 'wood_floor',
-    amount: 2,
-    station: 'workbench',
-    category: 'build',
-    cost: { wood: 1 },
-    desc: 'Plancher en bois (100 PV)'
-  },
-  {
-    output: 'wood_roof',
-    amount: 2,
-    station: 'workbench',
-    category: 'build',
-    cost: { wood: 1 },
-    desc: 'Toit en bois (100 PV) - s efface en entrant'
-  },
+  { output: 'wood_wall', amount: 1, station: 'workbench', category: 'build', cost: { wood: 2 }, desc: 'Mur en bois (110 PV)' },
+  { output: 'wood_door', amount: 1, station: 'workbench', category: 'build', cost: { wood: 3 }, desc: 'Porte en bois (95 PV) - E pour ouvrir/fermer' },
+  { output: 'wood_floor', amount: 2, station: 'workbench', category: 'build', cost: { wood: 1 }, desc: 'Plancher en bois (100 PV)' },
+  { output: 'wood_roof', amount: 2, station: 'workbench', category: 'build', cost: { wood: 1 }, desc: 'Toit en bois (100 PV) - s efface en entrant' },
 
   // Etabli - Constructions Pierre
-  {
-    output: 'stone_wall',
-    amount: 1,
-    station: 'workbench',
-    category: 'build',
-    cost: { stone: 3 },
-    desc: 'Mur en pierre ultra resistant (330 PV)'
-  },
-  {
-    output: 'stone_door',
-    amount: 1,
-    station: 'workbench',
-    category: 'build',
-    cost: { stone: 3, wood: 1 },
-    desc: 'Porte en pierre renforcee (285 PV)'
-  },
-  {
-    output: 'stone_floor',
-    amount: 2,
-    station: 'workbench',
-    category: 'build',
-    cost: { stone: 2 },
-    desc: 'Dallage en pierre (300 PV) - protection souterraine'
-  },
-  {
-    output: 'stone_roof',
-    amount: 2,
-    station: 'workbench',
-    category: 'build',
-    cost: { stone: 2 },
-    desc: 'Toit en pierre (300 PV) - protection aerienne'
-  },
+  { output: 'stone_wall', amount: 1, station: 'workbench', category: 'build', cost: { stone: 3 }, desc: 'Mur en pierre ultra resistant (330 PV)' },
+  { output: 'stone_door', amount: 1, station: 'workbench', category: 'build', cost: { stone: 3, wood: 1 }, desc: 'Porte en pierre renforcee (285 PV)' },
+  { output: 'stone_floor', amount: 2, station: 'workbench', category: 'build', cost: { stone: 2 }, desc: 'Dallage en pierre (300 PV) - protection souterraine' },
+  { output: 'stone_roof', amount: 2, station: 'workbench', category: 'build', cost: { stone: 2 }, desc: 'Toit en pierre (300 PV) - protection aerienne' },
 
   // Combineur (ouvert avec E)
-  {
-    output: 'bone_torch',
-    amount: 1,
-    station: 'combiner',
-    category: 'survival',
-    cost: { torch: 1, bone: 1 },
-    desc: 'Torche renforcee d os, plantable au sol pour eclairer la nuit'
-  }
+  { output: 'bone_torch', amount: 1, station: 'combiner', category: 'survival', cost: { torch: 1, bone: 1 }, desc: 'Grande torche en bois ornee d os tranchants, plantable au sol' }
 ];

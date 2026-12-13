@@ -61,6 +61,9 @@ export function playSfx(name) {
     case 'dagger':
       playTone({ freq: 680, endFreq: 310, duration: 0.05, type: 'sawtooth', gain: 0.05 });
       break;
+    case 'fire':
+      playTone({ freq: 290, endFreq: 110, duration: 0.14, type: 'sawtooth', gain: 0.09 });
+      break;
     case 'bow':
       playTone({ freq: 560, endFreq: 190, duration: 0.09, type: 'triangle', gain: 0.11 });
       break;
