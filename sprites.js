@@ -104,6 +104,191 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       break;
     }
 
+    case 'bone': {
+      ctx.rotate(-0.6);
+      ctx.fillStyle = '#e8e0d0';
+      ctx.strokeStyle = '#3b352c';
+      ctx.lineWidth = 1.5;
+      // Corps de l'os
+      roundRect(ctx, -9, -2.8, 18, 5.6, 2);
+      ctx.fill();
+      ctx.stroke();
+      // Extremites arrondies
+      const ends = [[-9.5, -3], [-9.5, 3], [9.5, -3], [9.5, 3]];
+      for (const [ex, ey] of ends) {
+        ctx.beginPath();
+        ctx.arc(ex, ey, 3.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      // Re-remplir centre pour fusion propre
+      ctx.fillRect(-8.5, -2.2, 17, 4.4);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-6, -1.2, 12, 1.3);
+      break;
+    }
+
+    case 'arrow': {
+      ctx.rotate(-0.7);
+      // Hampe en bois
+      ctx.fillStyle = '#8c5a2b';
+      ctx.strokeStyle = '#2e1a0b';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(-11, -1.3, 20, 2.6);
+      ctx.strokeRect(-11, -1.3, 20, 2.6);
+
+      // Empennage clair
+      ctx.fillStyle = '#e8dfd5';
+      ctx.beginPath();
+      ctx.moveTo(-12, -1.5); ctx.lineTo(-7, -5.5); ctx.lineTo(-5, -1.5);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-12, 1.5); ctx.lineTo(-7, 5.5); ctx.lineTo(-5, 1.5);
+      ctx.closePath(); ctx.fill();
+
+      // Pointe de pierre
+      ctx.fillStyle = '#8f9ba3';
+      ctx.strokeStyle = '#22272b';
+      ctx.beginPath();
+      ctx.moveTo(7, -4.2);
+      ctx.lineTo(13.5, 0);
+      ctx.lineTo(7, 4.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+
+    case 'bow': {
+      ctx.rotate(-0.45);
+      // Corde
+      ctx.strokeStyle = '#d9cbbd';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(-3, -12);
+      ctx.lineTo(-7, 0);
+      ctx.lineTo(-3, 12);
+      ctx.stroke();
+
+      // Bois courbe de l'arc
+      ctx.strokeStyle = '#331c0b';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-3, -12);
+      ctx.quadraticCurveTo(11, 0, -3, 12);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#9e6532';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.moveTo(-3, -12);
+      ctx.quadraticCurveTo(11, 0, -3, 12);
+      ctx.stroke();
+
+      // Renforts silex aux pointes et poignee
+      ctx.fillStyle = '#485460';
+      ctx.fillRect(2, -2.5, 3.5, 5);
+      break;
+    }
+
+    case 'torch': {
+      ctx.rotate(-0.4);
+      // Manche bois
+      ctx.fillStyle = '#6e421f';
+      ctx.strokeStyle = '#291509';
+      ctx.lineWidth = 1.5;
+      roundRect(ctx, -2.5, -3, 5, 15, 1.5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Bande de pierre/tissu
+      ctx.fillStyle = '#4a4e52';
+      ctx.fillRect(-3.5, -5, 7, 3.5);
+
+      // Flamme
+      ctx.fillStyle = '#e85d1a';
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.quadraticCurveTo(6.5, -8, 4, -4);
+      ctx.quadraticCurveTo(0, -2, -4, -4);
+      ctx.quadraticCurveTo(-6.5, -8, 0, -14);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffd15c';
+      ctx.beginPath();
+      ctx.moveTo(0, -10.5);
+      ctx.quadraticCurveTo(3.2, -7, 2, -4.5);
+      ctx.quadraticCurveTo(0, -3.5, -2, -4.5);
+      ctx.quadraticCurveTo(-3.2, -7, 0, -10.5);
+      ctx.fill();
+      break;
+    }
+
+    case 'bone_torch': {
+      ctx.rotate(-0.35);
+      // Manche en os sculpte (motifs d'os)
+      ctx.fillStyle = '#e8e0d0';
+      ctx.strokeStyle = '#332d26';
+      ctx.lineWidth = 1.5;
+      roundRect(ctx, -2.8, -3, 5.6, 14, 1.8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Base osseuse pour planter au sol
+      ctx.beginPath();
+      ctx.arc(-3, 10.5, 2.5, 0, Math.PI * 2);
+      ctx.arc(3, 10.5, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillRect(-2.4, 8, 4.8, 3);
+
+      // Ligature cuir
+      ctx.fillStyle = '#7d4620';
+      ctx.fillRect(-3.6, -4.5, 7.2, 3.2);
+
+      // Flamme vive
+      ctx.fillStyle = '#f06a24';
+      ctx.beginPath();
+      ctx.moveTo(0, -14.5);
+      ctx.quadraticCurveTo(7, -8, 4.5, -3.5);
+      ctx.quadraticCurveTo(0, -1.5, -4.5, -3.5);
+      ctx.quadraticCurveTo(-7, -8, 0, -14.5);
+      ctx.fill();
+
+      ctx.fillStyle = '#fff0a8';
+      ctx.beginPath();
+      ctx.moveTo(0, -10.5);
+      ctx.quadraticCurveTo(3.4, -7, 2.2, -4);
+      ctx.quadraticCurveTo(0, -3, -2.2, -4);
+      ctx.quadraticCurveTo(-3.4, -7, 0, -10.5);
+      ctx.fill();
+      break;
+    }
+
+    case 'combiner': {
+      // Station de combinaison pierre + cadre bois + symbole d'assemblage
+      ctx.fillStyle = '#535c63';
+      ctx.strokeStyle = '#202426';
+      ctx.lineWidth = 1.6;
+      roundRect(ctx, -11, -11, 22, 22, 3);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#7b868f';
+      ctx.fillRect(-8.5, -8.5, 17, 17);
+
+      // Deux emplacements + fleche de fusion
+      ctx.fillStyle = '#2d3338';
+      ctx.fillRect(-7, -5, 5, 5);
+      ctx.fillRect(2, -5, 5, 5);
+      ctx.fillStyle = '#f5a649';
+      ctx.beginPath();
+      ctx.arc(0, 4, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+
     case 'berry': {
       ctx.fillStyle = '#2e7d32';
       ctx.strokeStyle = '#173d19';
@@ -335,7 +520,6 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       ctx.fill();
       ctx.stroke();
 
-      // Briques de pierre
       ctx.fillStyle = '#7b858d';
       ctx.fillRect(-9, -8, 8, 7);
       ctx.fillRect(1, -8, 8, 7);

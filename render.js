@@ -4,10 +4,14 @@ import { drawItemSprite } from './sprites.js';
 const lightCanvas = document.createElement('canvas');
 const lightCtx = lightCanvas.getContext('2d');
 
+const indoorCanvas = document.createElement('canvas');
+const indoorCtx = indoorCanvas.getContext('2d');
+
 export function renderGame(ctx, canvas, state) {
   const {
     world, player, camera, timeOfDay, now, shake,
-    preview, isMenu, activeRoofKeys, roofAlpha, holdingRoof
+    preview, isMenu, activeRoofKeys, roofAlpha, holdingRoof,
+    interiorKeys, enclosedAlpha
   } = state;
 
   ctx.fillStyle = '#184461';
@@ -28,7 +32,7 @@ export function renderGame(ctx, canvas, state) {
   const startY = Math.max(0, Math.floor((camera.y - halfH) / TILE_SIZE) - 1);
   const endY = Math.min(MAP_SIZE - 1, Math.ceil((camera.y + halfH) / TILE_SIZE) + 1);
 
-  // 1. Tuiles + Sols (bois / pierre)
+  // 1. Tuiles + Sols
   for (let y = startY; y <= endY; y++) {
     for (let x = startX; x <= endX; x++) {
       const t = world.tiles[y][x];
@@ -98,7 +102,7 @@ export function renderGame(ctx, canvas, state) {
     }
   }
 
-  // 2. Traces de pas dans le sable (joueur + zombies)
+  // 2. Traces de pas dans le sable
   for (const fp of world.footprints) {
     if (
       fp.x < camera.x - halfW - 20 || fp.x > camera.x + halfW + 20 ||
@@ -121,7 +125,7 @@ export function renderGame(ctx, canvas, state) {
     drawPreview(ctx, preview);
   }
 
-  // 4. Cadavres au sol
+  // 4. Cadavres
   for (const corpse of world.corpses) {
     if (
       corpse.x < camera.x - halfW - 50 || corpse.x > camera.x + halfW + 50 ||
@@ -132,8 +136,8 @@ export function renderGame(ctx, canvas, state) {
 
   // 5. Objets tries par Y
   const visibleObjects = world.objects.filter(obj =>
-    obj.x >= camera.x - halfW - 70 && obj.x <= camera.x + halfW + 70 &&
-    obj.y >= camera.y - halfH - 70 && obj.y <= camera.y + halfH + 70
+    obj.x >= camera.x - halfW - 80 && obj.x <= camera.x + halfW + 80 &&
+    obj.y >= camera.y - halfH - 80 && obj.y <= camera.y + halfH + 80
   );
   visibleObjects.sort((a, b) => a.y - b.y);
 
@@ -141,7 +145,7 @@ export function renderGame(ctx, canvas, state) {
     drawObject(ctx, obj, now, player.spawnBedId);
   }
 
-  // 6. Monstres
+  // 6. Monstres (Zombies & Squelettes avec animation de sortie de terre)
   for (const mob of world.mobs) {
     if (
       mob.x < camera.x - halfW - 50 || mob.x > camera.x + halfW + 50 ||
@@ -152,10 +156,15 @@ export function renderGame(ctx, canvas, state) {
 
   // 7. Joueur
   if (!isMenu) {
-    drawPlayer(ctx, player);
+    drawPlayer(ctx, player, now);
   }
 
-  // 8. Arcs de frappe
+  // 8. Projectiles (Fleches)
+  for (const proj of world.projectiles) {
+    drawProjectile(ctx, proj);
+  }
+
+  // 9. Arcs de frappe
   for (const sl of world.slashes) {
     const prog = 1 - sl.life / sl.maxLife;
     ctx.save();
@@ -171,7 +180,7 @@ export function renderGame(ctx, canvas, state) {
     ctx.restore();
   }
 
-  // 9. Toits dynamiques (bois / pierre)
+  // 10. Toits dynamiques
   for (let y = startY; y <= endY; y++) {
     for (let x = startX; x <= endX; x++) {
       const key = `${x},${y}`;
@@ -200,7 +209,7 @@ export function renderGame(ctx, canvas, state) {
     drawPreview(ctx, preview);
   }
 
-  // 10. Particules
+  // 11. Particules
   for (const p of world.particles) {
     ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
     ctx.fillStyle = p.color;
@@ -208,7 +217,7 @@ export function renderGame(ctx, canvas, state) {
   }
   ctx.globalAlpha = 1;
 
-  // 11. Textes flottants
+  // 12. Textes flottants
   ctx.textAlign = 'center';
   for (const ft of world.floatingTexts) {
     ctx.font = ft.small ? '700 10px "Trebuchet MS", sans-serif' : '800 12px "Trebuchet MS", sans-serif';
@@ -222,7 +231,34 @@ export function renderGame(ctx, canvas, state) {
 
   ctx.restore();
 
-  // 12. Obscurite nocturne + halos de lumiere
+  // 13. Vision reduite de l'exterieur quand on est enferme dans une maison close
+  if (!isMenu && enclosedAlpha > 0.02 && interiorKeys && interiorKeys.size > 0) {
+    if (indoorCanvas.width !== canvas.width || indoorCanvas.height !== canvas.height) {
+      indoorCanvas.width = canvas.width;
+      indoorCanvas.height = canvas.height;
+    }
+    indoorCtx.globalCompositeOperation = 'source-over';
+    indoorCtx.clearRect(0, 0, indoorCanvas.width, indoorCanvas.height);
+    indoorCtx.fillStyle = `rgba(8, 7, 11, ${enclosedAlpha * 0.86})`;
+    indoorCtx.fillRect(0, 0, indoorCanvas.width, indoorCanvas.height);
+
+    // Decouper la zone interieure de la maison (toit + murs du perimetre)
+    indoorCtx.save();
+    indoorCtx.translate(canvas.width / 2, canvas.height / 2);
+    indoorCtx.scale(camera.zoom, camera.zoom);
+    indoorCtx.translate(-(camera.x + shakeX), -(camera.y + shakeY));
+    indoorCtx.globalCompositeOperation = 'destination-out';
+    indoorCtx.fillStyle = 'rgba(0,0,0,1)';
+    for (const key of interiorKeys) {
+      const [gx, gy] = key.split(',').map(Number);
+      indoorCtx.fillRect(gx * TILE_SIZE - 4, gy * TILE_SIZE - 4, TILE_SIZE + 8, TILE_SIZE + 8);
+    }
+    indoorCtx.restore();
+
+    ctx.drawImage(indoorCanvas, 0, 0);
+  }
+
+  // 14. Obscurite nocturne + halos de lumiere (Joueur, Torche en main, Feux de camp, Torches en os)
   const darkness = isMenu ? 0.34 : computeDarkness(timeOfDay);
   if (darkness > 0.02) {
     if (lightCanvas.width !== canvas.width || lightCanvas.height !== canvas.height) {
@@ -240,7 +276,9 @@ export function renderGame(ctx, canvas, state) {
     if (!isMenu) {
       const px = (player.x - camera.x) * camera.zoom + canvas.width / 2;
       const py = (player.y - camera.y) * camera.zoom + canvas.height / 2;
-      punchLight(lightCtx, px, py, 145 * camera.zoom);
+      const holdingTorch = player.heldItemId === 'torch' || player.heldItemId === 'bone_torch';
+      const playerLightR = holdingTorch ? (255 + Math.sin(now * 0.02) * 10) : 145;
+      punchLight(lightCtx, px, py, playerLightR * camera.zoom);
     }
 
     for (const obj of world.objects) {
@@ -249,13 +287,18 @@ export function renderGame(ctx, canvas, state) {
         const ox = (obj.x - camera.x) * camera.zoom + canvas.width / 2;
         const oy = (obj.y - camera.y) * camera.zoom + canvas.height / 2;
         punchLight(lightCtx, ox, oy, (240 + flicker) * camera.zoom);
+      } else if (obj.type === 'bone_torch') {
+        const flicker = Math.sin(now * 0.02 + obj.id * 2) * 9;
+        const ox = (obj.x - camera.x) * camera.zoom + canvas.width / 2;
+        const oy = (obj.y - camera.y) * camera.zoom + canvas.height / 2;
+        punchLight(lightCtx, ox, oy, (215 + flicker) * camera.zoom);
       }
     }
 
     ctx.drawImage(lightCanvas, 0, 0);
   }
 
-  // 13. Boussole Lit & Cadavres
+  // 15. Boussole Lit & Cadavres
   if (!isMenu) {
     if (player.spawnBedId) {
       const bed = world.objects.find(o => o.id === player.spawnBedId);
@@ -318,10 +361,10 @@ export function renderMinimap(minimapCanvas, world, player) {
     } else if (obj.type === 'stone_wall' || obj.type === 'stone_door') {
       mctx.fillStyle = '#9aa5ad';
       mctx.fillRect(rx - 2, ry - 2, 4, 4);
-    } else if (obj.type === 'campfire') {
+    } else if (obj.type === 'campfire' || obj.type === 'bone_torch') {
       mctx.fillStyle = '#ff9f43';
       mctx.beginPath();
-      mctx.arc(rx, ry, 3, 0, Math.PI * 2);
+      mctx.arc(rx, ry, 2.6, 0, Math.PI * 2);
       mctx.fill();
     } else if (obj.type === 'bed') {
       mctx.fillStyle = obj.id === player.spawnBedId ? '#ff4d4d' : '#c0392b';
@@ -353,6 +396,39 @@ export function renderMinimap(minimapCanvas, world, player) {
   mctx.strokeStyle = '#140f0c';
   mctx.lineWidth = 1.5;
   mctx.stroke();
+}
+
+function drawProjectile(ctx, proj) {
+  ctx.save();
+  ctx.translate(proj.x, proj.y);
+  ctx.rotate(proj.angle);
+
+  ctx.strokeStyle = '#2e1a0b';
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.moveTo(-10, 0);
+  ctx.lineTo(8, 0);
+  ctx.stroke();
+
+  ctx.strokeStyle = proj.owner === 'player' ? '#d4a36a' : '#e8e0d0';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-10, 0);
+  ctx.lineTo(8, 0);
+  ctx.stroke();
+
+  ctx.fillStyle = '#aeb8c2';
+  ctx.beginPath();
+  ctx.moveTo(6, -3.2);
+  ctx.lineTo(12, 0);
+  ctx.lineTo(6, 3.2);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = proj.owner === 'player' ? '#ffd166' : '#ff6b6b';
+  ctx.fillRect(-11, -2.2, 4, 4.4);
+
+  ctx.restore();
 }
 
 function drawEdgeIndicator(ctx, canvas, camera, wx, wy, color, label) {
@@ -578,6 +654,41 @@ function drawObject(ctx, obj, now, spawnBedId) {
     ctx.beginPath();
     ctx.arc(-7, -17, 9, 0, Math.PI * 2);
     ctx.fill();
+  } else if (obj.type === 'big_tree') {
+    // Grand Arbre massif (+5 bois, hache requise)
+    ctx.fillStyle = 'rgba(0,0,0,0.34)';
+    ctx.beginPath();
+    ctx.ellipse(6, 17, 34, 17, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Tronc epais et racines
+    ctx.fillStyle = '#4d2c14';
+    ctx.strokeStyle = '#211005';
+    ctx.lineWidth = 2;
+    ctx.fillRect(-10, -4, 20, 22);
+    ctx.strokeRect(-10, -4, 20, 22);
+
+    // Grande canopee sombre et dense
+    ctx.fillStyle = '#173d1b';
+    ctx.beginPath();
+    ctx.arc(0, -13, 32, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#0d2610';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#225928';
+    ctx.beginPath();
+    ctx.arc(-11, -17, 20, 0, Math.PI * 2);
+    ctx.arc(11, -14, 18, 0, Math.PI * 2);
+    ctx.arc(0, -24, 18, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#367d3c';
+    ctx.beginPath();
+    ctx.arc(-9, -22, 12, 0, Math.PI * 2);
+    ctx.arc(6, -18, 10, 0, Math.PI * 2);
+    ctx.fill();
   } else if (obj.type === 'rock') {
     ctx.fillStyle = 'rgba(0,0,0,0.25)';
     ctx.beginPath();
@@ -735,6 +846,35 @@ function drawObject(ctx, obj, now, spawnBedId) {
     ctx.fillRect(8, -16, 7, 4);
     ctx.fillStyle = '#593314';
     ctx.fillRect(-15, 11, 10, 3);
+  } else if (obj.type === 'combiner') {
+    // Combineur : socle pierre, 2 plateaux et coeur incandescent
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.fillRect(-20, -16, 44, 40);
+
+    ctx.fillStyle = '#475057';
+    ctx.strokeStyle = '#1e2226';
+    ctx.lineWidth = 2;
+    ctx.fillRect(-21, -21, 42, 42);
+    ctx.strokeRect(-21, -21, 42, 42);
+
+    ctx.fillStyle = '#6e7982';
+    ctx.fillRect(-17, -17, 34, 34);
+
+    // Deux encoches d'ingredients
+    ctx.fillStyle = '#2a3036';
+    ctx.fillRect(-14, -12, 11, 11);
+    ctx.fillRect(3, -12, 11, 11);
+
+    // Coeur de combinaison anime
+    const pulse = 5.5 + Math.sin(now * 0.008 + obj.id) * 1.3;
+    ctx.fillStyle = '#f59833';
+    ctx.beginPath();
+    ctx.arc(0, 8, pulse, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff0b3';
+    ctx.beginPath();
+    ctx.arc(0, 8, pulse * 0.5, 0, Math.PI * 2);
+    ctx.fill();
   } else if (obj.type === 'bed') {
     ctx.fillStyle = 'rgba(0,0,0,0.28)';
     ctx.fillRect(-16, -20, 36, 44);
@@ -787,19 +927,53 @@ function drawObject(ctx, obj, now, spawnBedId) {
     ctx.beginPath();
     ctx.arc(0, 0, s * 0.55, 0, Math.PI * 2);
     ctx.fill();
+  } else if (obj.type === 'bone_torch') {
+    // Torche en os plantee au sol
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(0, 6, 10, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Base d'os croises plantes dans la terre
+    ctx.fillStyle = '#e8e0d0';
+    ctx.strokeStyle = '#332d26';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(-4.5, 4, 3.2, 0, Math.PI * 2);
+    ctx.arc(4.5, 4, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillRect(-3.2, -10, 6.4, 15);
+    ctx.strokeRect(-3.2, -10, 6.4, 15);
+
+    // Ligature
+    ctx.fillStyle = '#7d4620';
+    ctx.fillRect(-4, -10, 8, 3);
+
+    // Flamme vacillante
+    const fl = 6.5 + Math.sin(now * 0.025 + obj.id) * 1.6;
+    ctx.fillStyle = '#f06a24';
+    ctx.beginPath();
+    ctx.arc(0, -14, fl, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff0a8';
+    ctx.beginPath();
+    ctx.arc(0, -14, fl * 0.55, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   if (obj.hp < obj.maxHp) {
+    const barY = obj.type === 'big_tree' ? -46 : -30;
     ctx.fillStyle = '#140f0c';
-    ctx.fillRect(-17, -30, 34, 6);
+    ctx.fillRect(-17, barY, 34, 6);
     ctx.fillStyle = '#e0483e';
-    ctx.fillRect(-16, -29, 32 * (obj.hp / obj.maxHp), 4);
+    ctx.fillRect(-16, barY + 1, 32 * (obj.hp / obj.maxHp), 4);
   }
 
   ctx.restore();
 }
 
-function drawPlayer(ctx, player) {
+function drawPlayer(ctx, player, now) {
   ctx.save();
   ctx.translate(player.x, player.y);
 
@@ -841,6 +1015,18 @@ function drawPlayer(ctx, player) {
     ctx.translate(-13, -13);
     drawItemSprite(ctx, player.heldItemId, 26);
     ctx.restore();
+
+    // Lueur chaude si torche en main
+    if (player.heldItemId === 'torch' || player.heldItemId === 'bone_torch') {
+      const r = 18 + Math.sin(now * 0.025) * 3;
+      const g = ctx.createRadialGradient(20, 11, 2, 20, 11, r);
+      g.addColorStop(0, 'rgba(255, 210, 110, 0.55)');
+      g.addColorStop(1, 'rgba(255, 140, 40, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(20, 11, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   ctx.restore();
 
@@ -872,37 +1058,103 @@ function drawMob(ctx, mob, now) {
   ctx.save();
   ctx.translate(mob.x, mob.y);
 
-  ctx.fillStyle = 'rgba(0,0,0,0.32)';
-  ctx.beginPath();
-  ctx.ellipse(0, 11, 15, 7, 0, 0, Math.PI * 2);
-  ctx.fill();
+  // Animation de sortie de terre (monticule + emergence progressive)
+  const emerging = mob.spawnTimer > 0;
+  let emergeProg = 1;
+  if (emerging) {
+    emergeProg = Math.max(0.05, 1 - mob.spawnTimer / (mob.spawnDuration || 1.15));
+    // Monticule de terre fissuree
+    ctx.fillStyle = '#4a321d';
+    ctx.strokeStyle = '#24170c';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(0, 9, 19, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
 
-  const bob = Math.sin(now * 0.01 + mob.x) * 1.2;
+    ctx.fillStyle = '#2b1b0e';
+    ctx.beginPath();
+    ctx.ellipse(0, 7, 13, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Decalage vertical & echelle d'emergence
+    ctx.translate(0, (1 - emergeProg) * 14);
+    ctx.scale(0.55 + emergeProg * 0.45, 0.35 + emergeProg * 0.65);
+    ctx.globalAlpha = Math.min(1, emergeProg * 1.25);
+  } else {
+    ctx.fillStyle = 'rgba(0,0,0,0.32)';
+    ctx.beginPath();
+    ctx.ellipse(0, 11, 15, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const bob = emerging ? Math.sin(now * 0.05) * 1.5 : Math.sin(now * 0.01 + mob.x) * 1.2;
   ctx.rotate(mob.angle || 0);
 
-  ctx.fillStyle = mob.hurtTimer > 0 ? '#ffffff' : '#2a4224';
-  ctx.strokeStyle = '#121f0f';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.arc(11, -9, 4.5, 0, Math.PI * 2);
-  ctx.arc(11, 9, 4.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
+  if (mob.mobType === 'skeleton') {
+    // Squelette avec arc en main
+    ctx.fillStyle = mob.hurtTimer > 0 ? '#ff9999' : '#e8e0d0';
+    ctx.strokeStyle = '#2b2620';
+    ctx.lineWidth = 1.5;
 
-  ctx.fillStyle = mob.hurtTimer > 0 ? '#ffffff' : '#35542d';
-  ctx.beginPath();
-  ctx.arc(0, bob, mob.radius, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
+    // Bras osseux
+    ctx.beginPath();
+    ctx.arc(10, -9, 3.6, 0, Math.PI * 2);
+    ctx.arc(11, 9, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
 
-  // Yeux plus vifs quand le zombie vous a repere
-  ctx.fillStyle = mob.aiState === 'chase' ? '#ff3b30' : '#b86b35';
-  ctx.fillRect(5, -5 + bob, 4, 3.5);
-  ctx.fillRect(5, 1.5 + bob, 4, 3.5);
+    // Arc tenu en main
+    ctx.save();
+    ctx.translate(15, 6);
+    ctx.rotate(0.45);
+    ctx.translate(-11, -11);
+    drawItemSprite(ctx, 'bow', 22);
+    ctx.restore();
+
+    // Epaules / cage thoracique
+    ctx.fillStyle = mob.hurtTimer > 0 ? '#ff9999' : '#d6cebe';
+    ctx.beginPath();
+    ctx.ellipse(-1, bob, 11, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Crane
+    ctx.fillStyle = mob.hurtTimer > 0 ? '#ffffff' : '#f2ece1';
+    ctx.beginPath();
+    ctx.arc(2, bob, 9.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Orbites sombres + lueur quand il vous a repere
+    ctx.fillStyle = mob.aiState === 'chase' ? '#ff6b4a' : '#241e1a';
+    ctx.fillRect(5, -4.5 + bob, 3.5, 3.2);
+    ctx.fillRect(5, 1.3 + bob, 3.5, 3.2);
+  } else {
+    // Zombie classique
+    ctx.fillStyle = mob.hurtTimer > 0 ? '#ffffff' : '#2a4224';
+    ctx.strokeStyle = '#121f0f';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(11, -9, 4.5, 0, Math.PI * 2);
+    ctx.arc(11, 9, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = mob.hurtTimer > 0 ? '#ffffff' : '#35542d';
+    ctx.beginPath();
+    ctx.arc(0, bob, mob.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = mob.aiState === 'chase' ? '#ff3b30' : '#b86b35';
+    ctx.fillRect(5, -5 + bob, 4, 3.5);
+    ctx.fillRect(5, 1.5 + bob, 4, 3.5);
+  }
 
   ctx.restore();
 
-  if (mob.hp < mob.maxHp) {
+  if (!emerging && mob.hp < mob.maxHp) {
     ctx.fillStyle = '#140f0c';
     ctx.fillRect(mob.x - 16, mob.y - 26, 32, 5);
     ctx.fillStyle = '#e0483e';

@@ -2,7 +2,7 @@ export const TILE_SIZE = 48;
 export const MAP_SIZE = 76;
 
 export const PLAYER_STRUCTURES = new Set([
-  'workbench', 'bed', 'campfire',
+  'workbench', 'combiner', 'bed', 'campfire', 'bone_torch',
   'wood_wall', 'wood_door',
   'stone_wall', 'stone_door'
 ]);
@@ -36,6 +36,24 @@ export const ITEMS = {
     color: '#485460',
     info: 'Pierre tranchante (30% sur les rochers).'
   },
+  bone: {
+    id: 'bone',
+    name: 'Os',
+    type: 'resource',
+    sortGroup: 4,
+    maxStack: 64,
+    color: '#e8e0d0',
+    info: 'Recolte sur les squelettes. Sert dans le Combineur.'
+  },
+  arrow: {
+    id: 'arrow',
+    name: 'Fleches',
+    type: 'ammo',
+    sortGroup: 1,
+    maxStack: 64,
+    color: '#c49a6c',
+    info: 'Munitions utilisees par l Arc.'
+  },
   berry: {
     id: 'berry',
     name: 'Baies',
@@ -62,7 +80,7 @@ export const ITEMS = {
     maxStack: 1,
     slashColor: 'rgba(215, 165, 105, 0.75)',
     color: '#a67c52',
-    info: 'Coupe le bois plus vite.'
+    info: 'Coupe les arbres (requise pour les Grands Arbres).'
   },
   wood_pick: {
     id: 'wood_pick',
@@ -106,7 +124,7 @@ export const ITEMS = {
     maxStack: 1,
     slashColor: 'rgba(205, 218, 230, 0.82)',
     color: '#95a5a6',
-    info: 'Abat les arbres tres rapidement.'
+    info: 'Abat les arbres et Grands Arbres tres rapidement.'
   },
   stone_pick: {
     id: 'stone_pick',
@@ -137,7 +155,7 @@ export const ITEMS = {
     info: 'Lame lourde tres efficace la nuit.'
   },
 
-  // Arme speciale Silex
+  // Armes speciales
   flint_dagger: {
     id: 'flint_dagger',
     name: 'Dague Silex',
@@ -153,8 +171,30 @@ export const ITEMS = {
     color: '#576574',
     info: 'Attaque ultra rapide + coupe les buissons a baies en un coup.'
   },
+  bow: {
+    id: 'bow',
+    name: 'Arc',
+    type: 'tool',
+    toolType: 'bow',
+    sortGroup: 1,
+    tier: 2,
+    power: 34,
+    cooldown: 0.44,
+    maxStack: 1,
+    color: '#8f5d30',
+    info: 'Tire des fleches a distance (Clic Gauche). Consomme des Fleches.'
+  },
 
-  // Survie
+  // Survie & Lumiere
+  torch: {
+    id: 'torch',
+    name: 'Torche',
+    type: 'light',
+    sortGroup: 2,
+    maxStack: 16,
+    color: '#f59833',
+    info: 'Tenue en main, eclaire loin la nuit. Combinable avec un Os.'
+  },
   canteen_empty: {
     id: 'canteen_empty',
     name: 'Gourde Vide',
@@ -185,7 +225,18 @@ export const ITEMS = {
     sortGroup: 3,
     maxStack: 8,
     color: '#9e6838',
-    info: 'Poser avec C ou Clic Droit, ouvrir avec E, demonter avec X.'
+    info: 'Ouvrez votre inventaire (Tab / I) a cote pour acceder aux recettes.'
+  },
+  combiner: {
+    id: 'combiner',
+    name: 'Combineur',
+    type: 'placeable',
+    layer: 'object',
+    placeType: 'combiner',
+    sortGroup: 3,
+    maxStack: 4,
+    color: '#6b5b95',
+    info: 'Appuyez sur E a cote pour combiner des objets (ex: Torche + Os).'
   },
   bed: {
     id: 'bed',
@@ -208,6 +259,17 @@ export const ITEMS = {
     maxStack: 16,
     color: '#e67e22',
     info: 'Eclaire une large zone la nuit.'
+  },
+  bone_torch: {
+    id: 'bone_torch',
+    name: 'Torche Os',
+    type: 'placeable',
+    layer: 'object',
+    placeType: 'bone_torch',
+    sortGroup: 3,
+    maxStack: 16,
+    color: '#e8d7b7',
+    info: 'Torche renforcee d os, plantable au sol pour eclairer en continu (X pour recuperer).'
   },
 
   // Constructions - Bois
@@ -311,7 +373,7 @@ export const ITEMS = {
   }
 };
 
-// category: 'tools' | 'build' | 'survival'
+// station: 'hand' | 'workbench' | 'combiner'
 export const RECIPES = [
   // Craft a main nue
   {
@@ -320,7 +382,7 @@ export const RECIPES = [
     station: 'hand',
     category: 'build',
     cost: { wood: 4 },
-    desc: 'Debloque les constructions en bois/pierre et outils avances'
+    desc: 'Debloque les outils, armes et constructions (Tab / I a cote)'
   },
   {
     output: 'wood_axe',
@@ -328,7 +390,7 @@ export const RECIPES = [
     station: 'hand',
     category: 'tools',
     cost: { wood: 3 },
-    desc: 'Coupe les arbres plus vite'
+    desc: 'Coupe les arbres plus vite (requise pour Grands Arbres)'
   },
   {
     output: 'wood_pick',
@@ -354,7 +416,7 @@ export const RECIPES = [
     station: 'workbench',
     category: 'tools',
     cost: { wood: 2, stone: 3 },
-    desc: 'Abat les arbres tres rapidement'
+    desc: 'Abat les arbres et Grands Arbres tres rapidement'
   },
   {
     output: 'stone_pick',
@@ -370,7 +432,7 @@ export const RECIPES = [
     station: 'workbench',
     category: 'tools',
     cost: { wood: 2, stone: 3 },
-    desc: 'Gros degats contre les zombies'
+    desc: 'Gros degats au corps a corps'
   },
   {
     output: 'flint_dagger',
@@ -380,8 +442,40 @@ export const RECIPES = [
     cost: { wood: 1, flint: 2 },
     desc: 'Attaque fulgurante + recolte rapide des baies'
   },
+  {
+    output: 'bow',
+    amount: 1,
+    station: 'workbench',
+    category: 'tools',
+    cost: { flint: 5, stone: 3, wood: 4 },
+    desc: 'Arc de chasse puissant (tire des fleches a distance)'
+  },
+  {
+    output: 'arrow',
+    amount: 4,
+    station: 'workbench',
+    category: 'tools',
+    cost: { wood: 2, stone: 1 },
+    desc: 'Lot de 4 fleches pour l Arc'
+  },
 
-  // Etabli - Survie
+  // Etabli - Survie & Stations
+  {
+    output: 'torch',
+    amount: 1,
+    station: 'workbench',
+    category: 'survival',
+    cost: { wood: 2, stone: 1 },
+    desc: 'Eclaire loin quand tenue en main (combinable avec un Os)'
+  },
+  {
+    output: 'combiner',
+    amount: 1,
+    station: 'workbench',
+    category: 'build',
+    cost: { wood: 4, stone: 4 },
+    desc: 'Station de combinaison (E a cote) pour ameliorer vos objets'
+  },
   {
     output: 'bed',
     amount: 1,
@@ -441,7 +535,7 @@ export const RECIPES = [
     desc: 'Toit en bois (100 PV) - s efface en entrant'
   },
 
-  // Etabli - Constructions Pierre (Fortress)
+  // Etabli - Constructions Pierre
   {
     output: 'stone_wall',
     amount: 1,
@@ -473,5 +567,15 @@ export const RECIPES = [
     category: 'build',
     cost: { stone: 2 },
     desc: 'Toit en pierre (300 PV) - protection aerienne'
+  },
+
+  // Combineur (ouvert avec E)
+  {
+    output: 'bone_torch',
+    amount: 1,
+    station: 'combiner',
+    category: 'survival',
+    cost: { torch: 1, bone: 1 },
+    desc: 'Torche renforcee d os, plantable au sol pour eclairer la nuit'
   }
 ];

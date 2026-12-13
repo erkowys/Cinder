@@ -61,6 +61,12 @@ export function playSfx(name) {
     case 'dagger':
       playTone({ freq: 680, endFreq: 310, duration: 0.05, type: 'sawtooth', gain: 0.05 });
       break;
+    case 'bow':
+      playTone({ freq: 560, endFreq: 190, duration: 0.09, type: 'triangle', gain: 0.11 });
+      break;
+    case 'bone':
+      playTone({ freq: 720, endFreq: 420, duration: 0.07, type: 'triangle', gain: 0.10 });
+      break;
     case 'hitMob':
       playTone({ freq: 160, endFreq: 65, duration: 0.09, type: 'sawtooth', gain: 0.13 });
       break;
@@ -84,6 +90,9 @@ export function playSfx(name) {
       break;
     case 'siege':
       playTone({ freq: 120, endFreq: 60, duration: 0.11, type: 'triangle', gain: 0.11 });
+      break;
+    case 'emerge':
+      playTone({ freq: 95, endFreq: 50, duration: 0.14, type: 'triangle', gain: 0.08 });
       break;
     case 'denied':
       playTone({ freq: 140, endFreq: 110, duration: 0.09, type: 'square', gain: 0.06 });

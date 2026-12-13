@@ -1,15 +1,16 @@
 import { TILE_SIZE, MAP_SIZE, ITEMS, RECIPES, PLAYER_STRUCTURES } from './data.js';
 import {
   createWorld, makeObject, createCorpse, syncNextObjId,
-  getTileAt, isBlocked, isNearWater, findNearestInteractable, findBedAtPoint,
-  hasWallBetween, getConnectedRoofKeys, computeZombieFlowField,
-  getFlowDirection, findSiegeTarget, spawnMobOffCamera
+  getTileAt, isBlocked, isNearWater, findNearestWorkbench,
+  findNearestInteractable, findBedAtPoint, hasWallBetween,
+  getConnectedRoofKeys, checkEnclosedIndoors, computeZombieFlowField,
+  getFlowDirection, findSiegeTarget, findNearbyZombieForRaid, spawnMobAroundPlayer
 } from './world.js';
 import { drawItemSprite, drawHudIcon, drawDayNightClock, drawLogoEmblem } from './sprites.js';
 import { playSfx, isSoundEnabled, setSoundEnabled } from './audio.js';
 import { renderGame, renderMinimap } from './render.js';
 
-const SAVE_KEY = 'cinder_save_v05';
+const SAVE_KEY = 'cinder_save_v06';
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
@@ -42,6 +43,7 @@ const hotbarEl = document.getElementById('hotbar');
 const invOverlay = document.getElementById('inventory-overlay');
 const invTitle = document.getElementById('inv-title');
 const craftSectionTitle = document.getElementById('craft-section-title');
+const craftTabsEl = document.getElementById('craft-tabs');
 const bagGrid = document.getElementById('bag-grid');
 const invHotbarGrid = document.getElementById('inv-hotbar-grid');
 const craftList = document.getElementById('craft-list');
@@ -59,7 +61,7 @@ const tooltipEl = document.getElementById('item-tooltip');
 let mode = 'menu';
 let paused = false;
 let invOpen = false;
-let invStation = 'hand';
+let invStation = 'hand'; // 'hand' | 'workbench' | 'combiner'
 let craftCategory = 'all';
 let pickedSlotIndex = null;
 let activeCorpse = null;
@@ -74,6 +76,8 @@ let minimapTimer = 0;
 let zombieFlowField = null;
 let activeRoofKeys = new Set();
 let roofAlpha = 1;
+let interiorKeys = new Set();
+let enclosedAlpha = 0;
 
 const BASE_ZOOM = 1.48;
 const INDOOR_ZOOM = 1.72;
@@ -101,11 +105,7 @@ function screenToWorld(sx, sy) {
 
 // ==================== SAUVEGARDE AUTO ====================
 function hasSave() {
-  try {
-    return Boolean(localStorage.getItem(SAVE_KEY));
-  } catch {
-    return false;
-  }
+  try { return Boolean(localStorage.getItem(SAVE_KEY)); } catch { return false; }
 }
 
 function saveGame(showFeedback = false) {
@@ -143,9 +143,7 @@ function saveGame(showFeedback = false) {
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
     updateContinueButton();
-    if (showFeedback) {
-      addFloatingText(player.x, player.y - 28, 'Partie sauvegardee', '#72e69b');
-    }
+    if (showFeedback) addFloatingText(player.x, player.y - 28, 'Partie sauvegardee', '#72e69b');
   } catch {}
 }
 
@@ -157,6 +155,7 @@ function loadSavedGame() {
 
     world = {
       ...data.world,
+      projectiles: [],
       footprints: [],
       particles: [],
       slashes: [],
@@ -204,6 +203,8 @@ function loadSavedGame() {
     pickedSlotIndex = null;
     activeRoofKeys = new Set();
     roofAlpha = 1;
+    interiorKeys = new Set();
+    enclosedAlpha = 0;
     zombieFlowField = null;
 
     mode = 'playing';
@@ -291,6 +292,8 @@ function initWorldAndPlayer() {
   pickedSlotIndex = null;
   activeRoofKeys = new Set();
   roofAlpha = 1;
+  interiorKeys = new Set();
+  enclosedAlpha = 0;
   zombieFlowField = null;
   minimapBiome.textContent = world.profileName || 'CARTE';
 
@@ -553,8 +556,20 @@ function openInventory(station = 'hand') {
     btn.classList.toggle('active', btn.dataset.cat === 'all');
   });
 
-  invTitle.textContent = station === 'workbench' ? 'ETABLI & INVENTAIRE' : 'INVENTAIRE & CRAFT RAPIDE';
-  craftSectionTitle.textContent = station === 'workbench' ? 'ATELIER DE L ETABLI' : 'CRAFT A MAIN NUE (POSEZ UN ETABLI POUR PLUS)';
+  if (station === 'combiner') {
+    invTitle.textContent = 'COMBINEUR & INVENTAIRE';
+    craftSectionTitle.textContent = 'RECETTES DE COMBINAISON';
+    craftTabsEl.classList.add('hidden');
+  } else if (station === 'workbench') {
+    invTitle.textContent = 'ETABLI & INVENTAIRE';
+    craftSectionTitle.textContent = 'ATELIER DE L ETABLI';
+    craftTabsEl.classList.remove('hidden');
+  } else {
+    invTitle.textContent = 'INVENTAIRE & CRAFT RAPIDE';
+    craftSectionTitle.textContent = 'CRAFT A MAIN NUE (APPROCHEZ UN ETABLI POUR PLUS)';
+    craftTabsEl.classList.remove('hidden');
+  }
+
   invOverlay.classList.remove('hidden');
   refreshInventoryUI();
 }
@@ -807,7 +822,12 @@ function refreshInventoryUI() {
 
   craftList.innerHTML = '';
   const visibleRecipes = RECIPES.filter(r => {
-    if (invStation !== 'workbench' && r.station !== 'hand') return false;
+    if (invStation === 'combiner') return r.station === 'combiner';
+    if (invStation === 'workbench') {
+      if (r.station !== 'workbench' && r.station !== 'hand') return false;
+    } else {
+      if (r.station !== 'hand') return false;
+    }
     if (craftCategory !== 'all' && r.category !== craftCategory) return false;
     return true;
   });
@@ -865,7 +885,7 @@ function refreshInventoryUI() {
 
     const tag = document.createElement('div');
     tag.className = 'craft-tag';
-    tag.textContent = 'CRAFT';
+    tag.textContent = invStation === 'combiner' ? 'COMBINER' : 'CRAFT';
     card.appendChild(tag);
 
     if (canCraft) {
@@ -882,7 +902,7 @@ function refreshInventoryUI() {
   }
 }
 
-// ==================== EFFETS & COMBAT ====================
+// ==================== EFFETS, PROJECTILES & COMBAT ====================
 function addFloatingText(x, y, text, color = '#fff', small = false) {
   world.floatingTexts.push({ x, y, text, color, small, life: small ? 0.75 : 1.0, maxLife: small ? 0.75 : 1.0 });
 }
@@ -908,11 +928,61 @@ function addFootprint(x, y, angle, isMob = false) {
   world.footprints.push({ x, y, angle, isMob, life: 4.5, maxLife: 4.5 });
 }
 
+function spawnArrow(owner, x, y, angle, damage, speed = 440) {
+  world.projectiles.push({
+    owner,
+    x: x + Math.cos(angle) * 16,
+    y: y + Math.sin(angle) * 16,
+    vx: Math.cos(angle) * speed,
+    vy: Math.sin(angle) * speed,
+    angle,
+    damage,
+    life: 1.35
+  });
+}
+
+function handleMobDeath(mob, idx) {
+  world.mobs.splice(idx, 1);
+  screenShake = Math.max(screenShake, 0.55);
+  if (mob.mobType === 'skeleton') {
+    playSfx('bone');
+    addParticles(mob.x, mob.y, '#e8e0d0', 14);
+    addItem('bone', 1);
+    addFloatingText(mob.x, mob.y - 24, '+1 Os', '#f2ece1');
+    if (Math.random() < 0.05) {
+      addItem('bow', 1);
+      addFloatingText(mob.x, mob.y - 42, '+1 Arc !', '#ffd166');
+    }
+    if (Math.random() < 0.05) {
+      addItem('arrow', 4);
+      addFloatingText(mob.x, mob.y - 56, '+4 Fleches !', '#ffd166');
+    }
+  } else {
+    addParticles(mob.x, mob.y, '#35542d', 12);
+  }
+}
+
 function performAttack() {
   if (isDead || paused || invOpen || activeCorpse || player.attackCooldown > 0) return;
 
   const held = player.heldItemId ? ITEMS[player.heldItemId] : null;
   const cd = (held && held.cooldown) ? held.cooldown : 0.28;
+
+  // Tir a l'Arc
+  if (held && held.toolType === 'bow') {
+    player.attackCooldown = cd;
+    if (countItem('arrow') <= 0) {
+      playSfx('denied');
+      addFloatingText(player.x, player.y - 24, 'Plus de fleches', '#ff7675', true);
+      return;
+    }
+    consumeItem('arrow', 1);
+    player.swingTimer = 0.12;
+    spawnArrow('player', player.x, player.y, player.angle, held.power, 480);
+    playSfx('bow');
+    return;
+  }
+
   player.attackCooldown = cd;
   player.swingTimer = Math.min(0.18, cd * 0.85);
 
@@ -933,9 +1003,10 @@ function performAttack() {
   const hitX = player.x + Math.cos(player.angle) * reach;
   const hitY = player.y + Math.sin(player.angle) * reach;
 
-  // 1. Monstres (impossible de taper a travers un mur ou une porte fermee)
+  // 1. Monstres
   for (let i = world.mobs.length - 1; i >= 0; i--) {
     const mob = world.mobs[i];
+    if (mob.spawnTimer > 0) continue;
     if (Math.hypot(mob.x - hitX, mob.y - hitY) < mob.radius + 24) {
       if (hasWallBetween(world, player.x, player.y, mob.x, mob.y)) continue;
 
@@ -950,7 +1021,7 @@ function performAttack() {
       mob.aiState = 'chase';
       mob.loseAggroTimer = 0;
       screenShake = Math.max(screenShake, isDagger ? 0.22 : 0.42);
-      playSfx('hitMob');
+      playSfx(mob.mobType === 'skeleton' ? 'bone' : 'hitMob');
 
       const kbDist = isDagger ? 11 : 22;
       const kbAngle = Math.atan2(mob.y - player.y, mob.x - player.x);
@@ -960,18 +1031,14 @@ function performAttack() {
         mob.x = nx;
         mob.y = ny;
       }
-      addParticles(mob.x, mob.y, '#e74c3c', 7);
+      addParticles(mob.x, mob.y, mob.mobType === 'skeleton' ? '#e8e0d0' : '#e74c3c', 7);
       addFloatingText(mob.x, mob.y - 20, `-${dmg}`, isDagger ? '#ffd166' : '#ff7675');
-      if (mob.hp <= 0) {
-        world.mobs.splice(i, 1);
-        screenShake = Math.max(screenShake, 0.65);
-        addParticles(mob.x, mob.y, '#35542d', 12);
-      }
+      if (mob.hp <= 0) handleMobDeath(mob, i);
       return;
     }
   }
 
-  // 2. Ressources naturelles uniquement (vos propres constructions sont protegees : utilisez X pour demonter)
+  // 2. Ressources naturelles (constructions protegees : X pour demonter)
   for (let i = world.objects.length - 1; i >= 0; i--) {
     const obj = world.objects[i];
     if (PLAYER_STRUCTURES.has(obj.type)) continue;
@@ -987,10 +1054,18 @@ function performAttack() {
         return;
       }
 
+      if (obj.type === 'big_tree' && (!held || held.toolType !== 'axe')) {
+        obj.shakeTimer = 0.12;
+        playSfx('denied');
+        addParticles(obj.x, obj.y, '#5e391c', 3);
+        addFloatingText(obj.x, obj.y - 26, 'Hache requise', '#ff7675');
+        return;
+      }
+
       let dmg = 10;
       if (held && held.type === 'tool') {
         if (held.toolType === 'dagger' && obj.type === 'bush') dmg = held.bushPower || 25;
-        else if (held.toolType === 'axe' && obj.type === 'tree') dmg = held.power;
+        else if (held.toolType === 'axe' && (obj.type === 'tree' || obj.type === 'big_tree')) dmg = held.power;
         else if (held.toolType === 'pick' && obj.type === 'rock') dmg = held.power;
         else dmg = 12;
       }
@@ -1047,14 +1122,14 @@ function getBuildPreview() {
   if (item.layer === 'floor') {
     const existing = world.floors[key];
     const exType = existing ? (typeof existing === 'string' ? existing : existing.type) : null;
-    // Autorise aussi d'ameliorer un sol en bois en sol en pierre
     valid = valid && (!exType || (exType === 'wood_floor' && item.placeType === 'stone_floor'));
   } else if (item.layer === 'roof') {
     const existing = world.roofs[key];
     const exType = existing ? (typeof existing === 'string' ? existing : existing.type) : null;
     valid = valid && (!exType || (exType === 'wood_roof' && item.placeType === 'stone_roof'));
   } else {
-    const notOnPlayer = item.placeType === 'bed' ? true : Math.hypot(cx - player.x, cy - player.y) >= 28;
+    const nonBlocking = item.placeType === 'bed' || item.placeType === 'bone_torch' || item.placeType === 'campfire';
+    const notOnPlayer = nonBlocking ? true : Math.hypot(cx - player.x, cy - player.y) >= 28;
     const tileFree = !world.objects.some(o => o.gx === gx && o.gy === gy);
     valid = valid && notOnPlayer && tileFree;
   }
@@ -1069,7 +1144,6 @@ function getBuildPreview() {
   };
 }
 
-// Touche X : demonte et restocke n'importe quelle construction du joueur sous la souris
 function dismantleUnderMouse() {
   if (isDead || paused || invOpen || activeCorpse) return;
   const wm = screenToWorld(mouse.x, mouse.y);
@@ -1083,7 +1157,6 @@ function dismantleUnderMouse() {
   const cx = gx * TILE_SIZE + TILE_SIZE / 2;
   const cy = gy * TILE_SIZE + TILE_SIZE / 2;
 
-  // 1. Structure objet (mur, porte, etabli, lit, feu)
   const objIdx = world.objects.findIndex(o => o.gx === gx && o.gy === gy && PLAYER_STRUCTURES.has(o.type));
   if (objIdx !== -1) {
     const obj = world.objects[objIdx];
@@ -1095,13 +1168,12 @@ function dismantleUnderMouse() {
     }
     world.objects.splice(objIdx, 1);
     zombieFlowField = null;
-    playSfx(obj.type.startsWith('stone') ? 'stone' : 'wood');
+    playSfx(obj.type.startsWith('stone') || obj.type === 'combiner' ? 'stone' : 'wood');
     addParticles(cx, cy, ITEMS[obj.drop]?.color || '#8b5a2b', 7);
     addFloatingText(cx, cy - 14, `+1 ${ITEMS[obj.drop].name}`, '#ffeaa7');
     return;
   }
 
-  // 2. Toit
   if (world.roofs[key]) {
     const rf = world.roofs[key];
     const rType = typeof rf === 'string' ? rf : rf.type;
@@ -1113,7 +1185,6 @@ function dismantleUnderMouse() {
     return;
   }
 
-  // 3. Sol
   if (world.floors[key]) {
     const fl = world.floors[key];
     const fType = typeof fl === 'string' ? fl : fl.type;
@@ -1132,7 +1203,6 @@ function useSelectedItem(allowBedClick = false) {
   const item = itemId ? ITEMS[itemId] : null;
   const nearWater = isNearWater(world, player.x, player.y);
 
-  // Priorite au Lit UNIQUEMENT si on ne tient pas une construction (evite le bug sol/toit sur un lit)
   if (allowBedClick && (!item || item.type !== 'placeable')) {
     const wm = screenToWorld(mouse.x, mouse.y);
     const bed = findBedAtPoint(world, wm.x, wm.y, player.x, player.y);
@@ -1148,7 +1218,6 @@ function useSelectedItem(allowBedClick = false) {
     }
   }
 
-  // 1. Gourde vide pres de l'eau
   if (item && item.type === 'canteen_empty') {
     if (nearWater) {
       consumeItem('canteen_empty', 1, player.selectedSlot);
@@ -1163,7 +1232,6 @@ function useSelectedItem(allowBedClick = false) {
     return;
   }
 
-  // 2. Boire gourde pleine
   if (item && item.type === 'drink') {
     if (player.thirst >= player.maxThirst) return;
     player.thirst = Math.min(player.maxThirst, player.thirst + item.thirst);
@@ -1175,7 +1243,6 @@ function useSelectedItem(allowBedClick = false) {
     return;
   }
 
-  // 3. Manger
   if (item && item.type === 'food') {
     if (player.hunger >= player.maxHunger && player.hp >= player.maxHp) return;
     player.hunger = Math.min(player.maxHunger, player.hunger + item.hunger);
@@ -1187,24 +1254,17 @@ function useSelectedItem(allowBedClick = false) {
     return;
   }
 
-  // 4. Poser une construction (C ou Clic Droit)
   if (item && item.type === 'placeable') {
     const preview = getBuildPreview();
     if (preview && preview.valid) {
       if (preview.layer === 'floor') {
         const old = world.floors[preview.key];
-        if (old) {
-          const oldType = typeof old === 'string' ? old : old.type;
-          addItem(oldType, 1);
-        }
+        if (old) addItem(typeof old === 'string' ? old : old.type, 1);
         const hp = item.hp || 100;
         world.floors[preview.key] = { type: preview.placeType, hp, maxHp: hp };
       } else if (preview.layer === 'roof') {
         const old = world.roofs[preview.key];
-        if (old) {
-          const oldType = typeof old === 'string' ? old : old.type;
-          addItem(oldType, 1);
-        }
+        if (old) addItem(typeof old === 'string' ? old : old.type, 1);
         const hp = item.hp || 100;
         world.roofs[preview.key] = { type: preview.placeType, hp, maxHp: hp };
       } else {
@@ -1212,7 +1272,7 @@ function useSelectedItem(allowBedClick = false) {
         if (newObj) world.objects.push(newObj);
       }
       consumeItem(itemId, 1, player.selectedSlot);
-      playSfx(preview.placeType.startsWith('stone') ? 'stone' : 'place');
+      playSfx(preview.placeType.startsWith('stone') || preview.placeType === 'combiner' ? 'stone' : 'place');
       addParticles(preview.cx, preview.cy, preview.color, 9);
       screenShake = Math.max(screenShake, 0.2);
       zombieFlowField = null;
@@ -1223,7 +1283,6 @@ function useSelectedItem(allowBedClick = false) {
     return;
   }
 
-  // 5. Boire a mains nues pres de l'eau
   if (nearWater && player.thirst < player.maxThirst) {
     player.thirst = Math.min(player.maxThirst, player.thirst + 32);
     playSfx('drink');
@@ -1232,6 +1291,7 @@ function useSelectedItem(allowBedClick = false) {
   }
 }
 
+// Touche E : Cadavre, Combineur, Porte, Eau
 function handleInteractKey() {
   if (isDead || paused || mode !== 'playing') return;
   if (invOpen) { closeInventory(); return; }
@@ -1243,18 +1303,16 @@ function handleInteractKey() {
       openCorpseModal(near.ref);
       return;
     }
-    if (near.kind === 'workbench') {
-      openInventory('workbench');
+    if (near.kind === 'combiner') {
+      openInventory('combiner');
       return;
     }
     if (near.kind === 'door') {
       const door = near.ref;
-      // Si on essaie de FERMER la porte, verifier que personne n'est dans l'encadrement
       if (door.open) {
         const playerBlocking = Math.hypot(player.x - door.x, player.y - door.y) < (player.radius + door.radius + 4);
         const mobBlocking = world.mobs.some(m => Math.hypot(m.x - door.x, m.y - door.y) < (m.radius + door.radius + 2));
         if (playerBlocking || mobBlocking) {
-          // Message tres discret et SANS aucun bruit
           addFloatingText(door.x, door.y - 22, 'Passage bloque', '#cbb9a8', true);
           return;
         }
@@ -1282,6 +1340,15 @@ function handleInteractKey() {
       addParticles(player.x, player.y, '#4ba8f5', 10);
       addFloatingText(player.x, player.y - 24, '+32 Soif', '#74c0fc');
     }
+  }
+}
+
+function toggleSmartInventory() {
+  if (invOpen) {
+    closeInventory();
+  } else {
+    const nearBench = findNearestWorkbench(world, player.x, player.y, 86);
+    openInventory(nearBench ? 'workbench' : 'hand');
   }
 }
 
@@ -1358,7 +1425,7 @@ function update(dt, now) {
   if (player.hurtTimer > 0) player.hurtTimer -= dt;
   if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 2.8);
 
-  // Toit dynamique + zoom interieur
+  // Toit dynamique + vision reduite exterieure si interieur clos + zoom interieur
   const pgx = Math.floor(player.x / TILE_SIZE);
   const pgy = Math.floor(player.y / TILE_SIZE);
   const underRoof = Boolean(world.roofs[`${pgx},${pgy}`]);
@@ -1366,15 +1433,25 @@ function update(dt, now) {
   if (underRoof) {
     activeRoofKeys = getConnectedRoofKeys(world, pgx, pgy);
     roofAlpha = Math.max(0, roofAlpha - dt * 5.5);
+
+    const enc = checkEnclosedIndoors(world, activeRoofKeys);
+    interiorKeys = enc.interiorKeys;
+    if (enc.enclosed) {
+      enclosedAlpha = Math.min(1, enclosedAlpha + dt * 4.5);
+    } else {
+      enclosedAlpha = Math.max(0, enclosedAlpha - dt * 5.0);
+    }
   } else {
     roofAlpha = Math.min(1, roofAlpha + dt * 4.5);
+    enclosedAlpha = Math.max(0, enclosedAlpha - dt * 5.0);
     if (roofAlpha >= 0.99) activeRoofKeys = new Set();
+    if (enclosedAlpha <= 0.01) interiorKeys = new Set();
   }
 
   const targetZoom = underRoof ? INDOOR_ZOOM : BASE_ZOOM;
   camera.zoom += (targetZoom - camera.zoom) * Math.min(1, dt * 5.5);
 
-  // Faim, Soif, Vie & Alertes
+  // Faim, Soif, Vie
   player.hunger = Math.max(0, player.hunger - dt * 0.65);
   player.thirst = Math.max(0, player.thirst - dt * 0.95);
   if (player.hunger === 0) player.hp = Math.max(0, player.hp - dt * 3.5);
@@ -1396,6 +1473,7 @@ function update(dt, now) {
     const hoverBed = (!heldItem || heldItem.type !== 'placeable')
       ? findBedAtPoint(world, wm.x, wm.y, player.x, player.y)
       : null;
+    const nearBench = findNearestWorkbench(world, player.x, player.y, 86);
     const near = findNearestInteractable(world, player.x, player.y, 74);
     const nearWater = isNearWater(world, player.x, player.y);
 
@@ -1405,11 +1483,14 @@ function update(dt, now) {
     } else if (near && near.kind === 'corpse') {
       contextPrompt.textContent = 'E : Fouiller le cadavre';
       contextPrompt.classList.remove('hidden');
-    } else if (near && near.kind === 'workbench') {
-      contextPrompt.textContent = 'E : Ouvrir l Etabli';
+    } else if (near && near.kind === 'combiner') {
+      contextPrompt.textContent = 'E : Ouvrir le Combineur';
       contextPrompt.classList.remove('hidden');
     } else if (near && near.kind === 'door') {
       contextPrompt.textContent = near.ref.open ? 'E : Fermer la porte' : 'E : Ouvrir la porte';
+      contextPrompt.classList.remove('hidden');
+    } else if (nearBench) {
+      contextPrompt.textContent = 'Tab / I : Ouvrir l Etabli';
       contextPrompt.classList.remove('hidden');
     } else if (nearWater) {
       contextPrompt.textContent = player.heldItemId === 'canteen_empty'
@@ -1441,22 +1522,77 @@ function update(dt, now) {
     return;
   }
 
-  // Objets & braises
+  // Objets, braises des feux de camp et torches en os
   emberTimer -= dt;
   for (const obj of world.objects) {
     if (obj.shakeTimer > 0) obj.shakeTimer = Math.max(0, obj.shakeTimer - dt);
-    if (obj.type === 'campfire' && emberTimer <= 0 && Math.random() < 0.5) {
-      addParticles(obj.x + (Math.random() - 0.5) * 10, obj.y - 4, Math.random() < 0.5 ? '#ff9f43' : '#ffd166', 1, true);
+    if ((obj.type === 'campfire' || obj.type === 'bone_torch') && emberTimer <= 0 && Math.random() < 0.45) {
+      const oy = obj.type === 'bone_torch' ? obj.y - 14 : obj.y - 4;
+      addParticles(obj.x + (Math.random() - 0.5) * 8, oy, Math.random() < 0.5 ? '#ff9f43' : '#ffd166', 1, true);
     }
   }
   if (emberTimer <= 0) emberTimer = 0.16;
 
-  // ==================== IA ZOMBIES : SPAWN HORS CAMERA, ERRANCE, DETECTION, SIEGE ====================
+  // ==================== PROJECTILES (FLECHES) ====================
+  for (let i = world.projectiles.length - 1; i >= 0; i--) {
+    const p = world.projectiles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+
+    let hit = false;
+    // Collision avec murs, portes fermees, arbres, rochers
+    for (const obj of world.objects) {
+      if (!obj.solid) continue;
+      if (Math.hypot(p.x - obj.x, p.y - obj.y) < obj.radius + 4) {
+        addParticles(p.x, p.y, '#c49a6c', 4);
+        hit = true;
+        break;
+      }
+    }
+
+    if (!hit && p.owner === 'player') {
+      for (let mIdx = world.mobs.length - 1; mIdx >= 0; mIdx--) {
+        const mob = world.mobs[mIdx];
+        if (mob.spawnTimer > 0) continue;
+        if (Math.hypot(p.x - mob.x, p.y - mob.y) < mob.radius + 6) {
+          mob.hp -= p.damage;
+          mob.hurtTimer = 0.14;
+          mob.aiState = 'chase';
+          mob.loseAggroTimer = 0;
+          playSfx(mob.mobType === 'skeleton' ? 'bone' : 'hitMob');
+          addParticles(mob.x, mob.y, mob.mobType === 'skeleton' ? '#e8e0d0' : '#e74c3c', 7);
+          addFloatingText(mob.x, mob.y - 20, `-${p.damage}`, '#ffd166');
+          if (mob.hp <= 0) handleMobDeath(mob, mIdx);
+          hit = true;
+          break;
+        }
+      }
+    } else if (!hit && p.owner === 'skeleton') {
+      if (Math.hypot(p.x - player.x, p.y - player.y) < player.radius + 5) {
+        player.hp = Math.max(0, player.hp - p.damage);
+        player.hurtTimer = 0.22;
+        screenShake = Math.max(screenShake, 0.45);
+        playSfx('hurt');
+        addParticles(player.x, player.y, '#e74c3c', 6);
+        addFloatingText(player.x, player.y - 22, `-${p.damage}`, '#ff7675');
+        hit = true;
+      }
+    }
+
+    if (hit || p.life <= 0) world.projectiles.splice(i, 1);
+  }
+
+  // ==================== SPAWN & IA (ZOMBIES + SQUELETTES + RAIDS) ====================
   if (isNight) {
     spawnTimer -= dt;
-    if (spawnTimer <= 0 && world.mobs.length < 14) {
-      spawnMobOffCamera(world, camera, canvas.width, canvas.height);
-      spawnTimer = 3.2;
+    if (spawnTimer <= 0 && world.mobs.length < 10) {
+      const spawned = spawnMobAroundPlayer(world, player);
+      if (spawned) {
+        addParticles(spawned.x, spawned.y + 6, '#5c3c20', 10, true);
+        if (Math.hypot(spawned.x - player.x, spawned.y - player.y) < 380) playSfx('emerge');
+      }
+      spawnTimer = 4.2;
     }
   } else {
     for (let i = world.mobs.length - 1; i >= 0; i--) {
@@ -1465,7 +1601,7 @@ function update(dt, now) {
     }
   }
 
-  const anyChasing = world.mobs.some(m => m.aiState === 'chase');
+  const anyChasing = world.mobs.some(m => m.aiState === 'chase' && m.spawnTimer <= 0);
   if (anyChasing) {
     pathTimer -= dt;
     if (pathTimer <= 0 || !zombieFlowField) {
@@ -1474,29 +1610,40 @@ function update(dt, now) {
     }
   }
 
-  const VISION_RANGE = 250;
-  const LOSE_RANGE = 420;
+  const VISION_RANGE = 265;
+  const LOSE_RANGE = 430;
 
   for (const mob of world.mobs) {
     if (mob.hurtTimer > 0) mob.hurtTimer -= dt;
     if (mob.attackCooldown > 0) mob.attackCooldown -= dt;
 
+    // Animation de sortie de terre : ne bouge pas encore, projette de la terre
+    if (mob.spawnTimer > 0) {
+      mob.spawnTimer -= dt;
+      if (Math.random() < 0.25) {
+        addParticles(mob.x + (Math.random() - 0.5) * 14, mob.y + 6, '#5c3c20', 1, true);
+      }
+      continue;
+    }
+
     const oldMx = mob.x;
     const oldMy = mob.y;
     const distToPlayer = Math.hypot(player.x - mob.x, player.y - mob.y);
+    const wallBlocksSight = hasWallBetween(world, mob.x, mob.y, player.x, player.y);
 
-    // Detection visuelle (ou perte d'aggro si le joueur s'enfuit tres loin)
+    // Detection visuelle
     if (mob.aiState !== 'chase') {
-      if (distToPlayer < VISION_RANGE && !hasWallBetween(world, mob.x, mob.y, player.x, player.y)) {
+      if (distToPlayer < VISION_RANGE && !wallBlocksSight) {
         mob.aiState = 'chase';
         mob.loseAggroTimer = 0;
       }
     } else {
       if (distToPlayer > LOSE_RANGE) {
         mob.loseAggroTimer = (mob.loseAggroTimer || 0) + dt;
-        if (mob.loseAggroTimer > 4) {
+        if (mob.loseAggroTimer > 4.5) {
           mob.aiState = 'wander';
           mob.loseAggroTimer = 0;
+          mob.raidTargetId = null;
         }
       } else {
         mob.loseAggroTimer = 0;
@@ -1504,7 +1651,7 @@ function update(dt, now) {
     }
 
     if (mob.aiState !== 'chase') {
-      // Errance libre sur la map
+      // Errance libre
       mob.wanderTimer = (mob.wanderTimer || 0) - dt;
       if (mob.wanderTimer <= 0) {
         mob.wanderAngle = Math.random() * Math.PI * 2;
@@ -1521,9 +1668,85 @@ function update(dt, now) {
         mob.wanderAngle += Math.PI * 0.6 + (Math.random() - 0.5) * 0.8;
         mob.wanderTimer = 1.2;
       }
+    } else if (mob.mobType === 'skeleton') {
+      // ==================== IA SQUELETTE (DISTANCE + STRAFE + RAID ZOMBIE) ====================
+      const flow = getFlowDirection(world, zombieFlowField, mob.x, mob.y, player.x, player.y);
+      const angToPlayer = Math.atan2(player.y - mob.y, player.x - mob.x);
+
+      if (!flow.reachable && wallBlocksSight) {
+        // Joueur enferme -> le squelette va chercher un zombie en le touchant pour le ramener casser la porte
+        let ally = mob.raidTargetId ? world.mobs.find(m => m.id === mob.raidTargetId && m.mobType === 'zombie') : null;
+        if (!ally) {
+          ally = findNearbyZombieForRaid(world, mob.x, mob.y, 440);
+          mob.raidTargetId = ally ? ally.id : null;
+        }
+
+        if (ally && ally.aiState !== 'chase') {
+          const dAlly = Math.hypot(ally.x - mob.x, ally.y - mob.y);
+          const angAlly = Math.atan2(ally.y - mob.y, ally.x - mob.x);
+          mob.angle = angAlly;
+          if (dAlly <= mob.radius + ally.radius + 10) {
+            // Il touche le zombie pour l'alerter et lancer le raid !
+            ally.aiState = 'chase';
+            ally.loseAggroTimer = 0;
+            addFloatingText(ally.x, ally.y - 24, '!', '#ff9f43');
+            addParticles(ally.x, ally.y, '#ff9f43', 6, true);
+            mob.raidTargetId = null;
+          } else {
+            moveMobSmart(mob, angAlly, mob.speed * 1.05 * dt);
+          }
+        } else {
+          // Attendre en retrait pres de la porte pendant que les zombies la cassent
+          const targetStruct = findSiegeTarget(world, mob.x, mob.y, player.x, player.y);
+          if (targetStruct) {
+            const dStruct = Math.hypot(targetStruct.x - mob.x, targetStruct.y - mob.y);
+            const angStruct = Math.atan2(targetStruct.y - mob.y, targetStruct.x - mob.x);
+            mob.angle = angStruct;
+            if (dStruct > 120) {
+              moveMobSmart(mob, angStruct, mob.speed * 0.85 * dt);
+            } else if (dStruct < 80) {
+              moveMobSmart(mob, angStruct + Math.PI, mob.speed * 0.6 * dt);
+            }
+          }
+        }
+      } else {
+        // Combat a distance normal : recule si trop proche, strafe gauche/droite, tire des fleches
+        mob.raidTargetId = null;
+        mob.angle = angToPlayer;
+        mob.strafeTimer = (mob.strafeTimer || 1.5) - dt;
+        if (mob.strafeTimer <= 0) {
+          mob.strafeDir = (mob.strafeDir || 1) * -1;
+          mob.strafeTimer = 1.2 + Math.random() * 1.4;
+        }
+
+        if (wallBlocksSight) {
+          // Contournement jusqu'a avoir une ligne de tir
+          moveMobSmart(mob, flow.angle, mob.speed * dt);
+        } else {
+          if (distToPlayer < 130) {
+            // Recule tout en strafant legerement
+            const retreatAng = angToPlayer + Math.PI + (mob.strafeDir || 1) * 0.35;
+            moveMobSmart(mob, retreatAng, mob.speed * 0.95 * dt);
+          } else if (distToPlayer > 225) {
+            // Se rapproche
+            moveMobSmart(mob, flow.angle, mob.speed * 0.9 * dt);
+          } else {
+            // Strafe gauche / droite
+            const strafeAng = angToPlayer + (mob.strafeDir || 1) * (Math.PI / 2);
+            moveMobSmart(mob, strafeAng, mob.speed * 0.72 * dt);
+          }
+
+          if (mob.attackCooldown <= 0 && distToPlayer < 310) {
+            mob.attackCooldown = 1.65;
+            const spread = (Math.random() - 0.5) * 0.1;
+            spawnArrow('skeleton', mob.x, mob.y, angToPlayer + spread, 10, 340);
+            playSfx('bow');
+          }
+        }
+      }
     } else {
-      // Poursuite ou Siege de batiment
-      const canHitPlayerDirectly = distToPlayer <= 26 && !hasWallBetween(world, mob.x, mob.y, player.x, player.y);
+      // ==================== IA ZOMBIE (POURSUITE + SIEGE) ====================
+      const canHitPlayerDirectly = distToPlayer <= 26 && !wallBlocksSight;
 
       if (canHitPlayerDirectly) {
         mob.angle = Math.atan2(player.y - mob.y, player.x - mob.x);
@@ -1542,7 +1765,6 @@ function update(dt, now) {
           mob.angle = flow.angle;
           moveMobSmart(mob, flow.angle, mob.speed * dt);
         } else {
-          // Le joueur est enferme -> Siege (porte prioritaire, sinon mur)
           const targetStruct = findSiegeTarget(world, mob.x, mob.y, player.x, player.y);
           if (targetStruct) {
             const dStruct = Math.hypot(targetStruct.x - mob.x, targetStruct.y - mob.y);
@@ -1573,7 +1795,7 @@ function update(dt, now) {
       }
     }
 
-    // Traces de pas des zombies dans le sable
+    // Traces de pas des monstres dans le sable
     const mobMoved = Math.hypot(mob.x - oldMx, mob.y - oldMy);
     if (mobMoved > 0.1) {
       mob.stepDist = (mob.stepDist || 0) + mobMoved;
@@ -1668,8 +1890,7 @@ window.addEventListener('keydown', e => {
 
   if (e.code === 'Tab' || e.code === 'KeyI') {
     e.preventDefault();
-    if (invOpen) closeInventory();
-    else openInventory('hand');
+    toggleSmartInventory();
     return;
   }
 
@@ -1718,7 +1939,6 @@ canvas.addEventListener('wheel', e => {
 });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
-// Onglets categories craft
 document.querySelectorAll('.craft-tab').forEach(btn => {
   btn.onclick = () => {
     craftCategory = btn.dataset.cat;
@@ -1728,7 +1948,6 @@ document.querySelectorAll('.craft-tab').forEach(btn => {
   };
 });
 
-// Boutons UI
 btnContinue.onclick = () => {
   if (!loadSavedGame()) startNewGame();
 };
@@ -1751,10 +1970,7 @@ settingMinimapBtn.onclick = () => {
   updateSettingsUI();
 };
 
-document.getElementById('inv-toggle').onclick = () => {
-  if (invOpen) closeInventory();
-  else openInventory('hand');
-};
+document.getElementById('inv-toggle').onclick = toggleSmartInventory;
 document.getElementById('inv-close').onclick = closeInventory;
 document.getElementById('sort-bag-btn').onclick = sortBackpack;
 
@@ -1777,7 +1993,6 @@ document.getElementById('respawn-btn').onclick = respawnInWorld;
 document.getElementById('restart-btn').onclick = startNewGame;
 document.getElementById('menu-return-btn').onclick = returnToMenu;
 
-// Demarrage
 initWorldAndPlayer();
 updateContinueButton();
 updateSettingsUI();
@@ -1799,7 +2014,9 @@ function loop(now) {
     isMenu: mode === 'menu',
     activeRoofKeys,
     roofAlpha,
-    holdingRoof: player.heldItemId === 'wood_roof' || player.heldItemId === 'stone_roof'
+    holdingRoof: player.heldItemId === 'wood_roof' || player.heldItemId === 'stone_roof',
+    interiorKeys,
+    enclosedAlpha
   });
   requestAnimationFrame(loop);
 }

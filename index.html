@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CINDER - Survie 2D  </title>
+  <title>CINDER v0.6 - Survie 2D</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -26,7 +26,7 @@
         <button id="btn-settings" class="menu-btn">PARAMETRES</button>
         <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
       </div>
-      <div class="menu-version">v0.5 &mdash; Stone Fortress Update</div>
+      <div class="menu-version">v0.6 &mdash; Bone &amp; Bow Update</div>
     </div>
   </div>
 
@@ -41,7 +41,7 @@
         <div class="setting-row">
           <div>
             <strong>Effets sonores</strong>
-            <span>Bruitages de recolte, combat, portes et eau</span>
+            <span>Bruitages de recolte, combat, arc, portes et eau</span>
           </div>
           <button id="setting-sound-btn" class="hud-btn">ACTIVE</button>
         </div>
@@ -65,40 +65,32 @@
       </div>
       <div class="modal-body changelog-content">
         <div class="log-entry">
+          <div class="log-ver">v0.6 &mdash; Bone &amp; Bow Update</div>
+          <ul>
+            <li>Nouvel ennemi : les Squelettes (taux de spawn 10% inferieur aux zombies). Tirent a l'arc, reculent, strafent et vont chercher un zombie pour casser votre porte si vous etes enferme. Loot : 1 Os garanti + 5% Arc + 5% Fleches.</li>
+            <li>Spawn &amp; Animation : retour du taux de spawn actif autour de vous avec animation ou zombies et squelettes sortent de terre.</li>
+            <li>Arc &amp; Fleches a l'Etabli : Arc exigeant (5 Silex, Pierre, Bois) et Fleches (Bois, Pierre) pour combattre a distance.</li>
+            <li>Torche (en main), Combineur (ouvert avec E) et Torche en Os posable au sol (Torche + Os dans le Combineur, recuperable avec X).</li>
+            <li>Grand Arbre : plus massif et long a abattre, donne +5 Bois mais exige au moins une Hache en bois.</li>
+            <li>QoL : Tab / I ouvre directement l'Etabli quand vous etes proche, et l'exterieur s'assombrit fortement lorsque vous etes enferme dans votre maison (porte fermee + toit).</li>
+          </ul>
+        </div>
+        <div class="log-entry">
           <div class="log-ver">v0.5 &mdash; Stone Fortress Update</div>
           <ul>
-            <li>Constructions en Pierre a l'Etabli : Mur, Porte, Sol et Toit en pierre (3x plus resistants que le bois).</li>
-            <li>Nouvelle IA Zombies : spawn hors camera, errance libre, detection visuelle et siege de base (attaquent les portes en priorite, puis les murs).</li>
-            <li>Revamp Inventaire &amp; Etabli : fenetre agrandie, plus lisible, avec categories de craft (Tout, Outils, Constructions, Survie).</li>
-            <li>Protection des constructions : Clic Gauche ne casse plus vos structures par erreur. Visez et appuyez sur X pour demonter et recuperer n'importe quel bloc.</li>
-            <li>Corrections : plus de coups a travers les murs/portes, impossible de fermer une porte sur quelqu'un, priorite a la pose de sol/toit sur un lit.</li>
-            <li>Generation de monde entierement refaite : 5 profils de cartes aleatoires pour des mondes vraiment uniques a chaque nouvelle partie.</li>
-            <li>QoL : traces de pas temporaires dans le sable pour le joueur et les zombies.</li>
+            <li>Constructions en Pierre (Mur, Porte, Sol, Toit), IA Zombies errance + siege, inventaire agrandi avec categories, demontage (X), traces de pas dans le sable et 5 profils de mondes.</li>
           </ul>
         </div>
         <div class="log-entry">
           <div class="log-ver">v0.4 &mdash; Quality of Life Update</div>
           <ul>
-            <li>Construction avec C ou Clic Droit, E dedie aux interactions, pathfinding zombies, Lit (spawn point) et cadavre fouillable (E).</li>
-            <li>10 ajouts QoL : Minimap, Sauvegarde auto, Pause, Horloge Jour/Nuit, Tooltips, Tri du sac, Alertes critiques, Boussole et Web Audio.</li>
+            <li>Construction C / Clic Droit, pathfinding zombies, Lit (spawn point), cadavre fouillable (E) et 10 ajouts QoL (Minimap, Sauvegarde auto, Pause, Horloge, Tooltips, Audio).</li>
           </ul>
         </div>
         <div class="log-entry">
           <div class="log-ver">v0.3 &mdash; Batisseurs &amp; Silex</div>
           <ul>
-            <li>Inventaire 24 slots (Tab/I), Etabli, Maisons completes (Sol, Murs, Porte, Toit dynamique), outils en pierre, Silex et Dague.</li>
-          </ul>
-        </div>
-        <div class="log-entry">
-          <div class="log-ver">v0.2 &mdash; Identite, Soif &amp; Game Feel</div>
-          <ul>
-            <li>Menu principal anime, logo CINDER, sprites personnalises (zero emoji), soif / Gourde et game feel.</li>
-          </ul>
-        </div>
-        <div class="log-entry">
-          <div class="log-ver">v0.1 &mdash; Prototype Initial</div>
-          <ul>
-            <li>Generation du monde, recolte, hotbar, craft de base et cycle Jour / Nuit.</li>
+            <li>Inventaire 24 slots, Etabli, Maisons completes avec toit dynamique, outils en pierre, Silex et Dague.</li>
           </ul>
         </div>
       </div>
@@ -150,12 +142,12 @@
     <div id="context-prompt" class="hidden"></div>
 
     <div id="controls-hint">
-      ZQSD : Bouger &bull; Clic Gauche : Taper &bull; Clic Droit / C : Poser / Utiliser &bull; E : Interagir &bull; X : Demonter &bull; Tab / I : Sac
+      ZQSD : Bouger &bull; Clic Gauche : Taper / Tirer &bull; Clic Droit / C : Poser / Utiliser &bull; E : Porte / Combineur / Eau &bull; X : Demonter &bull; Tab / I : Sac / Etabli
     </div>
 
     <div id="hotbar"></div>
 
-    <!-- INVENTAIRE & CRAFT (AGRANDI + CATEGORIES) -->
+    <!-- INVENTAIRE, ETABLI & COMBINEUR -->
     <div id="inventory-overlay" class="modal-overlay hidden">
       <div id="inventory-window">
         <div class="panel-header">

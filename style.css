@@ -511,7 +511,7 @@ body {
   text-shadow: 1px 1px 0 #120c08;
 }
 
-/* ==================== FENETRE INVENTAIRE + CRAFT (AGRANDIE) ==================== */
+/* ==================== FENETRE INVENTAIRE + CRAFT ==================== */
 #inventory-window {
   width: min(1120px, 94vw);
   height: min(740px, 88vh);
@@ -586,7 +586,6 @@ body {
   max-width: 70px;
 }
 
-/* Onglets de categories de craft */
 .craft-top-bar {
   margin-bottom: 10px;
 }

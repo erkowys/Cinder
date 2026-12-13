@@ -9,58 +9,12 @@ export function syncNextObjId(objects, corpses) {
   nextObjId = maxId;
 }
 
-// 5 profils de mondes bien distincts pour une vraie variete a chaque nouvelle partie
 const WORLD_PROFILES = [
-  {
-    name: 'Grands Lacs',
-    elevFreq: 0.075,
-    waterLevel: 0.39,
-    sandBand: 0.06,
-    forestThreshold: 0.54,
-    treeMul: 1.0,
-    rockMul: 1.0,
-    bushMul: 1.0
-  },
-  {
-    name: 'Archipel Sauvage',
-    elevFreq: 0.105,
-    waterLevel: 0.45,
-    sandBand: 0.085,
-    forestThreshold: 0.58,
-    treeMul: 0.85,
-    rockMul: 0.9,
-    bushMul: 1.15
-  },
-  {
-    name: 'Foret Profonde',
-    elevFreq: 0.07,
-    waterLevel: 0.30,
-    sandBand: 0.05,
-    forestThreshold: 0.43,
-    treeMul: 1.45,
-    rockMul: 0.75,
-    bushMul: 1.3
-  },
-  {
-    name: 'Terres Rocheuses',
-    elevFreq: 0.085,
-    waterLevel: 0.32,
-    sandBand: 0.055,
-    forestThreshold: 0.62,
-    treeMul: 0.72,
-    rockMul: 1.65,
-    bushMul: 0.85
-  },
-  {
-    name: 'Plaines Cotieres',
-    elevFreq: 0.065,
-    waterLevel: 0.36,
-    sandBand: 0.095,
-    forestThreshold: 0.60,
-    treeMul: 0.8,
-    rockMul: 1.05,
-    bushMul: 1.2
-  }
+  { name: 'Grands Lacs', elevFreq: 0.075, waterLevel: 0.39, sandBand: 0.06, forestThreshold: 0.54, treeMul: 1.0, rockMul: 1.0, bushMul: 1.0 },
+  { name: 'Archipel Sauvage', elevFreq: 0.105, waterLevel: 0.45, sandBand: 0.085, forestThreshold: 0.58, treeMul: 0.85, rockMul: 0.9, bushMul: 1.15 },
+  { name: 'Foret Profonde', elevFreq: 0.07, waterLevel: 0.30, sandBand: 0.05, forestThreshold: 0.43, treeMul: 1.45, rockMul: 0.75, bushMul: 1.3 },
+  { name: 'Terres Rocheuses', elevFreq: 0.085, waterLevel: 0.32, sandBand: 0.055, forestThreshold: 0.62, treeMul: 0.72, rockMul: 1.65, bushMul: 0.85 },
+  { name: 'Plaines Cotieres', elevFreq: 0.065, waterLevel: 0.36, sandBand: 0.095, forestThreshold: 0.60, treeMul: 0.8, rockMul: 1.05, bushMul: 1.2 }
 ];
 
 function makeNoise2D(seed) {
@@ -118,7 +72,6 @@ export function createWorld() {
   const objects = [];
   const center = Math.floor(MAP_SIZE / 2);
 
-  // Position de spawn legerement decalee aleatoirement dans la zone centrale
   const spawnGx = center + Math.floor((Math.random() - 0.5) * 14);
   const spawnGy = center + Math.floor((Math.random() - 0.5) * 14);
 
@@ -135,18 +88,12 @@ export function createWorld() {
       } else if (distEdge === 2) {
         tile = 1;
       } else {
-        // Domain warping pour casser toute symetrie et creer des cotes naturelles
         const wx = (warpNoise(x * 0.06, y * 0.06) - 0.5) * 5.5;
         const wy = (warpNoise(x * 0.06 + 31, y * 0.06 + 17) - 0.5) * 5.5;
         let e = elevNoise((x + wx) * profile.elevFreq, (y + wy) * profile.elevFreq);
 
-        // Clairiere sure au spawn
-        if (distSpawn < 5.5) {
-          e = Math.max(e, profile.waterLevel + profile.sandBand + 0.12);
-        }
-        if (distEdge < 5) {
-          e -= (5 - distEdge) * 0.09;
-        }
+        if (distSpawn < 5.5) e = Math.max(e, profile.waterLevel + profile.sandBand + 0.12);
+        if (distEdge < 5) e -= (5 - distEdge) * 0.09;
 
         if (e < profile.waterLevel) tile = 0;
         else if (e < profile.waterLevel + profile.sandBand) tile = 1;
@@ -193,7 +140,9 @@ export function createWorld() {
       const bushChance = (tile === 3 ? 0.032 : 0.022) * profile.bushMul;
 
       if (roll < treeChance) {
-        objects.push(makeObject('tree', x, y));
+        // ~24% des arbres en foret (et ~12% en plaine) sont des Grands Arbres (+5 bois, hache requise)
+        const bigChance = tile === 3 ? 0.24 : 0.12;
+        objects.push(makeObject(Math.random() < bigChance ? 'big_tree' : 'tree', x, y));
       } else if (roll < treeChance + rockChance) {
         objects.push(makeObject('rock', x, y));
       } else if (roll < treeChance + rockChance + bushChance) {
@@ -209,11 +158,12 @@ export function createWorld() {
     spawnY: spawnGy * TILE_SIZE + TILE_SIZE / 2,
     tiles,
     decor,
-    floors: {},     // "gx,gy" -> { type, hp, maxHp }
-    roofs: {},      // "gx,gy" -> { type, hp, maxHp }
+    floors: {},
+    roofs: {},
     objects,
     corpses: [],
     mobs: [],
+    projectiles: [],
     footprints: [],
     particles: [],
     slashes: [],
@@ -227,6 +177,9 @@ export function makeObject(type, gx, gy) {
 
   if (type === 'tree') {
     return { id: nextObjId++, type, gx, gy, x, y, hp: 60, maxHp: 60, radius: 18, solid: true, drop: 'wood', dropAmount: 3, shakeTimer: 0 };
+  }
+  if (type === 'big_tree') {
+    return { id: nextObjId++, type, gx, gy, x, y, hp: 155, maxHp: 155, radius: 22, solid: true, drop: 'wood', dropAmount: 5, shakeTimer: 0 };
   }
   if (type === 'rock') {
     return { id: nextObjId++, type, gx, gy, x, y, hp: 75, maxHp: 75, radius: 18, solid: true, drop: 'stone', dropAmount: 3, shakeTimer: 0 };
@@ -249,11 +202,17 @@ export function makeObject(type, gx, gy) {
   if (type === 'workbench') {
     return { id: nextObjId++, type, gx, gy, x, y, hp: 85, maxHp: 85, radius: 20, solid: true, drop: 'workbench', dropAmount: 1, shakeTimer: 0 };
   }
+  if (type === 'combiner') {
+    return { id: nextObjId++, type, gx, gy, x, y, hp: 90, maxHp: 90, radius: 20, solid: true, drop: 'combiner', dropAmount: 1, shakeTimer: 0 };
+  }
   if (type === 'bed') {
     return { id: nextObjId++, type, gx, gy, x, y, hp: 70, maxHp: 70, radius: 16, solid: false, drop: 'bed', dropAmount: 1, shakeTimer: 0 };
   }
   if (type === 'campfire') {
     return { id: nextObjId++, type, gx, gy, x, y, hp: 50, maxHp: 50, radius: 14, solid: false, drop: 'campfire', dropAmount: 1, shakeTimer: 0 };
+  }
+  if (type === 'bone_torch') {
+    return { id: nextObjId++, type, gx, gy, x, y, hp: 40, maxHp: 40, radius: 10, solid: false, drop: 'bone_torch', dropAmount: 1, shakeTimer: 0 };
   }
   return null;
 }
@@ -288,6 +247,21 @@ export function isNearWater(world, px, py) {
   return false;
 }
 
+export function findNearestWorkbench(world, px, py, maxDist = 86) {
+  let best = null;
+  let bestDist = maxDist;
+  for (const obj of world.objects) {
+    if (obj.type !== 'workbench') continue;
+    const d = Math.hypot(obj.x - px, obj.y - py);
+    if (d < bestDist) {
+      bestDist = d;
+      best = obj;
+    }
+  }
+  return best;
+}
+
+// Touche E : Cadavre, Combineur, Porte (l'Etabli s'ouvre desormais directement avec Tab / I)
 export function findNearestInteractable(world, px, py, maxDist = 74) {
   let best = null;
   let bestDist = maxDist;
@@ -301,11 +275,11 @@ export function findNearestInteractable(world, px, py, maxDist = 74) {
   }
 
   for (const obj of world.objects) {
-    if (obj.type !== 'workbench' && obj.type !== 'wood_door' && obj.type !== 'stone_door') continue;
+    if (obj.type !== 'combiner' && obj.type !== 'wood_door' && obj.type !== 'stone_door') continue;
     const d = Math.hypot(obj.x - px, obj.y - py);
     if (d < bestDist) {
       bestDist = d;
-      best = { kind: obj.type === 'workbench' ? 'workbench' : 'door', ref: obj };
+      best = { kind: obj.type === 'combiner' ? 'combiner' : 'door', ref: obj };
     }
   }
   return best;
@@ -329,7 +303,6 @@ export function isWallOrClosedDoor(obj) {
   );
 }
 
-// Verifie si un mur ou une porte fermee bloque la ligne entre (x1,y1) et (x2,y2)
 export function hasWallBetween(world, x1, y1, x2, y2) {
   const dist = Math.hypot(x2 - x1, y2 - y1);
   if (dist < 4) return false;
@@ -371,6 +344,57 @@ export function getConnectedRoofKeys(world, startGx, startGy) {
   return visited;
 }
 
+// Verifie si la piece sous le toit est entierement fermee (murs + porte fermee) -> reduit fortement la vision exterieure
+export function checkEnclosedIndoors(world, roofKeys) {
+  if (!roofKeys || roofKeys.size === 0) return { enclosed: false, interiorKeys: new Set() };
+
+  const objByTile = new Map();
+  for (const obj of world.objects) {
+    objByTile.set(`${obj.gx},${obj.gy}`, obj);
+  }
+
+  const interiorKeys = new Set(roofKeys);
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  let boundaryCount = 0;
+  let walledCount = 0;
+
+  for (const key of roofKeys) {
+    const [gx, gy] = key.split(',').map(Number);
+
+    // Si une porte est directement sous le toit et ouverte -> pas clos
+    const selfObj = objByTile.get(key);
+    if (selfObj && (selfObj.type === 'wood_door' || selfObj.type === 'stone_door') && selfObj.open) {
+      return { enclosed: false, interiorKeys };
+    }
+
+    for (const [dx, dy] of dirs) {
+      const nKey = `${gx + dx},${gy + dy}`;
+      if (roofKeys.has(nKey)) continue;
+
+      const nObj = objByTile.get(nKey);
+      if (nObj && (nObj.type === 'wood_door' || nObj.type === 'stone_door')) {
+        if (nObj.open) return { enclosed: false, interiorKeys };
+        interiorKeys.add(nKey);
+        boundaryCount++;
+        walledCount++;
+      } else if (nObj && (nObj.type === 'wood_wall' || nObj.type === 'stone_wall')) {
+        interiorKeys.add(nKey);
+        boundaryCount++;
+        walledCount++;
+      } else if (selfObj && isWallOrClosedDoor(selfObj)) {
+        boundaryCount++;
+        walledCount++;
+      } else {
+        boundaryCount++;
+      }
+    }
+  }
+
+  // Considere clos si au moins 75% du perimetre est ferme et aucune porte n'est ouverte
+  const enclosed = boundaryCount > 0 && (walledCount / boundaryCount) >= 0.75;
+  return { enclosed, interiorKeys };
+}
+
 export function isBlocked(world, px, py, radius) {
   const checks = [
     [px - radius, py - radius],
@@ -390,7 +414,7 @@ export function isBlocked(world, px, py, radius) {
   return false;
 }
 
-// ==================== PATHFINDING & SIEGE ZOMBIE ====================
+// ==================== PATHFINDING & SIEGE ====================
 export function computeZombieFlowField(world, targetX, targetY, maxRadius = 22) {
   const tgx = Math.floor(targetX / TILE_SIZE);
   const tgy = Math.floor(targetY / TILE_SIZE);
@@ -492,7 +516,6 @@ export function getFlowDirection(world, flowField, mobX, mobY, playerX, playerY)
   return { reachable: false, angle: Math.atan2(playerY - mobY, playerX - mobX) };
 }
 
-// Trouve la porte (prioritaire) ou le mur le plus pertinent a attaquer en mode siege
 export function findSiegeTarget(world, mobX, mobY, playerX, playerY) {
   let bestDoor = null;
   let bestDoorScore = Infinity;
@@ -523,44 +546,66 @@ export function findSiegeTarget(world, mobX, mobY, playerX, playerY) {
   return bestDoor || bestWall;
 }
 
-// Spawn reparti partout sur la map mais strictement hors camera
-export function spawnMobOffCamera(world, camera, canvasWidth, canvasHeight) {
-  const halfW = (canvasWidth / 2) / camera.zoom + 120;
-  const halfH = (canvasHeight / 2) / camera.zoom + 120;
+export function findNearbyZombieForRaid(world, skelX, skelY, maxDist = 420) {
+  let best = null;
+  let bestDist = maxDist;
+  for (const m of world.mobs) {
+    if (m.mobType !== 'zombie' || m.spawnTimer > 0) continue;
+    // Priorite aux zombies qui ne chassent pas encore, mais peut aussi ramener un zombie proche
+    const d = Math.hypot(m.x - skelX, m.y - skelY);
+    const priority = m.aiState === 'chase' ? d + 180 : d;
+    if (d < maxDist && priority < bestDist) {
+      bestDist = priority;
+      best = m;
+    }
+  }
+  return best;
+}
 
-  for (let tries = 0; tries < 25; tries++) {
-    const gx = 3 + Math.floor(Math.random() * (MAP_SIZE - 6));
-    const gy = 3 + Math.floor(Math.random() * (MAP_SIZE - 6));
-    const x = gx * TILE_SIZE + TILE_SIZE / 2;
-    const y = gy * TILE_SIZE + TILE_SIZE / 2;
+// Spawn actif autour du joueur (et sur la map) avec animation de sortie de terre
+// Squelette : taux de spawn 10% inferieur aux zombies (45% squelette / 55% zombie)
+export function spawnMobAroundPlayer(world, player) {
+  for (let tries = 0; tries < 20; tries++) {
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 210 + Math.random() * 290;
+    const x = player.x + Math.cos(angle) * dist;
+    const y = player.y + Math.sin(angle) * dist;
 
-    // Jamais dans le champ de la camera
-    if (Math.abs(x - camera.x) < halfW && Math.abs(y - camera.y) < halfH) continue;
+    const gx = Math.floor(x / TILE_SIZE);
+    const gy = Math.floor(y / TILE_SIZE);
+    if (gx < 3 || gy < 3 || gx >= MAP_SIZE - 3 || gy >= MAP_SIZE - 3) continue;
 
-    // Jamais dans une maison (toit ou sol)
     const key = `${gx},${gy}`;
     if (world.roofs[key] || world.floors[key]) continue;
 
     if (!isBlocked(world, x, y, 16)) {
+      const isSkeleton = Math.random() < 0.45; // 45% squelette vs 55% zombie (-10%)
       world.mobs.push({
+        id: nextObjId++,
+        mobType: isSkeleton ? 'skeleton' : 'zombie',
         x,
         y,
-        hp: 70,
-        maxHp: 70,
-        speed: 86,
+        hp: isSkeleton ? 55 : 70,
+        maxHp: isSkeleton ? 55 : 70,
+        speed: isSkeleton ? 90 : 86,
         wanderSpeed: 40,
         radius: 14,
         angle: Math.random() * Math.PI * 2,
         aiState: 'wander',
-        wanderTimer: 1 + Math.random() * 3,
+        wanderTimer: 1 + Math.random() * 2.5,
         wanderAngle: Math.random() * Math.PI * 2,
+        strafeDir: Math.random() < 0.5 ? 1 : -1,
+        strafeTimer: 1.5,
+        raidTargetId: null,
         loseAggroTimer: 0,
         stepDist: 0,
         hurtTimer: 0,
-        attackCooldown: 0
+        attackCooldown: isSkeleton ? 0.9 : 0,
+        spawnTimer: 1.15,
+        spawnDuration: 1.15
       });
-      return true;
+      return { x, y, isSkeleton };
     }
   }
-  return false;
+  return null;
 }
