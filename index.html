@@ -22,11 +22,11 @@
         <button id="btn-settings" class="menu-btn">PARAMETRES</button>
         <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
       </div>
-      <div class="menu-version">v0.2 &mdash; Prototype Modulaire</div>
+      <div class="menu-version">v0.3 &mdash; Batisseurs &amp; Silex</div>
     </div>
   </div>
 
-  <!-- MODAL PARAMETRES (vide pour l'instant) -->
+  <!-- MODAL PARAMETRES -->
   <div id="settings-modal" class="modal-overlay hidden">
     <div class="modal-box">
       <div class="panel-header">
@@ -48,21 +48,29 @@
       </div>
       <div class="modal-body changelog-content">
         <div class="log-entry">
+          <div class="log-ver">v0.3 &mdash; Inventaire, Etabli, Maisons &amp; Silex</div>
+          <ul>
+            <li>Nouvel inventaire complet en grille (24 slots) ouvrable avec Tab ou I, avec deplacement et tri des objets.</li>
+            <li>Ajout de l'Etabli (E pour ouvrir) qui debloque les constructions et les outils en pierre.</li>
+            <li>Construction de vraies maisons : Sol en bois, Murs, Porte ouvrable (E) et Toit dynamique qui s'efface en fondu avec zoom interieur quand vous entrez.</li>
+            <li>Progression Bois puis Pierre : la Pioche en bois est necessaire pour miner la pierre.</li>
+            <li>Nouvelles armes et outils : Epee en bois, gamme complete en Pierre, Silex (30% de chance sur les rochers) et Dague en Silex ultra rapide.</li>
+            <li>Camera plus proche (zoom x1.5) et generation de monde unique et coherente a chaque partie.</li>
+          </ul>
+        </div>
+        <div class="log-entry">
           <div class="log-ver">v0.2 &mdash; Identite, Soif &amp; Game Feel</div>
           <ul>
             <li>Ajout du menu principal anime (Play, Parametres, Update Log) et du logo CINDER.</li>
-            <li>Refonte graphique complete : terrains detailles, ecume sur l'eau, arbres, rochers et monstres revisites.</li>
-            <li>Sprites personnalises pour tous les objets en main, dans la hotbar, le craft et le HUD (zero emoji).</li>
-            <li>Ajout de la barre de soif : buvez directement au bord de l'eau ou fabriquez une Gourde.</li>
-            <li>Amelioration des sensations de combat : arc de frappe, vibration des objets et screen shake.</li>
-            <li>Previsualisation de construction (vert/rouge) avant de poser un mur ou un feu de camp.</li>
+            <li>Refonte graphique complete et sprites personnalises pour tous les objets (zero emoji).</li>
+            <li>Ajout de la barre de soif, boire pres de l'eau et Gourde craftable.</li>
+            <li>Arc de frappe, vibration des objets, screen shake et previsualisation de construction.</li>
           </ul>
         </div>
         <div class="log-entry">
           <div class="log-ver">v0.1 &mdash; Prototype Initial</div>
           <ul>
-            <li>Generation procedurale du monde (herbe, sable, eau, forets, rochers, buissons).</li>
-            <li>Recolte de ressources, inventaire hotbar et atelier de craft de base.</li>
+            <li>Generation procedurale du monde, recolte, hotbar et craft de base.</li>
             <li>Cycle Jour / Nuit avec monstres nocturnes et feux de camp lumineux.</li>
           </ul>
         </div>
@@ -98,24 +106,40 @@
       </div>
 
       <div id="day-info">Jour 1 &mdash; Jour</div>
-      <button id="craft-toggle" class="hud-btn">Craft (C)</button>
+      <button id="inv-toggle" class="hud-btn">Inventaire (Tab / I)</button>
     </div>
 
     <div id="context-prompt" class="hidden"></div>
 
     <div id="controls-hint">
-      ZQSD / Fleches : Bouger &bull; Clic Gauche : Frapper / Recolter &bull; Clic Droit ou E : Utiliser / Boire / Poser &bull; C : Craft
+      ZQSD : Bouger &bull; Clic Gauche : Frapper / Recolter &bull; Clic Droit : Utiliser / Poser &bull; E : Interagir &bull; Tab / I : Inventaire
     </div>
 
     <div id="hotbar"></div>
 
-    <!-- ATELIER DE CRAFT -->
-    <div id="craft-panel" class="hidden">
-      <div class="panel-header">
-        <span>ATELIER DE CRAFT</span>
-        <button id="craft-close" class="close-btn">X</button>
+    <!-- INVENTAIRE & CRAFT (STYLE MINECRAFT) -->
+    <div id="inventory-overlay" class="modal-overlay hidden">
+      <div id="inventory-window">
+        <div class="panel-header">
+          <span id="inv-title">INVENTAIRE &amp; FABRICATION</span>
+          <button id="inv-close" class="close-btn">X</button>
+        </div>
+        <div class="inv-columns">
+          <!-- Colonne gauche : Sac + Hotbar -->
+          <div class="inv-left">
+            <div class="section-label">SAC A DOS <span class="hint-inline">(Clic : deplacer &bull; Shift+Clic : transfert rapide)</span></div>
+            <div id="bag-grid" class="inv-grid"></div>
+            <div class="section-label" style="margin-top: 12px;">BARRE RAPIDE (1 - 6)</div>
+            <div id="inv-hotbar-grid" class="inv-grid"></div>
+          </div>
+
+          <!-- Colonne droite : Craft (Main ou Etabli) -->
+          <div class="inv-right">
+            <div class="section-label" id="craft-section-title">CRAFT RAPIDE</div>
+            <div id="craft-list"></div>
+          </div>
+        </div>
       </div>
-      <div id="craft-list"></div>
     </div>
 
     <!-- ECRAN DE MORT -->

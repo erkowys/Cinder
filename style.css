@@ -30,7 +30,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at center, rgba(20, 14, 10, 0.42) 0%, rgba(12, 9, 7, 0.86) 100%);
+  background: radial-gradient(circle at center, rgba(20, 14, 10, 0.38) 0%, rgba(12, 9, 7, 0.86) 100%);
   z-index: 20;
 }
 
@@ -119,11 +119,11 @@ body {
   letter-spacing: 1px;
 }
 
-/* ==================== MODALES (PARAMETRES / LOG) ==================== */
+/* ==================== MODALES ==================== */
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(10, 7, 5, 0.78);
+  background: rgba(10, 7, 5, 0.72);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -131,9 +131,9 @@ body {
 }
 
 .modal-box {
-  width: 460px;
+  width: 480px;
   max-width: 92vw;
-  max-height: 80vh;
+  max-height: 82vh;
   display: flex;
   flex-direction: column;
   background: linear-gradient(180deg, #271d17 0%, #1a130f 100%);
@@ -249,7 +249,7 @@ body {
 }
 
 .bar-bg {
-  width: 112px;
+  width: 108px;
   height: 11px;
   background: #140f0c;
   border: 1px solid #453123;
@@ -285,7 +285,7 @@ body {
   padding: 7px 13px;
   font-weight: 800;
   font-size: 12px;
-  letter-spacing: 0.6px;
+  letter-spacing: 0.5px;
   border-radius: 5px;
   cursor: pointer;
 }
@@ -299,16 +299,16 @@ body {
   bottom: 122px;
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(24, 17, 13, 0.92);
-  border: 2px solid #4ba8f5;
-  color: #d9f0ff;
+  background: rgba(24, 17, 13, 0.94);
+  border: 2px solid #f5a649;
+  color: #fff2de;
   padding: 6px 14px;
   border-radius: 6px;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: 0.4px;
   pointer-events: none;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
 }
 
 #controls-hint {
@@ -344,7 +344,7 @@ body {
 .slot {
   width: 66px;
   height: 60px;
-  background: linear-gradient(180deg, #2b2019 0%, #201712 100%);
+  background: linear-gradient(180deg, #2b2019 0%, #1f1712 100%);
   border: 2px solid #4f3929;
   border-radius: 5px;
   position: relative;
@@ -353,7 +353,11 @@ body {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: border-color 0.1s ease, transform 0.1s ease;
+  transition: border-color 0.08s ease, transform 0.08s ease, background 0.08s ease;
+}
+
+.slot:hover {
+  border-color: #8f684b;
 }
 
 .slot.active {
@@ -361,6 +365,12 @@ body {
   background: linear-gradient(180deg, #3d2c20 0%, #2c1f16 100%);
   box-shadow: 0 0 12px rgba(245, 166, 73, 0.35);
   transform: translateY(-2px);
+}
+
+.slot.picked {
+  border-color: #63e6be;
+  box-shadow: 0 0 12px rgba(99, 230, 190, 0.45);
+  background: #233830;
 }
 
 .slot-key {
@@ -398,75 +408,178 @@ body {
   text-shadow: 1px 1px 0 #120c08;
 }
 
-/* ==================== ATELIER DE CRAFT ==================== */
-#craft-panel {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 420px;
-  max-width: 92vw;
-  max-height: 76vh;
-  overflow-y: auto;
+/* ==================== FENETRE INVENTAIRE + CRAFT ==================== */
+#inventory-window {
+  width: 820px;
+  max-width: 95vw;
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
   background: linear-gradient(180deg, #271d17 0%, #1a130f 100%);
   border: 3px solid #634733;
-  box-shadow: inset 0 0 0 2px #36251a, 0 16px 40px rgba(0, 0, 0, 0.8);
-  border-radius: 8px;
-  padding: 15px;
+  box-shadow: inset 0 0 0 2px #36251a, 0 20px 55px rgba(0, 0, 0, 0.85);
+  border-radius: 10px;
+  padding: 16px;
 }
 
-.recipe-row {
+.inv-columns {
+  display: flex;
+  gap: 16px;
+  min-height: 0;
+  flex: 1;
+}
+
+.inv-left {
+  flex: 0 0 auto;
+  background: #1d1510;
+  border: 2px solid #402d21;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.inv-right {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 280px;
+  background: #1d1510;
+  border: 2px solid #402d21;
+  border-radius: 8px;
+  padding: 12px;
+  max-height: 58vh;
+}
+
+.section-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #d4b08c;
+  margin-bottom: 8px;
+}
+
+.hint-inline {
+  font-weight: 600;
+  font-size: 10px;
+  color: #8c7663;
+  letter-spacing: 0;
+  margin-left: 4px;
+}
+
+.inv-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 62px);
+  gap: 6px;
+}
+
+.inv-grid .slot {
+  width: 62px;
+  height: 58px;
+}
+
+#craft-list {
+  overflow-y: auto;
+  padding-right: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.recipe-card {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: #231a14;
-  padding: 9px 10px;
+  background: #261c16;
+  padding: 8px 10px;
   border-radius: 6px;
-  margin-bottom: 8px;
-  border: 1px solid #453123;
+  border: 1px solid #473325;
+  cursor: pointer;
+  transition: border-color 0.1s ease, background 0.1s ease;
+}
+
+.recipe-card.craftable:hover {
+  border-color: #f5a649;
+  background: #33241b;
+}
+
+.recipe-card.locked {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .recipe-icon {
   flex-shrink: 0;
   background: #18120e;
   border: 1px solid #4a3526;
-  border-radius: 4px;
+  border-radius: 5px;
 }
 
-.recipe-info {
+.recipe-body {
   flex: 1;
+  min-width: 0;
 }
 
-.recipe-info strong {
-  display: block;
+.recipe-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.recipe-head strong {
   font-size: 13px;
   color: #f7e6d2;
 }
 
-.recipe-info span {
-  display: block;
-  font-size: 11px;
-  color: #b5a18f;
+.recipe-desc {
+  font-size: 10px;
+  color: #a89482;
   margin-top: 2px;
 }
 
-.craft-btn {
+.recipe-costs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 5px;
+}
+
+.cost-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  background: #17110d;
+  border: 1px solid #453123;
+}
+
+.cost-pill.ok {
+  color: #72e69b;
+  border-color: #2f6b43;
+}
+
+.cost-pill.miss {
+  color: #ff7b73;
+  border-color: #702a26;
+}
+
+.craft-tag {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 4px 8px;
+  border-radius: 4px;
   background: linear-gradient(180deg, #c75b24 0%, #8c3512 100%);
   color: #fff;
   border: 1px solid #eb9644;
-  padding: 7px 11px;
-  border-radius: 5px;
-  font-weight: 800;
-  font-size: 11px;
-  letter-spacing: 0.5px;
-  cursor: pointer;
+  flex-shrink: 0;
 }
 
-.craft-btn:disabled {
-  background: #2e2621;
-  border-color: #453932;
-  color: #75655a;
-  cursor: not-allowed;
+.recipe-card.locked .craft-tag {
+  background: #2b231e;
+  border-color: #42362f;
+  color: #7a6b60;
 }
 
 /* ==================== GAME OVER ==================== */
@@ -477,7 +590,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 25;
+  z-index: 35;
 }
 
 .gameover-box {

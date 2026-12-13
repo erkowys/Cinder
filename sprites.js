@@ -1,4 +1,4 @@
-// Dessins 100% vectoriels Canvas dans la DA de CINDER (zero emoji)
+// Sprites 100% dessines sur Canvas dans la DA de CINDER (zero emoji)
 
 export function drawItemSprite(ctx, itemId, size = 32) {
   ctx.save();
@@ -8,7 +8,6 @@ export function drawItemSprite(ctx, itemId, size = 32) {
 
   switch (itemId) {
     case 'wood': {
-      // Buche de bois avec ecorce et anneaux
       ctx.rotate(-0.35);
       ctx.fillStyle = '#5c381c';
       ctx.strokeStyle = '#2b180b';
@@ -17,7 +16,6 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       ctx.fill();
       ctx.stroke();
 
-      // Rainures d'ecorce
       ctx.strokeStyle = '#3d2410';
       ctx.lineWidth = 1.1;
       ctx.beginPath();
@@ -25,7 +23,6 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       ctx.moveTo(-6, 2.5); ctx.lineTo(4, 2.5);
       ctx.stroke();
 
-      // Tranche claire
       ctx.fillStyle = '#d9b182';
       ctx.beginPath();
       ctx.ellipse(9.5, 0, 3.2, 5.2, 0, 0, Math.PI * 2);
@@ -40,7 +37,6 @@ export function drawItemSprite(ctx, itemId, size = 32) {
     }
 
     case 'stone': {
-      // Pierre taillee a facettes
       ctx.fillStyle = '#6c767d';
       ctx.strokeStyle = '#2b3033';
       ctx.lineWidth = 1.6;
@@ -75,8 +71,41 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       break;
     }
 
+    case 'flint': {
+      // Eclat de silex sombre et tranchant
+      ctx.rotate(-0.2);
+      ctx.fillStyle = '#363f47';
+      ctx.strokeStyle = '#14181c';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, -12);
+      ctx.lineTo(9, -2);
+      ctx.lineTo(6, 10);
+      ctx.lineTo(-6, 11);
+      ctx.lineTo(-9, 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#5d6b78';
+      ctx.beginPath();
+      ctx.moveTo(0, -10);
+      ctx.lineTo(7, -2);
+      ctx.lineTo(1, 3);
+      ctx.lineTo(-5, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = '#c8d6e5';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(0, -11);
+      ctx.lineTo(7.5, -2.5);
+      ctx.stroke();
+      break;
+    }
+
     case 'berry': {
-      // Feuilles vertes
       ctx.fillStyle = '#2e7d32';
       ctx.strokeStyle = '#173d19';
       ctx.lineWidth = 1.2;
@@ -89,7 +118,6 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       ctx.fill();
       ctx.stroke();
 
-      // Grappe de baies rouges brillantes
       const berries = [[-5, 2], [5, 2], [0, 6], [0, -1]];
       for (const [bx, by] of berries) {
         ctx.fillStyle = '#c0392b';
@@ -107,20 +135,19 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       break;
     }
 
-    case 'wood_axe': {
-      // Hache : manche en bois + lame courbe + laniere
+    case 'wood_axe':
+    case 'stone_axe': {
+      const isStone = itemId === 'stone_axe';
       ctx.rotate(-0.65);
-      // Manche
-      ctx.fillStyle = '#8a5a32';
+      ctx.fillStyle = '#7d502b';
       ctx.strokeStyle = '#331d0c';
       ctx.lineWidth = 1.5;
       roundRect(ctx, -13, -2, 23, 4.2, 1.5);
       ctx.fill();
       ctx.stroke();
 
-      // Lame
-      ctx.fillStyle = '#9aa5ad';
-      ctx.strokeStyle = '#2b3136';
+      ctx.fillStyle = isStone ? '#95a3ad' : '#b57f48';
+      ctx.strokeStyle = isStone ? '#2b3136' : '#4a2e13';
       ctx.beginPath();
       ctx.moveTo(4, -2);
       ctx.lineTo(11, -9);
@@ -130,32 +157,31 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       ctx.fill();
       ctx.stroke();
 
-      // Tranchant clair
-      ctx.strokeStyle = '#e6eef5';
+      ctx.strokeStyle = isStone ? '#e6eef5' : '#e0b37d';
       ctx.lineWidth = 1.3;
       ctx.beginPath();
       ctx.moveTo(10.5, -7.5);
       ctx.quadraticCurveTo(13, -1, 9.5, 5.5);
       ctx.stroke();
 
-      // Laniere cuir
       ctx.fillStyle = '#c97a36';
       ctx.fillRect(3, -2.5, 3, 5.2);
       break;
     }
 
-    case 'wood_pick': {
-      // Pioche : manche + fer recourbe a deux pointes
+    case 'wood_pick':
+    case 'stone_pick': {
+      const isStone = itemId === 'stone_pick';
       ctx.rotate(-0.65);
-      ctx.fillStyle = '#8a5a32';
+      ctx.fillStyle = '#7d502b';
       ctx.strokeStyle = '#331d0c';
       ctx.lineWidth = 1.5;
       roundRect(ctx, -13, -2, 22, 4, 1.5);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = '#8f9ba3';
-      ctx.strokeStyle = '#262b2e';
+      ctx.fillStyle = isStone ? '#8f9ba3' : '#b57f48';
+      ctx.strokeStyle = isStone ? '#262b2e' : '#4a2e13';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(5, -12);
@@ -171,24 +197,22 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       break;
     }
 
+    case 'wood_sword':
     case 'stone_sword': {
-      // Epee : pommeau, garde, lame a arete centrale
+      const isStone = itemId === 'stone_sword';
       ctx.rotate(-0.7);
-      // Poignee
       ctx.fillStyle = '#6e4123';
       ctx.strokeStyle = '#291509';
       ctx.lineWidth = 1.4;
       ctx.fillRect(-13, -2, 7, 4);
       ctx.strokeRect(-13, -2, 7, 4);
 
-      // Garde
-      ctx.fillStyle = '#b88844';
+      ctx.fillStyle = isStone ? '#b88844' : '#8a5a2b';
       ctx.fillRect(-6, -6.5, 3.2, 13);
       ctx.strokeRect(-6, -6.5, 3.2, 13);
 
-      // Lame
-      ctx.fillStyle = '#b4c0c9';
-      ctx.strokeStyle = '#2c3338';
+      ctx.fillStyle = isStone ? '#b4c0c9' : '#c48f56';
+      ctx.strokeStyle = isStone ? '#2c3338' : '#4a2e13';
       ctx.beginPath();
       ctx.moveTo(-2.8, -3.5);
       ctx.lineTo(9.5, -2.6);
@@ -199,8 +223,7 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       ctx.fill();
       ctx.stroke();
 
-      // Reflet central
-      ctx.strokeStyle = '#edf4fa';
+      ctx.strokeStyle = isStone ? '#edf4fa' : '#e8be8c';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.moveTo(-1, 0);
@@ -209,8 +232,71 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       break;
     }
 
+    case 'flint_dagger': {
+      // Dague courte, lame sombre effilee et ligature cuir
+      ctx.rotate(-0.72);
+      ctx.fillStyle = '#5c361a';
+      ctx.strokeStyle = '#241206';
+      ctx.lineWidth = 1.4;
+      roundRect(ctx, -11, -2.2, 7, 4.4, 1.5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Ligature
+      ctx.fillStyle = '#d98a36';
+      ctx.fillRect(-4.5, -3.5, 3, 7);
+
+      // Lame de silex pointue
+      ctx.fillStyle = '#3f4a54';
+      ctx.strokeStyle = '#15191c';
+      ctx.beginPath();
+      ctx.moveTo(-1.5, -3.8);
+      ctx.lineTo(5, -2.8);
+      ctx.lineTo(12.5, 0);
+      ctx.lineTo(5, 2.8);
+      ctx.lineTo(-1.5, 3.8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Reflet vif
+      ctx.strokeStyle = '#dfe6e9';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(0, -1.6);
+      ctx.lineTo(10.5, -0.3);
+      ctx.stroke();
+      break;
+    }
+
+    case 'workbench': {
+      // Table d'etabli vue de dessus avec grille de craft et outils
+      ctx.fillStyle = '#734822';
+      ctx.strokeStyle = '#291608';
+      ctx.lineWidth = 1.6;
+      roundRect(ctx, -11, -11, 22, 22, 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#b07b46';
+      ctx.fillRect(-9, -9, 18, 18);
+
+      // Grille 2x2 gravee
+      ctx.strokeStyle = '#593718';
+      ctx.lineWidth = 1.1;
+      ctx.strokeRect(-6, -6, 12, 12);
+      ctx.beginPath();
+      ctx.moveTo(0, -6); ctx.lineTo(0, 6);
+      ctx.moveTo(-6, 0); ctx.lineTo(6, 0);
+      ctx.stroke();
+
+      // Petit marteau pose
+      ctx.fillStyle = '#8b99a3';
+      ctx.fillRect(4, -9, 4, 2.5);
+      break;
+    }
+
     case 'wood_wall': {
-      // Palissade bois vue de dessus/isometrique leger
       ctx.fillStyle = '#5c3a1a';
       ctx.strokeStyle = '#261608';
       ctx.lineWidth = 1.6;
@@ -230,8 +316,80 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       break;
     }
 
+    case 'wood_door': {
+      // Porte en bois avec pentures et poignee
+      ctx.fillStyle = '#6e431f';
+      ctx.strokeStyle = '#261608';
+      ctx.lineWidth = 1.6;
+      roundRect(ctx, -8, -12, 16, 24, 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = '#4a2b12';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(-2.5, -11); ctx.lineTo(-2.5, 11);
+      ctx.moveTo(2.5, -11); ctx.lineTo(2.5, 11);
+      ctx.stroke();
+
+      // Traverses fer
+      ctx.fillStyle = '#3a4045';
+      ctx.fillRect(-7.5, -7, 15, 2.5);
+      ctx.fillRect(-7.5, 5, 15, 2.5);
+
+      // Poignee doree
+      ctx.fillStyle = '#f2c15a';
+      ctx.beginPath();
+      ctx.arc(4.5, 0, 2, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+
+    case 'wood_floor': {
+      // Planches de sol
+      ctx.fillStyle = '#8f6034';
+      ctx.strokeStyle = '#3b2410';
+      ctx.lineWidth = 1.5;
+      roundRect(ctx, -11, -11, 22, 22, 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = '#5c3a1a';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-11, -4); ctx.lineTo(11, -4);
+      ctx.moveTo(-11, 4); ctx.lineTo(11, 4);
+      ctx.moveTo(-2, -11); ctx.lineTo(-2, -4);
+      ctx.moveTo(4, -4); ctx.lineTo(4, 4);
+      ctx.moveTo(-3, 4); ctx.lineTo(-3, 11);
+      ctx.stroke();
+      break;
+    }
+
+    case 'wood_roof': {
+      // Bardeaux de toit chauds
+      ctx.fillStyle = '#753b1e';
+      ctx.strokeStyle = '#2e1408';
+      ctx.lineWidth = 1.6;
+      roundRect(ctx, -11, -11, 22, 22, 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#944e2b';
+      ctx.fillRect(-9, -9, 18, 5);
+      ctx.fillRect(-9, -2, 18, 5);
+      ctx.fillRect(-9, 5, 18, 4);
+
+      ctx.strokeStyle = '#47200e';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(-11, -3); ctx.lineTo(11, -3);
+      ctx.moveTo(-11, 4); ctx.lineTo(11, 4);
+      ctx.stroke();
+      break;
+    }
+
     case 'campfire': {
-      // Cercle de pierres + buches croisees + flamme
       ctx.fillStyle = '#6c767d';
       ctx.strokeStyle = '#282d30';
       ctx.lineWidth = 1.1;
@@ -242,7 +400,6 @@ export function drawItemSprite(ctx, itemId, size = 32) {
         ctx.fill();
         ctx.stroke();
       }
-      // Flamme exterieure
       ctx.fillStyle = '#e86420';
       ctx.beginPath();
       ctx.moveTo(0, -11);
@@ -250,7 +407,7 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       ctx.quadraticCurveTo(0, 8, -5, 5);
       ctx.quadraticCurveTo(-8, -2, 0, -11);
       ctx.fill();
-      // Coeur de flamme
+
       ctx.fillStyle = '#ffd15c';
       ctx.beginPath();
       ctx.moveTo(0, -6);
@@ -264,21 +421,18 @@ export function drawItemSprite(ctx, itemId, size = 32) {
     case 'canteen_empty':
     case 'canteen_full': {
       const full = itemId === 'canteen_full';
-      // Bouchon
       ctx.fillStyle = '#c49a6c';
       ctx.strokeStyle = '#332011';
       ctx.lineWidth = 1.3;
       ctx.fillRect(-2.5, -12, 5, 4);
       ctx.strokeRect(-2.5, -12, 5, 4);
 
-      // Corps cuir de la gourde
       ctx.fillStyle = full ? '#784826' : '#63432c';
       ctx.beginPath();
       ctx.arc(0, 2, 9.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Sangle diagonale
       ctx.strokeStyle = '#3b2210';
       ctx.lineWidth = 2.2;
       ctx.beginPath();
@@ -286,7 +440,6 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       ctx.lineTo(6, 9);
       ctx.stroke();
 
-      // Pastille centrale (eau si pleine, sombre si vide)
       ctx.fillStyle = full ? '#38a3f1' : '#3a291d';
       ctx.strokeStyle = '#24170e';
       ctx.lineWidth = 1.2;
@@ -317,7 +470,6 @@ export function drawHudIcon(canvas, type) {
   ctx.translate(w / 2, h / 2);
 
   if (type === 'hp') {
-    // Coeur taille DA Cinder
     ctx.fillStyle = '#e0483e';
     ctx.strokeStyle = '#47100c';
     ctx.lineWidth = 1.6;
@@ -335,7 +487,6 @@ export function drawHudIcon(canvas, type) {
     ctx.arc(-3.5, -3.5, 1.5, 0, Math.PI * 2);
     ctx.fill();
   } else if (type === 'hunger') {
-    // Cuisse / viande stylisee
     ctx.rotate(-0.4);
     ctx.fillStyle = '#ede0d4';
     ctx.strokeStyle = '#3d281a';
@@ -353,7 +504,6 @@ export function drawHudIcon(canvas, type) {
     ctx.ellipse(1.5, -1.6, 2.8, 1.4, 0, 0, Math.PI * 2);
     ctx.fill();
   } else if (type === 'thirst') {
-    // Goutte d'eau
     ctx.fillStyle = '#3a9ef0';
     ctx.strokeStyle = '#113354';
     ctx.lineWidth = 1.6;
@@ -381,7 +531,6 @@ export function drawLogoEmblem(canvas, now) {
   ctx.save();
   ctx.translate(w / 2, h / 2 + 8);
 
-  // Halo de braise
   const pulse = 1 + Math.sin(now * 0.004) * 0.06;
   const grad = ctx.createRadialGradient(0, -6, 4, 0, -6, 42 * pulse);
   grad.addColorStop(0, 'rgba(245, 166, 73, 0.55)');
@@ -392,7 +541,6 @@ export function drawLogoEmblem(canvas, now) {
   ctx.arc(0, -6, 42 * pulse, 0, Math.PI * 2);
   ctx.fill();
 
-  // Buches croisees
   ctx.strokeStyle = '#291509';
   ctx.lineWidth = 2.5;
   for (const ang of [-0.38, 0.38]) {
@@ -406,7 +554,6 @@ export function drawLogoEmblem(canvas, now) {
     ctx.restore();
   }
 
-  // Flamme principale animee
   const sway = Math.sin(now * 0.007) * 3.5;
   ctx.fillStyle = '#d94d1a';
   ctx.strokeStyle = '#3b1206';
@@ -419,7 +566,6 @@ export function drawLogoEmblem(canvas, now) {
   ctx.fill();
   ctx.stroke();
 
-  // Flamme intermediaire
   ctx.fillStyle = '#f59833';
   ctx.beginPath();
   ctx.moveTo(sway * 0.6, -22);
@@ -428,7 +574,6 @@ export function drawLogoEmblem(canvas, now) {
   ctx.closePath();
   ctx.fill();
 
-  // Coeur lumineux
   ctx.fillStyle = '#fff0b3';
   ctx.beginPath();
   ctx.moveTo(sway * 0.3, -10);
@@ -437,7 +582,6 @@ export function drawLogoEmblem(canvas, now) {
   ctx.closePath();
   ctx.fill();
 
-  // Etincelles montantes
   for (let i = 0; i < 4; i++) {
     const phase = ((now * 0.0011 + i * 0.27) % 1);
     const ex = Math.sin(now * 0.003 + i * 2.1) * 14;

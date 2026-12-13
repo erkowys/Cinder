@@ -5,23 +5,30 @@ const lightCanvas = document.createElement('canvas');
 const lightCtx = lightCanvas.getContext('2d');
 
 export function renderGame(ctx, canvas, state) {
-  const { world, player, camera, timeOfDay, now, shake, preview, isMenu } = state;
+  const {
+    world, player, camera, timeOfDay, now, shake,
+    preview, isMenu, activeRoofKeys, roofAlpha, holdingRoof
+  } = state;
 
   ctx.fillStyle = '#184461';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  const shakeX = shake > 0 ? (Math.random() - 0.5) * shake * 10 : 0;
-  const shakeY = shake > 0 ? (Math.random() - 0.5) * shake * 10 : 0;
+  const shakeX = shake > 0 ? (Math.random() - 0.5) * shake * 8 : 0;
+  const shakeY = shake > 0 ? (Math.random() - 0.5) * shake * 8 : 0;
 
   ctx.save();
-  ctx.translate(-Math.floor(camera.x + shakeX), -Math.floor(camera.y + shakeY));
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.scale(camera.zoom, camera.zoom);
+  ctx.translate(-(camera.x + shakeX), -(camera.y + shakeY));
 
-  // 1. Tuiles visibles + details de sol + ecume au bord de l'eau
-  const startX = Math.max(0, Math.floor(camera.x / TILE_SIZE) - 1);
-  const endX = Math.min(MAP_SIZE - 1, Math.ceil((camera.x + canvas.width) / TILE_SIZE) + 1);
-  const startY = Math.max(0, Math.floor(camera.y / TILE_SIZE) - 1);
-  const endY = Math.min(MAP_SIZE - 1, Math.ceil((camera.y + canvas.height) / TILE_SIZE) + 1);
+  const halfW = (canvas.width / 2) / camera.zoom;
+  const halfH = (canvas.height / 2) / camera.zoom;
+  const startX = Math.max(0, Math.floor((camera.x - halfW) / TILE_SIZE) - 1);
+  const endX = Math.min(MAP_SIZE - 1, Math.ceil((camera.x + halfW) / TILE_SIZE) + 1);
+  const startY = Math.max(0, Math.floor((camera.y - halfH) / TILE_SIZE) - 1);
+  const endY = Math.min(MAP_SIZE - 1, Math.ceil((camera.y + halfH) / TILE_SIZE) + 1);
 
+  // 1. Tuiles du terrain + sols en bois
   for (let y = startY; y <= endY; y++) {
     for (let x = startX; x <= endX; x++) {
       const t = world.tiles[y][x];
@@ -30,83 +37,74 @@ export function renderGame(ctx, canvas, state) {
 
       if (t === 0) {
         const wave = Math.sin(now * 0.0028 + x * 0.9 + y * 0.7) * 7;
-        ctx.fillStyle = `rgb(${28 + wave}, ${96 + wave}, ${146 + wave * 0.5})`;
+        ctx.fillStyle = `rgb(${26 + wave}, ${94 + wave}, ${144 + wave * 0.5})`;
         ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
 
-        // Reflet d'eau
-        ctx.fillStyle = 'rgba(180, 230, 255, 0.14)';
+        ctx.fillStyle = 'rgba(185, 232, 255, 0.15)';
         const rx = px + 10 + Math.sin(now * 0.002 + y) * 6;
         ctx.fillRect(rx, py + 16, 14, 2);
 
-        // Ecume contre la terre
-        ctx.fillStyle = 'rgba(220, 244, 255, 0.32)';
-        const foam = 3 + Math.sin(now * 0.004 + x + y) * 1.5;
+        ctx.fillStyle = 'rgba(220, 244, 255, 0.34)';
+        const foam = 3 + Math.sin(now * 0.004 + x + y) * 1.4;
         if (y > 0 && world.tiles[y - 1][x] !== 0) ctx.fillRect(px, py, TILE_SIZE, foam);
         if (y < MAP_SIZE - 1 && world.tiles[y + 1][x] !== 0) ctx.fillRect(px, py + TILE_SIZE - foam, TILE_SIZE, foam);
         if (x > 0 && world.tiles[y][x - 1] !== 0) ctx.fillRect(px, py, foam, TILE_SIZE);
         if (x < MAP_SIZE - 1 && world.tiles[y][x + 1] !== 0) ctx.fillRect(px + TILE_SIZE - foam, py, foam, TILE_SIZE);
       } else if (t === 1) {
-        ctx.fillStyle = (x + y) % 2 === 0 ? '#d8c088' : '#d1b87e';
+        ctx.fillStyle = (x + y) % 2 === 0 ? '#d9c18a' : '#d2b980';
         ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
       } else if (t === 2) {
         ctx.fillStyle = (x + y) % 2 === 0 ? '#578f46' : '#528741';
         ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
       } else {
-        ctx.fillStyle = (x + y) % 2 === 0 ? '#477a39' : '#427335';
+        ctx.fillStyle = (x + y) % 2 === 0 ? '#457838' : '#407033';
         ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
       }
 
-      // Details de sol
-      const d = world.decor[y][x];
-      if (d) {
-        const dx = px + TILE_SIZE / 2 + d.ox;
-        const dy = py + TILE_SIZE / 2 + d.oy;
-        if (d.kind === 'tuft') {
-          ctx.strokeStyle = t === 3 ? '#325927' : '#3d6e2f';
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.moveTo(dx, dy); ctx.lineTo(dx - 3, dy - 6);
-          ctx.moveTo(dx, dy); ctx.lineTo(dx + 1, dy - 7);
-          ctx.moveTo(dx, dy); ctx.lineTo(dx + 4, dy - 5);
-          ctx.stroke();
-        } else if (d.kind === 'pebble') {
-          ctx.fillStyle = 'rgba(70, 75, 80, 0.45)';
-          ctx.beginPath();
-          ctx.ellipse(dx, dy, 3.2, 2.2, 0.3, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (d.kind === 'flower') {
-          ctx.fillStyle = '#f5d76e';
-          ctx.beginPath();
-          ctx.arc(dx, dy, 2.4, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#fff';
-          ctx.fillRect(dx - 0.8, dy - 0.8, 1.6, 1.6);
+      // Sol en bois pose par le joueur
+      const key = `${x},${y}`;
+      if (world.floors[key]) {
+        drawWoodFloor(ctx, px, py);
+      } else {
+        const d = world.decor[y][x];
+        if (d) {
+          const dx = px + TILE_SIZE / 2 + d.ox;
+          const dy = py + TILE_SIZE / 2 + d.oy;
+          if (d.kind === 'tuft') {
+            ctx.strokeStyle = t === 3 ? '#2d5223' : '#3a692d';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(dx, dy); ctx.lineTo(dx - 3, dy - 6);
+            ctx.moveTo(dx, dy); ctx.lineTo(dx + 1, dy - 7);
+            ctx.moveTo(dx, dy); ctx.lineTo(dx + 4, dy - 5);
+            ctx.stroke();
+          } else if (d.kind === 'pebble') {
+            ctx.fillStyle = 'rgba(70, 75, 80, 0.45)';
+            ctx.beginPath();
+            ctx.ellipse(dx, dy, 3.2, 2.2, 0.3, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (d.kind === 'flower') {
+            ctx.fillStyle = '#f5d76e';
+            ctx.beginPath();
+            ctx.arc(dx, dy, 2.4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(dx - 0.8, dy - 0.8, 1.6, 1.6);
+          }
         }
       }
     }
   }
 
-  // 2. Previsualisation de construction (vert / rouge)
-  if (!isMenu && preview) {
-    const px = preview.gx * TILE_SIZE;
-    const py = preview.gy * TILE_SIZE;
-    ctx.save();
-    ctx.fillStyle = preview.valid ? 'rgba(65, 210, 115, 0.28)' : 'rgba(230, 65, 65, 0.32)';
-    ctx.strokeStyle = preview.valid ? '#4be381' : '#ff5e57';
-    ctx.lineWidth = 2;
-    ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
-    ctx.strokeRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
-
-    ctx.globalAlpha = 0.65;
-    ctx.translate(px + 8, py + 8);
-    drawItemSprite(ctx, preview.itemId, 32);
-    ctx.restore();
+  // 2. Previsualisation de construction (couche sol / objet)
+  if (!isMenu && preview && preview.layer !== 'roof') {
+    drawPreview(ctx, preview);
   }
 
-  // 3. Objets du monde tries par Y pour un effet de profondeur naturel
+  // 3. Objets visibles tries par Y
   const visibleObjects = world.objects.filter(obj =>
-    obj.x >= camera.x - 70 && obj.x <= camera.x + canvas.width + 70 &&
-    obj.y >= camera.y - 70 && obj.y <= camera.y + canvas.height + 70
+    obj.x >= camera.x - halfW - 70 && obj.x <= camera.x + halfW + 70 &&
+    obj.y >= camera.y - halfH - 70 && obj.y <= camera.y + halfH + 70
   );
   visibleObjects.sort((a, b) => a.y - b.y);
 
@@ -116,10 +114,14 @@ export function renderGame(ctx, canvas, state) {
 
   // 4. Monstres
   for (const mob of world.mobs) {
+    if (
+      mob.x < camera.x - halfW - 50 || mob.x > camera.x + halfW + 50 ||
+      mob.y < camera.y - halfH - 50 || mob.y > camera.y + halfH + 50
+    ) continue;
     drawMob(ctx, mob, now);
   }
 
-  // 5. Joueur (cache en mode menu)
+  // 5. Joueur
   if (!isMenu) {
     drawPlayer(ctx, player);
   }
@@ -132,15 +134,43 @@ export function renderGame(ctx, canvas, state) {
     ctx.rotate(sl.angle);
     ctx.globalAlpha = Math.max(0, 1 - prog);
     ctx.strokeStyle = sl.color;
-    ctx.lineWidth = 6 * (1 - prog * 0.5);
+    ctx.lineWidth = (sl.width || 6) * (1 - prog * 0.45);
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(0, 0, 28 + prog * 8, -0.85, 0.85);
+    ctx.arc(0, 0, (sl.radius || 26) + prog * 8, -0.85, 0.85);
     ctx.stroke();
     ctx.restore();
   }
 
-  // 7. Particules
+  // 7. Toits en bois (au-dessus du joueur, s'effacent en fondu si on est dessous)
+  for (let y = startY; y <= endY; y++) {
+    for (let x = startX; x <= endX; x++) {
+      const key = `${x},${y}`;
+      if (!world.roofs[key]) continue;
+
+      const isInsideCluster = activeRoofKeys && activeRoofKeys.has(key);
+      const alpha = isInsideCluster ? roofAlpha : 1;
+
+      if (alpha > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        drawWoodRoof(ctx, x * TILE_SIZE, y * TILE_SIZE);
+        ctx.restore();
+      } else if (holdingRoof) {
+        // Contour discret si on pose d'autres toits depuis l'interieur
+        ctx.strokeStyle = 'rgba(245, 166, 73, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x * TILE_SIZE + 2, y * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+      }
+    }
+  }
+
+  // Previsualisation de toit par-dessus tout
+  if (!isMenu && preview && preview.layer === 'roof') {
+    drawPreview(ctx, preview);
+  }
+
+  // 8. Particules
   for (const p of world.particles) {
     ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
     ctx.fillStyle = p.color;
@@ -148,8 +178,8 @@ export function renderGame(ctx, canvas, state) {
   }
   ctx.globalAlpha = 1;
 
-  // 8. Textes flottants
-  ctx.font = '800 13px "Trebuchet MS", sans-serif';
+  // 9. Textes flottants
+  ctx.font = '800 12px "Trebuchet MS", sans-serif';
   ctx.textAlign = 'center';
   for (const ft of world.floatingTexts) {
     ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
@@ -162,7 +192,7 @@ export function renderGame(ctx, canvas, state) {
 
   ctx.restore();
 
-  // 9. Obscurite de nuit + halos de lumiere
+  // 10. Obscurite de nuit + halos de lumiere adaptes au zoom
   const darkness = isMenu ? 0.34 : computeDarkness(timeOfDay);
   if (darkness > 0.02) {
     if (lightCanvas.width !== canvas.width || lightCanvas.height !== canvas.height) {
@@ -178,18 +208,82 @@ export function renderGame(ctx, canvas, state) {
     lightCtx.globalCompositeOperation = 'destination-out';
 
     if (!isMenu) {
-      punchLight(lightCtx, player.x - camera.x, player.y - camera.y, 155);
+      const px = (player.x - camera.x) * camera.zoom + canvas.width / 2;
+      const py = (player.y - camera.y) * camera.zoom + canvas.height / 2;
+      punchLight(lightCtx, px, py, 145 * camera.zoom);
     }
 
     for (const obj of world.objects) {
       if (obj.type === 'campfire') {
         const flicker = Math.sin(now * 0.016 + obj.id) * 14;
-        punchLight(lightCtx, obj.x - camera.x, obj.y - camera.y, 245 + flicker);
+        const ox = (obj.x - camera.x) * camera.zoom + canvas.width / 2;
+        const oy = (obj.y - camera.y) * camera.zoom + canvas.height / 2;
+        punchLight(lightCtx, ox, oy, (240 + flicker) * camera.zoom);
       }
     }
 
     ctx.drawImage(lightCanvas, 0, 0);
   }
+}
+
+function drawPreview(ctx, preview) {
+  const px = preview.gx * TILE_SIZE;
+  const py = preview.gy * TILE_SIZE;
+  ctx.save();
+  ctx.fillStyle = preview.valid ? 'rgba(65, 210, 115, 0.28)' : 'rgba(230, 65, 65, 0.32)';
+  ctx.strokeStyle = preview.valid ? '#4be381' : '#ff5e57';
+  ctx.lineWidth = 2;
+  ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+  ctx.strokeRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+
+  ctx.globalAlpha = 0.72;
+  ctx.translate(px + 8, py + 8);
+  drawItemSprite(ctx, preview.itemId, 32);
+  ctx.restore();
+}
+
+function drawWoodFloor(ctx, px, py) {
+  ctx.fillStyle = '#8f6034';
+  ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+
+  ctx.fillStyle = '#9c6b3c';
+  ctx.fillRect(px + 1, py + 2, TILE_SIZE - 2, 13);
+  ctx.fillRect(px + 1, py + 18, TILE_SIZE - 2, 13);
+  ctx.fillRect(px + 1, py + 34, TILE_SIZE - 2, 12);
+
+  ctx.strokeStyle = '#5c391a';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(px, py + 16); ctx.lineTo(px + TILE_SIZE, py + 16);
+  ctx.moveTo(px, py + 32); ctx.lineTo(px + TILE_SIZE, py + 32);
+  ctx.moveTo(px + 20, py); ctx.lineTo(px + 20, py + 16);
+  ctx.moveTo(px + 34, py + 16); ctx.lineTo(px + 34, py + 32);
+  ctx.moveTo(px + 14, py + 32); ctx.lineTo(px + 14, py + TILE_SIZE);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(42, 24, 10, 0.35)';
+  ctx.strokeRect(px + 0.5, py + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
+}
+
+function drawWoodRoof(ctx, px, py) {
+  ctx.fillStyle = '#6e361b';
+  ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+
+  // Rangees de bardeaux
+  const rows = [0, 16, 32];
+  for (let i = 0; i < rows.length; i++) {
+    const ry = py + rows[i];
+    ctx.fillStyle = i % 2 === 0 ? '#874524' : '#7d3f20';
+    ctx.fillRect(px + 1, ry + 1, TILE_SIZE - 2, 13);
+    ctx.fillStyle = '#9e5631';
+    ctx.fillRect(px + 1, ry + 1, TILE_SIZE - 2, 3);
+    ctx.fillStyle = '#4a210d';
+    ctx.fillRect(px, ry + 14, TILE_SIZE, 2);
+  }
+
+  ctx.strokeStyle = '#381809';
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(px + 0.5, py + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
 }
 
 function drawObject(ctx, obj, now) {
@@ -198,20 +292,17 @@ function drawObject(ctx, obj, now) {
   ctx.translate(obj.x + ox, obj.y);
 
   if (obj.type === 'tree') {
-    // Ombre au sol
     ctx.fillStyle = 'rgba(0,0,0,0.26)';
     ctx.beginPath();
     ctx.ellipse(5, 13, 24, 13, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Tronc
     ctx.fillStyle = '#5e391c';
     ctx.strokeStyle = '#29170a';
     ctx.lineWidth = 1.6;
     ctx.fillRect(-6, -4, 12, 18);
     ctx.strokeRect(-6, -4, 12, 18);
 
-    // Feuillage en 3 couches
     ctx.fillStyle = '#215426';
     ctx.beginPath();
     ctx.arc(0, -10, 23, 0, Math.PI * 2);
@@ -259,7 +350,12 @@ function drawObject(ctx, obj, now) {
     ctx.closePath();
     ctx.fill();
 
-    // Touche de mousse
+    // Veine de silex sombre
+    ctx.fillStyle = '#38424a';
+    ctx.beginPath();
+    ctx.ellipse(5, 6, 4.5, 2.5, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.fillStyle = '#487a3b';
     ctx.beginPath();
     ctx.ellipse(-9, 8, 5, 3, 0.3, 0, Math.PI * 2);
@@ -302,7 +398,6 @@ function drawObject(ctx, obj, now) {
     ctx.fillRect(-21, -21, 42, 4);
     ctx.fillRect(-21, 1, 42, 4);
 
-    // Clous / chevilles
     ctx.fillStyle = '#291709';
     ctx.fillRect(-15, -14, 3, 3);
     ctx.fillRect(12, -14, 3, 3);
@@ -312,8 +407,65 @@ function drawObject(ctx, obj, now) {
     ctx.strokeStyle = '#291709';
     ctx.lineWidth = 2;
     ctx.strokeRect(-24, -24, 48, 48);
+  } else if (obj.type === 'wood_door') {
+    // Montants de porte
+    ctx.fillStyle = '#4a2d13';
+    ctx.fillRect(-24, -24, 7, 48);
+    ctx.fillRect(17, -24, 7, 48);
+
+    if (obj.open) {
+      // Porte ouverte (battant rabattu sur le cote)
+      ctx.fillStyle = '#855327';
+      ctx.strokeStyle = '#291608';
+      ctx.lineWidth = 1.6;
+      ctx.fillRect(-18, -22, 8, 34);
+      ctx.strokeRect(-18, -22, 8, 34);
+      ctx.fillStyle = '#f2c15a';
+      ctx.fillRect(-13, 4, 3, 3);
+    } else {
+      // Porte fermee
+      ctx.fillStyle = '#7a4b22';
+      ctx.strokeStyle = '#291608';
+      ctx.lineWidth = 1.8;
+      ctx.fillRect(-17, -8, 34, 16);
+      ctx.strokeRect(-17, -8, 34, 16);
+
+      ctx.fillStyle = '#3a4045';
+      ctx.fillRect(-15, -3, 30, 6);
+
+      ctx.fillStyle = '#f2c15a';
+      ctx.beginPath();
+      ctx.arc(9, 0, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (obj.type === 'workbench') {
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.fillRect(-20, -16, 44, 40);
+
+    ctx.fillStyle = '#633c1b';
+    ctx.strokeStyle = '#241307';
+    ctx.lineWidth = 2;
+    ctx.fillRect(-21, -21, 42, 42);
+    ctx.strokeRect(-21, -21, 42, 42);
+
+    ctx.fillStyle = '#ad7842';
+    ctx.fillRect(-18, -18, 36, 36);
+
+    // Grille de craft gravee sur le plateau
+    ctx.strokeStyle = '#5c3818';
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(-12, -12, 24, 24);
+    ctx.beginPath();
+    ctx.moveTo(0, -12); ctx.lineTo(0, 12);
+    ctx.moveTo(-12, 0); ctx.lineTo(12, 0);
+    ctx.stroke();
+
+    // Outils poses sur le bord
+    ctx.fillStyle = '#8d99a3';
+    ctx.fillRect(8, -16, 7, 4);
+    ctx.fillStyle = '#593314';
+    ctx.fillRect(-15, 11, 10, 3);
   } else if (obj.type === 'campfire') {
-    // Pierres
     ctx.fillStyle = '#5c666d';
     ctx.strokeStyle = '#23282b';
     ctx.lineWidth = 1.4;
@@ -324,14 +476,12 @@ function drawObject(ctx, obj, now) {
       ctx.fill();
       ctx.stroke();
     }
-    // Buches
     ctx.fillStyle = '#5c361a';
     ctx.save();
     ctx.rotate(0.5); ctx.fillRect(-11, -3, 22, 6);
     ctx.rotate(-1.0); ctx.fillRect(-11, -3, 22, 6);
     ctx.restore();
 
-    // Flamme animee
     const s = 10 + Math.sin(now * 0.02 + obj.id) * 2.5;
     ctx.fillStyle = '#e86420';
     ctx.beginPath();
@@ -357,7 +507,6 @@ function drawPlayer(ctx, player) {
   ctx.save();
   ctx.translate(player.x, player.y);
 
-  // Ombre
   ctx.fillStyle = 'rgba(0,0,0,0.3)';
   ctx.beginPath();
   ctx.ellipse(0, 12, 15, 8, 0, 0, Math.PI * 2);
@@ -365,9 +514,9 @@ function drawPlayer(ctx, player) {
 
   ctx.rotate(player.angle);
 
-  const swing = player.swingTimer > 0 ? Math.sin(player.swingTimer * 26) * 0.9 : 0;
+  const swing = player.swingTimer > 0 ? Math.sin(player.swingTimer * 30) * 0.95 : 0;
 
-  // Sac a dos survie
+  // Sac a dos
   ctx.fillStyle = '#6b4223';
   ctx.strokeStyle = '#29160a';
   ctx.lineWidth = 1.6;
@@ -383,7 +532,7 @@ function drawPlayer(ctx, player) {
   ctx.fill();
   ctx.stroke();
 
-  // Main droite + vrai sprite de l'objet tenu
+  // Main droite + objet tenu
   ctx.save();
   ctx.rotate(swing);
   ctx.fillStyle = '#f0be97';
@@ -402,7 +551,7 @@ function drawPlayer(ctx, player) {
   }
   ctx.restore();
 
-  // Epaules / Tunique
+  // Tunique
   ctx.fillStyle = player.hurtTimer > 0 ? '#e74c3c' : '#355c7d';
   ctx.strokeStyle = '#182b3b';
   ctx.lineWidth = 2;
@@ -411,7 +560,7 @@ function drawPlayer(ctx, player) {
   ctx.fill();
   ctx.stroke();
 
-  // Tete + cheveux
+  // Tete
   ctx.fillStyle = '#f0be97';
   ctx.strokeStyle = '#3d2515';
   ctx.lineWidth = 1.6;
@@ -440,7 +589,6 @@ function drawMob(ctx, mob, now) {
   const bob = Math.sin(now * 0.01 + mob.x) * 1.2;
   ctx.rotate(mob.angle || 0);
 
-  // Bras griffus
   ctx.fillStyle = mob.hurtTimer > 0 ? '#ffffff' : '#2a4224';
   ctx.strokeStyle = '#121f0f';
   ctx.lineWidth = 1.5;
@@ -450,14 +598,12 @@ function drawMob(ctx, mob, now) {
   ctx.fill();
   ctx.stroke();
 
-  // Corps sombre
   ctx.fillStyle = mob.hurtTimer > 0 ? '#ffffff' : '#35542d';
   ctx.beginPath();
   ctx.arc(0, bob, mob.radius, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Yeux braise rouge
   ctx.fillStyle = '#ff4d3d';
   ctx.fillRect(5, -5 + bob, 4, 3.5);
   ctx.fillRect(5, 1.5 + bob, 4, 3.5);
