@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Survie 2D - Prototype</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div id="hud-top">
+    <div class="stat-group">
+      <div class="bar-label">VIE</div>
+      <div class="bar-bg"><div id="hp-bar" class="bar-fill hp"></div></div>
+    </div>
+    <div class="stat-group">
+      <div class="bar-label">FAIM</div>
+      <div class="bar-bg"><div id="hunger-bar" class="bar-fill hunger"></div></div>
+    </div>
+    <div id="day-info">Jour 1 - Matin</div>
+    <button id="craft-toggle">Craft (C)</button>
+  </div>
+
+  <div id="controls-hint">
+    ZQSD / Flèches : Bouger | Clic Gauche : Taper / Récolter | Clic Droit ou E : Poser / Manger | C : Craft
+  </div>
+
+  <div id="hotbar"></div>
+
+  <div id="craft-panel" class="hidden">
+    <div class="panel-header">
+      <span>ATELIER DE CRAFT</span>
+      <button id="craft-close">X</button>
+    </div>
+    <div id="craft-list"></div>
+  </div>
+
+  <div id="gameover-screen" class="hidden">
+    <div class="gameover-box">
+      <h2>VOUS ETES MORT</h2>
+      <p id="gameover-stats"></p>
+      <button id="restart-btn">Recommencer</button>
+    </div>
+  </div>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

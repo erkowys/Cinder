@@ -1,0 +1,282 @@
+* {
+  box-sizing: border-box;
+  user-select: none;
+  margin: 0;
+  padding: 0;
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+}
+
+body {
+  background: #14181c;
+  overflow: hidden;
+  color: #f0f0f0;
+}
+
+#gameCanvas {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  cursor: crosshair;
+}
+
+#hud-top {
+  position: fixed;
+  top: 14px;
+  left: 14px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: rgba(20, 24, 28, 0.85);
+  border: 2px solid #3c4650;
+  padding: 10px 14px;
+  border-radius: 6px;
+}
+
+.stat-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.bar-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #b8c2cc;
+}
+
+.bar-bg {
+  width: 130px;
+  height: 12px;
+  background: #272d33;
+  border: 1px solid #111;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  width: 100%;
+  transition: width 0.15s linear;
+}
+
+.bar-fill.hp { background: #d64545; }
+.bar-fill.hunger { background: #d98a2b; }
+
+#day-info {
+  font-size: 13px;
+  font-weight: 700;
+  padding: 6px 10px;
+  background: #252c34;
+  border-radius: 4px;
+  border: 1px solid #3c4650;
+}
+
+#craft-toggle {
+  background: #3d6b4d;
+  color: #fff;
+  border: 1px solid #599970;
+  padding: 7px 12px;
+  font-weight: 700;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+#craft-toggle:hover { background: #4a825d; }
+
+#controls-hint {
+  position: fixed;
+  bottom: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12px;
+  color: #cfd8e3;
+  background: rgba(15, 18, 22, 0.72);
+  padding: 5px 12px;
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+#hotbar {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  background: rgba(20, 24, 28, 0.9);
+  padding: 8px;
+  border: 2px solid #3c4650;
+  border-radius: 6px;
+}
+
+.slot {
+  width: 62px;
+  height: 54px;
+  background: #252c34;
+  border: 2px solid #3c4650;
+  border-radius: 4px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.slot.active {
+  border-color: #f0c05a;
+  background: #333c47;
+}
+
+.slot-key {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-size: 10px;
+  color: #8c9aa8;
+}
+
+.slot-icon {
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  border: 1px solid rgba(0, 0, 0, 0.5);
+  margin-bottom: 3px;
+}
+
+.slot-name {
+  font-size: 9px;
+  text-align: center;
+  color: #e2e8f0;
+  max-width: 56px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slot-count {
+  position: absolute;
+  bottom: 2px;
+  right: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 1px 1px 0 #000;
+}
+
+#craft-panel {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 380px;
+  max-height: 75vh;
+  overflow-y: auto;
+  background: #1c2228;
+  border: 2px solid #4c5966;
+  border-radius: 8px;
+  padding: 14px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
+}
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 700;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #353f49;
+}
+
+#craft-close {
+  background: #8a3434;
+  color: #fff;
+  border: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.recipe-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #252c34;
+  padding: 9px 10px;
+  border-radius: 5px;
+  margin-bottom: 8px;
+  border: 1px solid #343e48;
+}
+
+.recipe-info strong {
+  display: block;
+  font-size: 13px;
+}
+
+.recipe-info span {
+  font-size: 11px;
+  color: #a9b6c2;
+}
+
+.craft-btn {
+  background: #3d6b4d;
+  color: #fff;
+  border: 1px solid #599970;
+  padding: 6px 10px;
+  border-radius: 4px;
+  font-weight: 700;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.craft-btn:disabled {
+  background: #3a4046;
+  border-color: #4b5259;
+  color: #88929b;
+  cursor: not-allowed;
+}
+
+#gameover-screen {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 12, 15, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gameover-box {
+  background: #1c2228;
+  border: 2px solid #9e3939;
+  padding: 28px 36px;
+  border-radius: 8px;
+  text-align: center;
+}
+
+.gameover-box h2 {
+  color: #e05252;
+  margin-bottom: 10px;
+}
+
+.gameover-box p {
+  margin-bottom: 18px;
+  color: #c5cfd9;
+}
+
+#restart-btn {
+  background: #3d6b4d;
+  color: #fff;
+  border: none;
+  padding: 10px 20px;
+  font-weight: 700;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.hidden {
+  display: none !important;
+}
