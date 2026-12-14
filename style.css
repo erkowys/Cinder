@@ -949,3 +949,234 @@ body {
 .tt-title { font-weight: 800; font-size: 12px; color: #f5c378; margin-bottom: 3px; }
 .tt-stat { color: #d9cbbd; }
 .tt-note { color: #9e8a78; margin-top: 3px; font-size: 10px; }
+
+/* ==================== BESTIAIRE, SUCCES & NOTIFICATIONS (v0.10) ==================== */
+.achievements-box {
+  width: 680px;
+}
+
+.ach-progress-wrap {
+  margin-bottom: 12px;
+}
+
+.ach-progress-bg {
+  width: 100%;
+  height: 12px;
+  background: #140f0c;
+  border: 1px solid #593e2b;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.ach-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #d96426, #f5c378);
+  transition: width 0.25s ease;
+}
+
+.ach-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 9px;
+}
+
+.ach-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  background: #211813;
+  border: 2px solid #423024;
+  border-radius: 7px;
+  padding: 10px 12px;
+  opacity: 0.56;
+}
+
+.ach-card.unlocked {
+  opacity: 1;
+  border-color: #d9963b;
+  background: linear-gradient(90deg, #2d2016 0%, #221812 100%);
+  box-shadow: 0 0 12px rgba(245, 166, 73, 0.14);
+}
+
+.ach-icon-wrap {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  background: #16100c;
+  border: 1px solid #4f3929;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ach-card.unlocked .ach-icon-wrap {
+  border-color: #f5a649;
+}
+
+.ach-info strong {
+  display: block;
+  font-size: 13px;
+  color: #f7e6d2;
+}
+
+.ach-card.unlocked .ach-info strong {
+  color: #ffd97d;
+}
+
+.ach-info span {
+  display: block;
+  font-size: 11px;
+  color: #b5a18f;
+  margin-top: 2px;
+  line-height: 1.35;
+}
+
+#bestiary-window {
+  width: min(1040px, 95vw);
+  height: min(740px, 88vh);
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #271d17 0%, #1a130f 100%);
+  border: 3px solid #634733;
+  box-shadow: inset 0 0 0 2px #36251a, 0 22px 60px rgba(0, 0, 0, 0.88);
+  border-radius: 12px;
+  padding: 18px 20px;
+}
+
+.bestiary-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.bestiary-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+
+.bestiary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 11px;
+}
+
+.codex-card {
+  display: flex;
+  gap: 12px;
+  background: #211813;
+  border: 2px solid #473325;
+  border-radius: 8px;
+  padding: 12px;
+  align-items: flex-start;
+}
+
+.codex-card.discovered {
+  border-color: #7d593c;
+  background: linear-gradient(180deg, #291e17 0%, #1f1611 100%);
+}
+
+.codex-card.locked {
+  opacity: 0.52;
+}
+
+.codex-portrait {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  background: #140f0c;
+  border: 2px solid #4a3526;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6b5848;
+  font-size: 20px;
+  font-weight: 900;
+}
+
+.codex-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.codex-body strong {
+  display: block;
+  font-size: 14px;
+  color: #f7e6d2;
+}
+
+.codex-stats {
+  font-size: 11px;
+  font-weight: 800;
+  color: #f5b963;
+  margin-top: 3px;
+}
+
+.codex-lore {
+  font-size: 11px;
+  color: #c2b09e;
+  margin-top: 4px;
+  line-height: 1.4;
+}
+
+#toast-container {
+  position: fixed;
+  bottom: 18px;
+  left: 18px;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 8px;
+  z-index: 45;
+  pointer-events: none;
+  max-width: 340px;
+}
+
+.game-toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(90deg, rgba(34, 24, 17, 0.96) 0%, rgba(22, 16, 12, 0.95) 100%);
+  border: 2px solid #d98236;
+  border-left: 5px solid #f5c378;
+  border-radius: 7px;
+  padding: 9px 13px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.72);
+  animation: toastSlideIn 0.25s ease-out;
+}
+
+.game-toast.ach-toast {
+  border-color: #f5cc38;
+  border-left-color: #ffe875;
+}
+
+.toast-icon {
+  flex-shrink: 0;
+  background: #140f0c;
+  border: 1px solid #593e2b;
+  border-radius: 5px;
+}
+
+.toast-text-kicker {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  color: #f5c378;
+}
+
+.toast-text-title {
+  font-size: 13px;
+  font-weight: 900;
+  color: #fff6eb;
+  margin-top: 1px;
+}
+
+@keyframes toastSlideIn {
+  from { transform: translateX(-24px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}

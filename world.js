@@ -378,6 +378,7 @@ export function createBasePlateWorld() {
 
   // 1. Grand Salon / Hall central
   world.objects.push(makeObject('campfire', 0, 0));
+  world.objects.push(makeObject('bestiary', 0, -4, 0));
   world.objects.push(makeObject('bone_torch', -2, -5));
   world.objects.push(makeObject('bone_torch', 2, -5));
   world.objects.push(makeObject('bone_torch', -2, 5));
@@ -505,6 +506,7 @@ export function makeObject(type, gx, gy, rotation = 0) {
   if (type === 'workbench') return { id: nextObjId++, type, gx, gy, x, y, hp: 85, maxHp: 85, radius: 20, solid: true, rotation, drop: 'workbench', dropAmount: 1, shakeTimer: 0 };
   if (type === 'combiner') return { id: nextObjId++, type, gx, gy, x, y, hp: 90, maxHp: 90, radius: 20, solid: true, rotation, drop: 'combiner', dropAmount: 1, shakeTimer: 0 };
   if (type === 'chest') return { id: nextObjId++, type, gx, gy, x, y, hp: 95, maxHp: 95, radius: 19, solid: true, rotation, items: Array(18).fill(null), drop: 'chest', dropAmount: 1, shakeTimer: 0 };
+  if (type === 'bestiary') return { id: nextObjId++, type, gx, gy, x, y, hp: 80, maxHp: 80, radius: 18, solid: true, rotation, drop: 'bestiary', dropAmount: 1, shakeTimer: 0 };
   if (type === 'furnace') {
     return {
       id: nextObjId++, type, gx, gy, x, y, hp: 120, maxHp: 120, radius: 20, solid: true, rotation,
@@ -559,11 +561,11 @@ export function findNearestInteractable(world, px, py, maxDist = 74) {
   }
 
   for (const obj of world.objects) {
-    if (obj.type !== 'combiner' && obj.type !== 'furnace' && obj.type !== 'chest' && obj.type !== 'wood_door' && obj.type !== 'stone_door') continue;
+    if (obj.type !== 'combiner' && obj.type !== 'furnace' && obj.type !== 'chest' && obj.type !== 'bestiary' && obj.type !== 'wood_door' && obj.type !== 'stone_door') continue;
     const d = Math.hypot(obj.x - px, obj.y - py);
     if (d < bestDist) {
       bestDist = d;
-      const kind = obj.type === 'combiner' ? 'combiner' : obj.type === 'furnace' ? 'furnace' : obj.type === 'chest' ? 'chest' : 'door';
+      const kind = obj.type === 'combiner' ? 'combiner' : obj.type === 'furnace' ? 'furnace' : obj.type === 'chest' ? 'chest' : obj.type === 'bestiary' ? 'bestiary' : 'door';
       best = { kind, ref: obj };
     }
   }

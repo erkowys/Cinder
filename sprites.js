@@ -159,6 +159,100 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       break;
     }
 
+    case 'bestiary': {
+      // Pupitre en bois + grimoire ouvert a couverture bordeaux et fermoir dore
+      ctx.fillStyle = '#5c361a'; ctx.strokeStyle = '#241206'; ctx.lineWidth = 1.5;
+      roundRect(ctx, -10, -10, 20, 20, 2.5); ctx.fill(); ctx.stroke();
+      // Couverture grimoire
+      ctx.fillStyle = '#8c2d23'; ctx.strokeStyle = '#3b100b';
+      roundRect(ctx, -9, -8, 18, 16, 2); ctx.fill(); ctx.stroke();
+      // Pages ouvertes
+      ctx.fillStyle = '#f2e8d5';
+      ctx.fillRect(-7.5, -6.5, 6.8, 13);
+      ctx.fillRect(0.7, -6.5, 6.8, 13);
+      // Lignes d'ecriture
+      ctx.fillStyle = '#6b5a48';
+      ctx.fillRect(-6, -4, 4, 1.3); ctx.fillRect(-6, -1, 4, 1.3); ctx.fillRect(-6, 2, 3.2, 1.3);
+      ctx.fillRect(2, -4, 4, 1.3); ctx.fillRect(2, -1, 4, 1.3); ctx.fillRect(2, 2, 3.2, 1.3);
+      // Marque-page dore
+      ctx.fillStyle = '#f2c15a';
+      ctx.fillRect(-0.8, -6.5, 1.6, 15);
+      break;
+    }
+
+    case 'entity_zombie': {
+      ctx.fillStyle = '#2a4224'; ctx.strokeStyle = '#121f0f'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#3e6334'; ctx.beginPath(); ctx.arc(-2, -2, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ff3b30';
+      ctx.fillRect(-5, -3, 3.2, 3); ctx.fillRect(2, -3, 3.2, 3);
+      break;
+    }
+
+    case 'entity_skeleton': {
+      ctx.fillStyle = '#f2ece1'; ctx.strokeStyle = '#2b2620'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(0, -1, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillRect(-5, 6, 10, 5); ctx.strokeRect(-5, 6, 10, 5);
+      ctx.fillStyle = '#241e1a';
+      ctx.fillRect(-5.5, -3.5, 3.5, 3.5); ctx.fillRect(2, -3.5, 3.5, 3.5);
+      ctx.fillRect(-1.2, 1, 2.4, 2.5);
+      break;
+    }
+
+    case 'entity_sheep': {
+      ctx.fillStyle = '#f2ede4'; ctx.strokeStyle = '#4a4339'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.ellipse(-2, 1, 10, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#3d3630';
+      ctx.beginPath(); ctx.ellipse(8, 0, 5, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#d9cbb3'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(7, -3); ctx.quadraticCurveTo(11, -8, 8, -9); ctx.stroke();
+      break;
+    }
+
+    case 'entity_cow': {
+      ctx.fillStyle = '#ece7df'; ctx.strokeStyle = '#2e261f'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(-2, 1, 11, 8.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#4a3220'; ctx.beginPath(); ctx.ellipse(-5, -2, 4, 3, 0.3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#5c3f28'; ctx.beginPath(); ctx.ellipse(8, 0, 5.5, 4.8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#d9a396'; ctx.beginPath(); ctx.ellipse(11.5, 0, 2.5, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+
+    case 'entity_tree':
+    case 'entity_big_tree': {
+      const big = itemId === 'entity_big_tree';
+      ctx.fillStyle = '#5c361a'; ctx.fillRect(big ? -4.5 : -3, 2, big ? 9 : 6, 10);
+      ctx.fillStyle = big ? '#19451e' : '#26632c'; ctx.strokeStyle = '#0e2911'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(0, -3, big ? 11.5 : 9.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = big ? '#2f7334' : '#409446';
+      ctx.beginPath(); ctx.arc(-3, -6, big ? 6.5 : 5, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+
+    case 'entity_rock':
+    case 'entity_coal_rock': {
+      const isCoal = itemId === 'entity_coal_rock';
+      ctx.fillStyle = isCoal ? '#4b5257' : '#6c767d'; ctx.strokeStyle = '#202426'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-10, 4); ctx.lineTo(-7, -8); ctx.lineTo(4, -10); ctx.lineTo(11, -1); ctx.lineTo(7, 9); ctx.lineTo(-6, 9);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      if (isCoal) {
+        ctx.fillStyle = '#141618';
+        ctx.beginPath(); ctx.arc(-3, -2, 3, 0, Math.PI * 2); ctx.arc(4, 2, 3.2, 0, Math.PI * 2); ctx.fill();
+      }
+      break;
+    }
+
+    case 'entity_bush': {
+      ctx.fillStyle = '#24612b'; ctx.strokeStyle = '#143818'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#d63031';
+      for (const [bx, by] of [[-4, -2], [4, -3], [1, 4]]) {
+        ctx.beginPath(); ctx.arc(bx, by, 2.4, 0, Math.PI * 2); ctx.fill();
+      }
+      break;
+    }
+
     case 'chest': {
       ctx.fillStyle = '#784821'; ctx.strokeStyle = '#261407'; ctx.lineWidth = 1.6;
       roundRect(ctx, -11, -9, 22, 18, 2.5); ctx.fill(); ctx.stroke();

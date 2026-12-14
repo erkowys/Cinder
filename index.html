@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CINDER v0.9.6 - Survie 2D</title>
+  <title>CINDER v0.10 - Survie 2D</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -22,10 +22,11 @@
       </div>
       <div class="menu-buttons">
         <button id="btn-survivals" class="menu-btn primary">MES SURVIES</button>
+        <button id="btn-achievements" class="menu-btn">SUCCES</button>
         <button id="btn-settings" class="menu-btn">PARAMETRES</button>
         <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
       </div>
-      <div class="menu-version">v0.9.6 &mdash; Villa &amp; Repair Patch</div>
+      <div class="menu-version">v0.10 &mdash; Codex &amp; Achievements Update</div>
     </div>
   </div>
 
@@ -80,6 +81,15 @@
         <button class="close-btn" data-close="changelog-modal">X</button>
       </div>
       <div class="modal-body changelog-content">
+        <div class="log-entry">
+          <div class="log-ver">v0.10 &mdash; Codex &amp; Achievements Update</div>
+          <ul>
+            <li>Nouvelle construction — Le Bestiaire (Etabli, ouvert avec E) : recense automatiquement toutes les creatures, animaux, ressources, outils et constructions decouverts, avec fiches detaillees, notifications en bas a gauche et onglet Parametres dedie.</li>
+            <li>20 Succes : debloquez 20 succes lies a votre survie, consultables dans le Bestiaire en jeu et depuis le Menu Principal.</li>
+            <li>Upgrade graphique 2.5D : relief et ombres portees autour des batiments et stations, sable humide au bord de l'eau, nenuphars et eclairage plus riche.</li>
+            <li>Correctifs : vision exterieure faiblement perceptible la nuit en maison close (mobs exterieurs toujours caches), portes interieures masquees depuis dehors, et renforts en bois des murs fortifies visibles depuis l'exterieur.</li>
+          </ul>
+        </div>
         <div class="log-entry">
           <div class="log-ver">v0.9.6 &mdash; Villa &amp; Repair Patch</div>
           <ul>
@@ -333,6 +343,41 @@
       </div>
     </div>
   </div>
+
+  <!-- MODAL SUCCES (MENU PRINCIPAL) -->
+  <div id="achievements-modal" class="modal-overlay hidden">
+    <div class="modal-box achievements-box">
+      <div class="panel-header">
+        <span id="ach-modal-title">SUCCES &mdash; CINDER (0/20)</span>
+        <button class="close-btn" data-close="achievements-modal">X</button>
+      </div>
+      <div class="ach-progress-wrap">
+        <div class="ach-progress-bg"><div id="ach-modal-bar" class="ach-progress-fill"></div></div>
+      </div>
+      <div id="ach-modal-list" class="modal-body ach-list"></div>
+    </div>
+  </div>
+
+  <!-- MODAL BESTIAIRE (EN JEU) -->
+  <div id="bestiary-overlay" class="modal-overlay hidden">
+    <div id="bestiary-window">
+      <div class="panel-header">
+        <span id="bestiary-title">BESTIAIRE &amp; CODEX</span>
+        <button id="bestiary-close" class="close-btn">X</button>
+      </div>
+      <div class="bestiary-tabs">
+        <button class="craft-tab active" data-btab="creatures">Creatures</button>
+        <button class="craft-tab" data-btab="nature">Nature &amp; Ressources</button>
+        <button class="craft-tab" data-btab="gear">Equipement &amp; Base</button>
+        <button class="craft-tab" data-btab="achievements">Succes (20)</button>
+        <button class="craft-tab" data-btab="settings">Parametres</button>
+      </div>
+      <div id="bestiary-content" class="bestiary-content"></div>
+    </div>
+  </div>
+
+  <!-- NOTIFICATIONS EN BAS A GAUCHE (BESTIAIRE & SUCCES) -->
+  <div id="toast-container"></div>
 
   <!-- INFOBULLE (TOOLTIP) -->
   <div id="item-tooltip" class="hidden"></div>

@@ -1,9 +1,9 @@
-export const GAME_VERSION = '0.9.6';
+export const GAME_VERSION = '0.10';
 export const TILE_SIZE = 48;
 export const CHUNK_SIZE = 16;
 
 export const PLAYER_STRUCTURES = new Set([
-  'workbench', 'combiner', 'furnace', 'chest', 'bed', 'campfire', 'bone_torch',
+  'workbench', 'combiner', 'furnace', 'chest', 'bestiary', 'bed', 'campfire', 'bone_torch',
   'wood_wall', 'wood_door',
   'stone_wall', 'stone_door'
 ]);
@@ -59,6 +59,7 @@ export const ITEMS = {
   combiner: { id: 'combiner', name: 'Combineur', type: 'placeable', layer: 'object', placeType: 'combiner', sortGroup: 3, maxStack: 4, color: '#6b5b95', info: 'Fusionne un outil/objet avec des materiaux (E a cote).' },
   furnace: { id: 'furnace', name: 'Four', type: 'placeable', layer: 'object', placeType: 'furnace', sortGroup: 3, maxStack: 4, color: '#5c646b', info: 'Cuit vos viandes en temps reel (E a cote).' },
   chest: { id: 'chest', name: 'Coffre', type: 'placeable', layer: 'object', placeType: 'chest', sortGroup: 3, maxStack: 8, color: '#8f5a2b', info: 'Stocke jusqu a 18 piles d objets (ouvrir avec E).' },
+  bestiary: { id: 'bestiary', name: 'Bestiaire', type: 'placeable', layer: 'object', placeType: 'bestiary', sortGroup: 3, maxStack: 4, color: '#8c3b2b', info: 'Codex de survie (ouvrir avec E) : creatures, objets, succes et notifications.' },
   bed: { id: 'bed', name: 'Lit', type: 'placeable', layer: 'object', placeType: 'bed', sortGroup: 3, maxStack: 4, color: '#b83b32', info: 'Clic Droit (mains libres ou outil) pour definir le spawn.' },
   campfire: { id: 'campfire', name: 'Feu Camp', type: 'placeable', layer: 'object', placeType: 'campfire', sortGroup: 3, maxStack: 16, color: '#e67e22', info: 'Eclaire une large zone la nuit.' },
   bone_torch: { id: 'bone_torch', name: 'Torche Os', type: 'placeable', layer: 'object', placeType: 'bone_torch', sortGroup: 3, maxStack: 16, color: '#e8d7b7', info: 'Grande torche en bois ornee d os tranchants, plantable au sol.' },
@@ -95,6 +96,7 @@ export const RECIPES = [
 
   // Etabli - Survie & Stations
   { output: 'chest', amount: 1, station: 'workbench', category: 'build', cost: { wood: 6, stone: 2 }, desc: 'Coffre (E a cote) : 18 emplacements de stockage' },
+  { output: 'bestiary', amount: 1, station: 'workbench', category: 'build', cost: { wood: 6, leather: 2, bone: 1 }, desc: 'Bestiaire (E a cote) : recense toutes vos decouvertes et vos 20 succes' },
   { output: 'furnace', amount: 1, station: 'workbench', category: 'build', cost: { stone: 16, wood: 6, flint: 2 }, desc: 'Four (E a cote) : cuit vos viandes en temps reel' },
   { output: 'combiner', amount: 1, station: 'workbench', category: 'build', cost: { wood: 4, stone: 4 }, desc: 'Station de fusion (E a cote) pour ameliorer vos outils et objets' },
   { output: 'bed', amount: 1, station: 'workbench', category: 'survival', cost: { wood: 5, stone: 2, wool: 2 }, desc: 'Definit votre point de respawn (exige 2 Laines de mouton)' },
@@ -140,3 +142,104 @@ export const FURNACE_COOK_MAP = {
   mutton_raw: 'mutton_cooked',
   beef_raw: 'beef_cooked'
 };
+
+export const CODEX_ENTITIES = [
+  // Creatures & Animaux
+  {
+    id: 'entity_zombie',
+    tab: 'creatures',
+    name: 'Zombie',
+    sprite: 'entity_zombie',
+    stats: '70 PV | Degats : 12 | Actif la nuit',
+    lore: 'Emergent de la terre a la tombee de la nuit. S ils ne peuvent pas vous atteindre, ils assiegent vos portes et vos murs.'
+  },
+  {
+    id: 'entity_skeleton',
+    tab: 'creatures',
+    name: 'Squelette',
+    sprite: 'entity_skeleton',
+    stats: '55 PV | Arc : 10 | Loot : 1 Os + 5% Arc / Fleches',
+    lore: 'Archer agile qui recule et strafe. Si vous vous enfermez, il part alerter le zombie le plus proche pour briser votre entree.'
+  },
+  {
+    id: 'entity_sheep',
+    tab: 'creatures',
+    name: 'Mouton',
+    sprite: 'entity_sheep',
+    stats: '42 PV | Couple (1 male, 1 femelle) | Loot : Mouton Cru + 50% Laine',
+    lore: 'Vit toujours en couple soude. Fuit hors de votre champ de vision s il est attaque. Indispensable pour la Laine du Lit.'
+  },
+  {
+    id: 'entity_cow',
+    tab: 'creatures',
+    name: 'Vache',
+    sprite: 'entity_cow',
+    stats: '75 PV | Troupeau de 5 | Loot : Boeuf Cru + 50% Cuir',
+    lore: 'Se deplace en troupeau de 5. Le Gourdin permet d en etourdir une pour la chasser avant que tout le troupeau ne s enfuie.'
+  },
+
+  // Ressources naturelles du monde
+  {
+    id: 'entity_tree',
+    tab: 'nature',
+    name: 'Arbre',
+    sprite: 'entity_tree',
+    stats: '60 PV | Recolte : +3 Bois',
+    lore: 'Abattable a mains nues ou bien plus vite avec une Hache.'
+  },
+  {
+    id: 'entity_big_tree',
+    tab: 'nature',
+    name: 'Grand Arbre',
+    sprite: 'entity_big_tree',
+    stats: '155 PV | Recolte : +5 Bois | Hache requise',
+    lore: 'Arbre massif et ancien. Exige au moins une Hache en Bois pour etre abattu.'
+  },
+  {
+    id: 'entity_rock',
+    tab: 'nature',
+    name: 'Rocher',
+    sprite: 'entity_rock',
+    stats: '75 PV | Recolte : +3 Pierre + 30% Silex | Pioche requise',
+    lore: 'Source principale de Pierre et de Silex tranchant.'
+  },
+  {
+    id: 'entity_coal_rock',
+    tab: 'nature',
+    name: 'Filon de Charbon',
+    sprite: 'entity_coal_rock',
+    stats: '90 PV | Recolte : +2 Charbon + 1 Pierre | Pioche requise',
+    lore: 'Rocher rare a veines noires. Le charbon cuit deux fois plus de viande que le bois dans un Four.'
+  },
+  {
+    id: 'entity_bush',
+    tab: 'nature',
+    name: 'Buisson a Baies',
+    sprite: 'entity_bush',
+    stats: '25 PV | Recolte : +2 Baies',
+    lore: 'Nourriture rapide en debut de survie. La Dague en Silex le recolte en un seul coup.'
+  }
+];
+
+export const ACHIEVEMENTS = [
+  { id: 'first_wood', name: 'Bucheron Debutant', desc: 'Recolter votre premier Bois.', icon: 'wood' },
+  { id: 'first_workbench', name: 'Artisan', desc: 'Fabriquer un Etabli.', icon: 'workbench' },
+  { id: 'first_stone', name: 'Mineur', desc: 'Extraire votre premiere Pierre.', icon: 'stone' },
+  { id: 'first_flint', name: 'Etincelle de Silex', desc: 'Trouver un Silex dans un rocher.', icon: 'flint' },
+  { id: 'big_tree_cut', name: 'Colosse Vegetal', desc: 'Abattre un Grand Arbre a la hache.', icon: 'wood_axe' },
+  { id: 'first_shelter', name: 'Toit sur la Tete', desc: 'Poser un Mur, une Porte et un Toit.', icon: 'wood_roof' },
+  { id: 'survive_night', name: 'Survivant de l Aube', desc: 'Survivre jusqu au Jour 2.', icon: 'campfire' },
+  { id: 'slay_zombie', name: 'Chasseur de Zombies', desc: 'Eliminer votre premier Zombie.', icon: 'wood_sword' },
+  { id: 'slay_skeleton', name: 'Briseur d Os', desc: 'Eliminer votre premier Squelette.', icon: 'bone' },
+  { id: 'burn_enemy', name: 'Pyromane', desc: 'Enflammer un ennemi avec une Torche.', icon: 'torch' },
+  { id: 'ko_club', name: 'Coup de Massue', desc: 'Mettre KO une creature ou un animal au Gourdin.', icon: 'club' },
+  { id: 'hunt_sheep', name: 'Tondeur Sauvage', desc: 'Chasser un Mouton.', icon: 'wool' },
+  { id: 'hunt_cow', name: 'Chasseur des Plaines', desc: 'Chasser une Vache.', icon: 'leather' },
+  { id: 'craft_bed', name: 'Doux Reves', desc: 'Fabriquer un Lit avec de la Laine.', icon: 'bed' },
+  { id: 'mine_coal', name: 'Or Noir', desc: 'Extraire du Charbon.', icon: 'coal' },
+  { id: 'cook_meat', name: 'Chef Cuistot', desc: 'Cuire une viande dans un Four.', icon: 'beef_cooked' },
+  { id: 'leather_canteen', name: 'Nomade Hydrate', desc: 'Creer une Gourde en Cuir au Combineur.', icon: 'big_canteen_2' },
+  { id: 'fortify_wall', name: 'Forteresse Imprenable', desc: 'Fortifier un mur ou une porte en pierre au Marteau.', icon: 'hammer' },
+  { id: 'place_chest', name: 'Tresorier', desc: 'Poser un Coffre de stockage.', icon: 'chest' },
+  { id: 'build_bestiary', name: 'Erudit de Cinder', desc: 'Construire et poser un Bestiaire.', icon: 'bestiary' }
+];

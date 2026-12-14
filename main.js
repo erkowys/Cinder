@@ -1,6 +1,7 @@
 import {
   GAME_VERSION, TILE_SIZE, ITEMS, RECIPES,
-  PLAYER_STRUCTURES, COOK_TIME_PER_ITEM, FURNACE_FUEL_VALUES, FURNACE_COOK_MAP
+  PLAYER_STRUCTURES, COOK_TIME_PER_ITEM, FURNACE_FUEL_VALUES, FURNACE_COOK_MAP,
+  CODEX_ENTITIES, ACHIEVEMENTS
 } from './data.js';
 import {
   createWorld, createBasePlateWorld, migrateLegacyTilesToChunks, ensureChunksAround,
@@ -17,6 +18,8 @@ import { renderGame, renderMinimap } from './render.js';
 const SURVIVALS_DB_KEY = 'cinder_survivals_db';
 const LEGACY_V06_KEY = 'cinder_save_v06';
 const BASEPLATE_ID = 'baseplate_default';
+const ACHIEVEMENTS_DB_KEY = 'cinder_achievements_v1';
+const BESTIARY_SETTINGS_KEY = 'cinder_bestiary_settings_v1';
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
@@ -84,6 +87,14 @@ const pauseSoundBtn = document.getElementById('pause-sound');
 const gameoverScreen = document.getElementById('gameover-screen');
 const gameoverStats = document.getElementById('gameover-stats');
 const tooltipEl = document.getElementById('item-tooltip');
+const achievementsModal = document.getElementById('achievements-modal');
+const achModalTitle = document.getElementById('ach-modal-title');
+const achModalBar = document.getElementById('ach-modal-bar');
+const achModalList = document.getElementById('ach-modal-list');
+const bestiaryOverlay = document.getElementById('bestiary-overlay');
+const bestiaryTitle = document.getElementById('bestiary-title');
+const bestiaryContent = document.getElementById('bestiary-content');
+const toastContainer = document.getElementById('toast-container');
 
 let mode = 'menu';
 let paused = false;
@@ -95,7 +106,13 @@ let chestPicked = null; // { zone: 'chest' | 'player', index: number }
 let activeCorpse = null;
 let activeFurnace = null;
 let activeChest = null;
+let bestiaryOpen = false;
+let bestiaryTab = 'creatures';
 let showMinimap = true;
+let bestiaryNotifsEnabled = true;
+let discoveredSet = new Set();
+let unlockedAchievements = new Set();
+let discoverScanTimer = 0;
 
 let currentSurvivalId = null;
 let currentSurvivalName = '';
@@ -135,6 +152,245 @@ resize();
 document.querySelectorAll('.vital-icon').forEach(el => {
   drawHudIcon(el, el.dataset.icon);
 });
+
+function loadGlobalCodexMeta() {
+  try {
+    const rawAch = localStorage.getItem(ACHIEVEMENTS_DB_KEY);
+    if (rawAch) unlockedAchievements = new Set(JSON.parse(rawAch));
+  } catch {}
+  try {
+    const rawSet = localStorage.getItem(BESTIARY_SETTINGS_KEY);
+    if (rawSet) {
+      const parsed = JSON.parse(rawSet);
+      if (typeof parsed.notifs === 'boolean') bestiaryNotifsEnabled = parsed.notifs;
+    }
+  } catch {}
+}
+
+function saveGlobalAchievements() {
+  try { localStorage.setItem(ACHIEVEMENTS_DB_KEY, JSON.stringify([...unlockedAchievements])); } catch {}
+}
+
+function saveBestiarySettings() {
+  try { localStorage.setItem(BESTIARY_SETTINGS_KEY, JSON.stringify({ notifs: bestiaryNotifsEnabled })); } catch {}
+}
+
+function hasBestiaryStation() {
+  if (!world || !player) return false;
+  if (world.objects.some(o => o.type === 'bestiary')) return true;
+  if (player.slots && player.slots.some(s => s && s.id === 'bestiary')) return true;
+  return false;
+}
+
+function showGameToast(kicker, title, spriteId, isAch = false) {
+  const toast = document.createElement('div');
+  toast.className = 'game-toast' + (isAch ? ' ach-toast' : '');
+
+  const icon = document.createElement('canvas');
+  icon.width = 34; icon.height = 34; icon.className = 'toast-icon';
+  drawItemSprite(icon.getContext('2d'), spriteId || 'bestiary', 34);
+  toast.appendChild(icon);
+
+  const textWrap = document.createElement('div');
+  textWrap.innerHTML = `<div class="toast-text-kicker">${kicker}</div><div class="toast-text-title">${title}</div>`;
+  toast.appendChild(textWrap);
+
+  toastContainer.appendChild(toast);
+  while (toastContainer.children.length > 4) toastContainer.firstChild.remove();
+
+  setTimeout(() => {
+    toast.style.transition = 'opacity 0.35s ease, transform 0.35s ease';
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateX(-16px)';
+    setTimeout(() => toast.remove(), 380);
+  }, 3600);
+}
+
+function discoverCodexEntry(entryId) {
+  if (mode !== 'playing' || !entryId || discoveredSet.has(entryId)) return;
+  discoveredSet.add(entryId);
+
+  if (hasBestiaryStation() && bestiaryNotifsEnabled) {
+    const entity = CODEX_ENTITIES.find(e => e.id === entryId);
+    const item = ITEMS[entryId];
+    const label = entity ? entity.name : (item ? item.name : entryId);
+    const sprite = entity ? entity.sprite : entryId;
+    showGameToast('Nouvel element dans le Bestiaire', label, sprite, false);
+  }
+}
+
+function unlockAchievement(achId) {
+  if (unlockedAchievements.has(achId)) return;
+  const ach = ACHIEVEMENTS.find(a => a.id === achId);
+  if (!ach) return;
+  unlockedAchievements.add(achId);
+  saveGlobalAchievements();
+  playSfx('craft');
+  showGameToast('Succes debloque !', ach.name, ach.icon, true);
+}
+
+function checkShelterAchievement() {
+  if (unlockedAchievements.has('first_shelter') || !world) return;
+  const hasWall = world.objects.some(o => o.type === 'wood_wall' || o.type === 'stone_wall');
+  const hasDoor = world.objects.some(o => o.type === 'wood_door' || o.type === 'stone_door');
+  const hasRoof = Object.keys(world.roofs || {}).length > 0;
+  if (hasWall && hasDoor && hasRoof) unlockAchievement('first_shelter');
+}
+
+function renderAchievementsInto(containerEl, titleEl = null, barEl = null) {
+  const count = unlockedAchievements.size;
+  const total = ACHIEVEMENTS.length;
+  if (titleEl) titleEl.textContent = `SUCCES — CINDER (${count}/${total})`;
+  if (barEl) barEl.style.width = `${Math.round((count / total) * 100)}%`;
+
+  containerEl.innerHTML = '';
+  for (const ach of ACHIEVEMENTS) {
+    const unlocked = unlockedAchievements.has(ach.id);
+    const card = document.createElement('div');
+    card.className = 'ach-card ' + (unlocked ? 'unlocked' : 'locked');
+
+    const iconWrap = document.createElement('div');
+    iconWrap.className = 'ach-icon-wrap';
+    const cv = document.createElement('canvas');
+    cv.width = 32; cv.height = 32;
+    drawItemSprite(cv.getContext('2d'), ach.icon, 32);
+    iconWrap.appendChild(cv);
+    card.appendChild(iconWrap);
+
+    const info = document.createElement('div');
+    info.className = 'ach-info';
+    info.innerHTML = `<strong>${ach.name}</strong><span>${ach.desc}</span>`;
+    card.appendChild(info);
+
+    containerEl.appendChild(card);
+  }
+}
+
+function openBestiaryModal() {
+  if (paused || isDead) return;
+  closeAllModals();
+  bestiaryOpen = true;
+  mouse.down = false;
+  playSfx('chest');
+  bestiaryOverlay.classList.remove('hidden');
+  renderBestiaryUI();
+}
+
+function closeBestiaryModal() {
+  bestiaryOpen = false;
+  hideTooltip();
+  bestiaryOverlay.classList.add('hidden');
+}
+
+function renderBestiaryUI() {
+  if (!bestiaryOpen) return;
+  document.querySelectorAll('[data-btab]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.btab === bestiaryTab);
+  });
+
+  const totalDiscoverables = CODEX_ENTITIES.length + Object.keys(ITEMS).length;
+  bestiaryTitle.textContent = `BESTIAIRE & CODEX (${discoveredSet.size}/${totalDiscoverables})`;
+  bestiaryContent.innerHTML = '';
+
+  if (bestiaryTab === 'achievements') {
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `
+      <div class="ach-progress-wrap">
+        <div class="section-label" style="margin-bottom:6px;">PROGRESSION DES SUCCES (${unlockedAchievements.size}/${ACHIEVEMENTS.length})</div>
+        <div class="ach-progress-bg"><div id="bestiary-ach-bar" class="ach-progress-fill"></div></div>
+      </div>
+    `;
+    const list = document.createElement('div');
+    list.className = 'ach-list';
+    wrap.appendChild(list);
+    bestiaryContent.appendChild(wrap);
+    renderAchievementsInto(list, null, wrap.querySelector('#bestiary-ach-bar'));
+    return;
+  }
+
+  if (bestiaryTab === 'settings') {
+    const list = document.createElement('div');
+    list.className = 'settings-list';
+    list.innerHTML = `
+      <div class="setting-row">
+        <div>
+          <strong>Notifications du Bestiaire</strong>
+          <span>Afficher une notification en bas a gauche a chaque nouvel element decouvert</span>
+        </div>
+        <button id="bestiary-notif-toggle" class="hud-btn">${bestiaryNotifsEnabled ? 'ACTIVE' : 'COUPE'}</button>
+      </div>
+    `;
+    bestiaryContent.appendChild(list);
+    list.querySelector('#bestiary-notif-toggle').onclick = () => {
+      bestiaryNotifsEnabled = !bestiaryNotifsEnabled;
+      saveBestiarySettings();
+      renderBestiaryUI();
+    };
+    return;
+  }
+
+  const grid = document.createElement('div');
+  grid.className = 'bestiary-grid';
+
+  const entries = [];
+  if (bestiaryTab === 'creatures') {
+    for (const e of CODEX_ENTITIES.filter(x => x.tab === 'creatures')) {
+      entries.push({ id: e.id, name: e.name, sprite: e.sprite, stats: e.stats, lore: e.lore });
+    }
+  } else if (bestiaryTab === 'nature') {
+    for (const e of CODEX_ENTITIES.filter(x => x.tab === 'nature')) {
+      entries.push({ id: e.id, name: e.name, sprite: e.sprite, stats: e.stats, lore: e.lore });
+    }
+    for (const item of Object.values(ITEMS)) {
+      if (item.type === 'resource' || item.type === 'food') {
+        const st = item.type === 'food'
+          ? `+${item.hunger} Faim${item.heal ? ` | +${item.heal} Vie` : ''}`
+          : 'Ressource de survie';
+        entries.push({ id: item.id, name: item.name, sprite: item.id, stats: st, lore: item.info || '' });
+      }
+    }
+  } else {
+    for (const item of Object.values(ITEMS)) {
+      if (item.type !== 'resource' && item.type !== 'food') {
+        let st = 'Objet / Construction';
+        if (item.type === 'tool') st = `Puissance : ${item.power} | Cadence : ${item.cooldown}s`;
+        else if (item.hp) st = `Resistance : ${item.hp} PV`;
+        else if (item.thirst) st = `+${item.thirst} Soif`;
+        entries.push({ id: item.id, name: item.name, sprite: item.id, stats: st, lore: item.info || '' });
+      }
+    }
+  }
+
+  for (const ent of entries) {
+    const found = discoveredSet.has(ent.id);
+    const card = document.createElement('div');
+    card.className = 'codex-card ' + (found ? 'discovered' : 'locked');
+
+    const port = document.createElement('div');
+    port.className = 'codex-portrait';
+    if (found) {
+      const cv = document.createElement('canvas');
+      cv.width = 40; cv.height = 40;
+      drawItemSprite(cv.getContext('2d'), ent.sprite, 40);
+      port.appendChild(cv);
+    } else {
+      port.textContent = '?';
+    }
+    card.appendChild(port);
+
+    const body = document.createElement('div');
+    body.className = 'codex-body';
+    if (found) {
+      body.innerHTML = `<strong>${ent.name}</strong><div class="codex-stats">${ent.stats}</div><div class="codex-lore">${ent.lore}</div>`;
+    } else {
+      body.innerHTML = `<strong>???</strong><div class="codex-stats">Non decouvert</div><div class="codex-lore">Explorez, recoltez ou combattez pour debloquer cette fiche.</div>`;
+    }
+    card.appendChild(body);
+    grid.appendChild(card);
+  }
+
+  bestiaryContent.appendChild(grid);
+}
 
 function screenToWorld(sx, sy) {
   return {
@@ -268,6 +524,7 @@ function saveCurrentSurvival(showFeedback = false) {
   const record = {
     id: currentSurvivalId, name: currentSurvivalName, isBasePlate: isCurrentBasePlate,
     version: GAME_VERSION, updatedAt: Date.now(), dayCount, timeOfDay, isDead,
+    discovered: [...discoveredSet],
     player: {
       x: player.x, y: player.y, hp: player.hp, hunger: player.hunger, thirst: player.thirst,
       slots: player.slots, selectedSlot: player.selectedSlot,
@@ -344,7 +601,9 @@ function launchSurvivalRecord(rec) {
   timeOfDay = rec.timeOfDay ?? 0.08;
   isDead = Boolean(rec.isDead);
   spawnTimer = 2; screenShake = 0; paused = false;
-  invOpen = false; activeCorpse = null; activeFurnace = null; activeChest = null;
+  invOpen = false; activeCorpse = null; activeFurnace = null; activeChest = null; bestiaryOpen = false;
+  discoveredSet = new Set(Array.isArray(rec.discovered) ? rec.discovered : []);
+  for (const s of player.slots) if (s) discoveredSet.add(s.id);
   pickedSlotIndex = null; chestPicked = null;
   activeRoofKeys = new Set(); roofAlpha = 1; interiorKeys = new Set(); enclosedAlpha = 0;
   zombieFlowField = null;
@@ -498,13 +757,14 @@ function returnToMenu() {
 }
 
 function closeAllModals() {
-  invOpen = false; activeCorpse = null; activeFurnace = null; activeChest = null;
+  invOpen = false; activeCorpse = null; activeFurnace = null; activeChest = null; bestiaryOpen = false;
   pickedSlotIndex = null; chestPicked = null;
   hideTooltip();
   invOverlay.classList.add('hidden');
   furnaceOverlay.classList.add('hidden');
   chestOverlay.classList.add('hidden');
   corpseOverlay.classList.add('hidden');
+  bestiaryOverlay.classList.add('hidden');
 }
 
 function resetCurrentSurvival() {
@@ -545,7 +805,7 @@ function respawnInWorld() {
 
 function togglePause() {
   if (mode !== 'playing' || isDead) return;
-  if (invOpen || activeFurnace || activeChest || activeCorpse) { closeAllModals(); refreshInventoryUI(); return; }
+  if (invOpen || activeFurnace || activeChest || activeCorpse || bestiaryOpen) { closeAllModals(); refreshInventoryUI(); return; }
   paused = !paused;
   mouse.down = false; hideTooltip();
   if (paused) { saveCurrentSurvival(); pauseOverlay.classList.remove('hidden'); }
@@ -620,6 +880,16 @@ function addItemToArray(arr, id, amount) {
 
 function addItem(id, amount) {
   const added = addItemToArray(player.slots, id, amount);
+  if (added > 0) {
+    discoverCodexEntry(id);
+    if (id === 'wood') unlockAchievement('first_wood');
+    else if (id === 'stone') unlockAchievement('first_stone');
+    else if (id === 'flint') unlockAchievement('first_flint');
+    else if (id === 'coal') unlockAchievement('mine_coal');
+    else if (id === 'workbench') unlockAchievement('first_workbench');
+    else if (id === 'bed') unlockAchievement('craft_bed');
+    else if (id === 'big_canteen_0' || id === 'big_canteen_1' || id === 'big_canteen_2') unlockAchievement('leather_canteen');
+  }
   refreshInventoryUI();
   return added;
 }
@@ -876,6 +1146,8 @@ function tickAllFurnaces(dt) {
 
         if (!obj.output) obj.output = { id: targetOutId, count: 1 };
         else obj.output.count += 1;
+        discoverCodexEntry(targetOutId);
+        unlockAchievement('cook_meat');
 
         if (Math.hypot(obj.x - player.x, obj.y - player.y) < 350) playSfx('cook');
         addParticles(obj.x, obj.y - 6, '#ffd166', 6, true);
@@ -1279,6 +1551,8 @@ function handleAnimalDeath(animal, idx) {
   world.animals.splice(idx, 1);
   screenShake = Math.max(screenShake, 0.38);
   playSfx('animal');
+  discoverCodexEntry(animal.animalType === 'sheep' ? 'entity_sheep' : 'entity_cow');
+  unlockAchievement(animal.animalType === 'sheep' ? 'hunt_sheep' : 'hunt_cow');
   if (animal.animalType === 'sheep') {
     addParticles(animal.x, animal.y, '#f2ede4', 12);
     addItem('mutton_raw', 1);
@@ -1295,6 +1569,8 @@ function handleAnimalDeath(animal, idx) {
 function handleMobDeath(mob, idx) {
   world.mobs.splice(idx, 1);
   screenShake = Math.max(screenShake, 0.55);
+  discoverCodexEntry(mob.mobType === 'skeleton' ? 'entity_skeleton' : 'entity_zombie');
+  unlockAchievement(mob.mobType === 'skeleton' ? 'slay_skeleton' : 'slay_zombie');
   if (mob.mobType === 'skeleton') {
     playSfx('bone');
     addParticles(mob.x, mob.y, '#e8e0d0', 14);
@@ -1413,6 +1689,7 @@ function tryHammerAction(wx, wy) {
   playSfx('hammer');
   addParticles(target.x, target.y, '#8b5a2b', 12);
   addFloatingText(target.x, target.y - 24, `Fortifie ! (+${bonusHp} PV)`, '#72e69b');
+  unlockAchievement('fortify_wall');
   saveCurrentSurvival();
   return true;
 }
@@ -1452,7 +1729,7 @@ function hideCostPrompt() {
 }
 
 function performAttack() {
-  if (isDead || paused || invOpen || activeFurnace || activeChest || activeCorpse || player.attackCooldown > 0) return;
+  if (isDead || paused || invOpen || activeFurnace || activeChest || activeCorpse || bestiaryOpen || player.attackCooldown > 0) return;
 
   const held = player.heldItemId ? ITEMS[player.heldItemId] : null;
   const cd = (held && held.cooldown) ? held.cooldown : 0.28;
@@ -1509,10 +1786,12 @@ function performAttack() {
         dmg = held.power; mob.stunTimer = held.stunDuration || 3.6;
         playSfx('club'); addParticles(mob.x, mob.y - 10, '#ffe066', 9, true);
         addFloatingText(mob.x, mob.y - 34, 'KO !', '#ffe066');
+        unlockAchievement('ko_club');
       } else if (isTorch) {
         dmg = 8; mob.burnTimer = 4.2; mob.burnTickTimer = 0.6;
         playSfx('fire'); addParticles(mob.x, mob.y, '#ff9f43', 10, true);
         addFloatingText(mob.x, mob.y - 34, 'Enflamme !', '#ffb142', true);
+        unlockAchievement('burn_enemy');
       } else if (held && (held.toolType === 'sword' || held.toolType === 'dagger')) {
         dmg = held.power;
       } else if (held && held.type === 'tool') { dmg = 14; }
@@ -1544,6 +1823,7 @@ function performAttack() {
         dmg = held.power; animal.stunTimer = held.stunDuration || 3.6; animal.state = 'wander';
         playSfx('club'); addParticles(animal.x, animal.y - 10, '#ffe066', 9, true);
         addFloatingText(animal.x, animal.y - 34, 'KO !', '#ffe066');
+        unlockAchievement('ko_club');
       } else if (isTorch) {
         dmg = 8; animal.burnTimer = 4.0; animal.burnTickTimer = 0.65;
         playSfx('fire'); addParticles(animal.x, animal.y, '#ff9f43', 8, true);
@@ -1603,6 +1883,8 @@ function performAttack() {
 
       if (obj.hp <= 0) {
         screenShake = Math.max(screenShake, 0.5);
+        discoverCodexEntry('entity_' + obj.type);
+        if (obj.type === 'big_tree') unlockAchievement('big_tree_cut');
         addItem(obj.drop, obj.dropAmount);
         addFloatingText(obj.x, obj.y - 16, `+${obj.dropAmount} ${ITEMS[obj.drop].name}`, '#ffeaa7');
         if (obj.type === 'rock' && Math.random() < 0.30) { addItem('flint', 1); addFloatingText(obj.x, obj.y - 34, '+1 Silex', '#a4b0be'); }
@@ -1650,7 +1932,7 @@ function getBuildPreview() {
 }
 
 function dismantleUnderMouse() {
-  if (isDead || paused || invOpen || activeFurnace || activeChest || activeCorpse) return;
+  if (isDead || paused || invOpen || activeFurnace || activeChest || activeCorpse || bestiaryOpen) return;
   const wm = screenToWorld(mouse.x, mouse.y);
   if (Math.hypot(wm.x - player.x, wm.y - player.y) > 155) {
     addFloatingText(player.x, player.y - 24, 'Trop loin', '#ff7675', true); return;
@@ -1719,7 +2001,7 @@ function tryFillHeldCanteen(item) {
 }
 
 function useSelectedItem(allowBedClick = false) {
-  if (isDead || paused || mode !== 'playing' || invOpen || activeFurnace || activeChest || activeCorpse) return;
+  if (isDead || paused || mode !== 'playing' || invOpen || activeFurnace || activeChest || activeCorpse || bestiaryOpen) return;
 
   const itemId = player.heldItemId;
   const item = itemId ? ITEMS[itemId] : null;
@@ -1784,6 +2066,9 @@ function useSelectedItem(allowBedClick = false) {
         const newObj = makeObject(preview.placeType, preview.gx, preview.gy, preview.rotation || 0);
         if (newObj) world.objects.push(newObj);
       }
+      if (preview.placeType === 'chest') unlockAchievement('place_chest');
+      if (preview.placeType === 'bestiary') unlockAchievement('build_bestiary');
+      checkShelterAchievement();
       consumeItem(itemId, 1, player.selectedSlot);
       playSfx(preview.placeType.startsWith('stone') || preview.placeType === 'combiner' || preview.placeType === 'furnace' ? 'stone' : 'place');
       addParticles(preview.cx, preview.cy, preview.color, 9);
@@ -1804,7 +2089,7 @@ function useSelectedItem(allowBedClick = false) {
 
 function handleInteractKey() {
   if (isDead || paused || mode !== 'playing') return;
-  if (invOpen || activeFurnace || activeChest || activeCorpse) { closeAllModals(); refreshInventoryUI(); return; }
+  if (invOpen || activeFurnace || activeChest || activeCorpse || bestiaryOpen) { closeAllModals(); refreshInventoryUI(); return; }
 
   const near = findNearestInteractable(world, player.x, player.y, 74);
   if (near) {
@@ -1812,6 +2097,7 @@ function handleInteractKey() {
     if (near.kind === 'combiner') { openInventory('combiner'); return; }
     if (near.kind === 'furnace') { openFurnaceModal(near.ref); return; }
     if (near.kind === 'chest') { openChestModal(near.ref); return; }
+    if (near.kind === 'bestiary') { openBestiaryModal(); return; }
     if (near.kind === 'door') {
       const door = near.ref;
       if (door.open) {
@@ -1867,13 +2153,13 @@ function update(dt, now) {
   if (autosaveTimer >= 10) { autosaveTimer = 0; saveCurrentSurvival(); }
 
   timeOfDay += dt / 95;
-  if (timeOfDay >= 1) { timeOfDay -= 1; dayCount++; }
+  if (timeOfDay >= 1) { timeOfDay -= 1; dayCount++; if (dayCount >= 2) unlockAchievement('survive_night'); }
   const isNight = timeOfDay > 0.54 && timeOfDay < 0.90;
   const phase = timeOfDay < 0.45 ? 'Jour' : timeOfDay < 0.55 ? 'Crepuscule' : timeOfDay < 0.90 ? 'Nuit' : 'Aube';
   dayInfo.textContent = `Jour ${dayCount} - ${phase}`;
   drawDayNightClock(clockCanvas, timeOfDay);
 
-  const uiBusy = invOpen || Boolean(activeFurnace) || Boolean(activeChest) || Boolean(activeCorpse);
+  const uiBusy = invOpen || Boolean(activeFurnace) || Boolean(activeChest) || Boolean(activeCorpse) || bestiaryOpen;
 
   if (!uiBusy) {
     let dx = 0, dy = 0;
@@ -1949,8 +2235,8 @@ function update(dt, now) {
     const fitW = canvas.width / (houseW + TILE_SIZE * 2.2);
     const fitH = canvas.height / (houseH + TILE_SIZE * 2.2);
     const fitZoom = Math.min(fitW, fitH);
-    const dayIndoorZoom = Math.max(INDOOR_ZOOM, Math.min(2.65, fitZoom));
-    targetZoom = enclosedAtNight ? Math.min(2.85, Math.max(INDOOR_NIGHT_ZOOM, dayIndoorZoom * 1.14)) : dayIndoorZoom;
+    const dayIndoorZoom = Math.max(INDOOR_ZOOM, Math.min(2.38, fitZoom));
+    targetZoom = enclosedAtNight ? Math.min(2.58, Math.max(INDOOR_NIGHT_ZOOM, dayIndoorZoom * 1.10)) : dayIndoorZoom;
   }
   camera.zoom += (targetZoom - camera.zoom) * Math.min(1, dt * 5.5);
 
@@ -1994,6 +2280,7 @@ function update(dt, now) {
       if (hoverBed) { contextPrompt.textContent = 'Clic Droit : Definir le point de spawn sur ce lit'; contextPrompt.classList.remove('hidden'); }
       else if (near && near.kind === 'corpse') { contextPrompt.textContent = 'E : Fouiller le cadavre'; contextPrompt.classList.remove('hidden'); }
       else if (near && near.kind === 'chest') { contextPrompt.textContent = 'E : Ouvrir le Coffre'; contextPrompt.classList.remove('hidden'); }
+      else if (near && near.kind === 'bestiary') { contextPrompt.textContent = 'E : Ouvrir le Bestiaire'; contextPrompt.classList.remove('hidden'); }
       else if (near && near.kind === 'furnace') { contextPrompt.textContent = 'E : Ouvrir le Four'; contextPrompt.classList.remove('hidden'); }
       else if (near && near.kind === 'combiner') { contextPrompt.textContent = 'E : Ouvrir le Combineur'; contextPrompt.classList.remove('hidden'); }
       else if (near && near.kind === 'door') { contextPrompt.textContent = near.ref.open ? 'E : Fermer la porte' : 'E : Ouvrir la porte'; contextPrompt.classList.remove('hidden'); }
@@ -2394,6 +2681,27 @@ function update(dt, now) {
   camera.x += (player.x - camera.x) * Math.min(1, dt * 8);
   camera.y += (player.y - camera.y) * Math.min(1, dt * 8);
 
+  // Decouverte automatique des creatures, animaux et ressources observes a proximite
+  discoverScanTimer -= dt;
+  if (discoverScanTimer <= 0) {
+    discoverScanTimer = 0.45;
+    for (const mob of world.mobs) {
+      if (Math.hypot(mob.x - player.x, mob.y - player.y) < 230 && !hasWallBetween(world, player.x, player.y, mob.x, mob.y)) {
+        discoverCodexEntry(mob.mobType === 'skeleton' ? 'entity_skeleton' : 'entity_zombie');
+      }
+    }
+    for (const a of world.animals) {
+      if (Math.hypot(a.x - player.x, a.y - player.y) < 230 && !hasWallBetween(world, player.x, player.y, a.x, a.y)) {
+        discoverCodexEntry(a.animalType === 'sheep' ? 'entity_sheep' : 'entity_cow');
+      }
+    }
+    for (const obj of world.objects) {
+      if (obj.type === 'tree' || obj.type === 'big_tree' || obj.type === 'rock' || obj.type === 'coal_rock' || obj.type === 'bush') {
+        if (Math.hypot(obj.x - player.x, obj.y - player.y) < 170) discoverCodexEntry('entity_' + obj.type);
+      }
+    }
+  }
+
   if (showMinimap) {
     minimapTimer -= dt;
     if (minimapTimer <= 0) { renderMinimap(minimapCanvas, world, player); minimapTimer = 0.1; }
@@ -2428,6 +2736,7 @@ window.addEventListener('keydown', e => {
   if (mode !== 'playing') {
     if (e.code === 'Escape') {
       survivalsModal.classList.add('hidden');
+      achievementsModal.classList.add('hidden');
       settingsModal.classList.add('hidden');
       changelogModal.classList.add('hidden');
     }
@@ -2441,7 +2750,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyE') { handleInteractKey(); return; }
   if (e.code === 'KeyC') { useSelectedItem(false); return; }
   if (e.code === 'KeyX') { dismantleUnderMouse(); return; }
-  if (e.code === 'KeyR' && !invOpen && !activeFurnace && !activeChest && !activeCorpse) {
+  if (e.code === 'KeyR' && !invOpen && !activeFurnace && !activeChest && !activeCorpse && !bestiaryOpen) {
     const held = player.heldItemId ? ITEMS[player.heldItemId] : null;
     if (held && held.type === 'placeable') {
       buildRotation = (buildRotation + 1) % 4;
@@ -2450,7 +2759,7 @@ window.addEventListener('keydown', e => {
     return;
   }
 
-  if (!invOpen && !activeFurnace && !activeChest && !activeCorpse && e.code.startsWith('Digit')) {
+  if (!invOpen && !activeFurnace && !activeChest && !activeCorpse && !bestiaryOpen && e.code.startsWith('Digit')) {
     const idx = parseInt(e.code.replace('Digit', ''), 10) - 1;
     if (idx >= 0 && idx < 6) { player.selectedSlot = idx; refreshInventoryUI(); }
   }
@@ -2459,13 +2768,13 @@ window.addEventListener('keyup', e => { keys[e.code] = false; });
 
 canvas.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
 canvas.addEventListener('mousedown', e => {
-  if (mode !== 'playing' || paused || isDead || invOpen || activeFurnace || activeChest || activeCorpse) return;
+  if (mode !== 'playing' || paused || isDead || invOpen || activeFurnace || activeChest || activeCorpse || bestiaryOpen) return;
   if (e.button === 0) mouse.down = true;
   if (e.button === 2) useSelectedItem(true);
 });
 window.addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
 canvas.addEventListener('wheel', e => {
-  if (mode !== 'playing' || paused || invOpen || activeFurnace || activeChest || activeCorpse) return;
+  if (mode !== 'playing' || paused || invOpen || activeFurnace || activeChest || activeCorpse || bestiaryOpen) return;
   player.selectedSlot = (player.selectedSlot + (e.deltaY > 0 ? 1 : -1) + 6) % 6;
   refreshInventoryUI();
 });
@@ -2481,6 +2790,11 @@ document.querySelectorAll('.craft-tab').forEach(btn => {
 });
 
 document.getElementById('btn-survivals').onclick = () => { renderSurvivalsModal(); survivalsModal.classList.remove('hidden'); };
+document.getElementById('btn-achievements').onclick = () => { renderAchievementsInto(achModalList, achModalTitle, achModalBar); achievementsModal.classList.remove('hidden'); };
+document.getElementById('bestiary-close').onclick = closeBestiaryModal;
+document.querySelectorAll('[data-btab]').forEach(btn => {
+  btn.onclick = () => { bestiaryTab = btn.dataset.btab; renderBestiaryUI(); };
+});
 document.getElementById('btn-create-survival').onclick = createAndLaunchNewSurvival;
 document.getElementById('btn-import-survival').onclick = () => importFileInput.click();
 importFileInput.onchange = e => { handleImportFile(e.target.files?.[0]); importFileInput.value = ''; };
@@ -2513,6 +2827,7 @@ document.getElementById('respawn-btn').onclick = respawnInWorld;
 document.getElementById('restart-btn').onclick = resetCurrentSurvival;
 document.getElementById('menu-return-btn').onclick = returnToMenu;
 
+loadGlobalCodexMeta();
 readSurvivalsDB();
 initMenuPreviewWorld();
 updateSettingsUI();
@@ -2522,7 +2837,7 @@ function loop(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
   update(dt, now);
-  const preview = mode === 'playing' && !paused && !isDead && !invOpen && !activeFurnace && !activeChest && !activeCorpse ? getBuildPreview() : null;
+  const preview = mode === 'playing' && !paused && !isDead && !invOpen && !activeFurnace && !activeChest && !activeCorpse && !bestiaryOpen ? getBuildPreview() : null;
   renderGame(ctx, canvas, {
     world, player, camera, timeOfDay, now,
     shake: screenShake, preview,
