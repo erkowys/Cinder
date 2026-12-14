@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CINDER v0.11.3 - Survie 2D</title>
+  <title>CINDER v0.11.4 - Survie 2D</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -26,7 +26,7 @@
         <button id="btn-settings" class="menu-btn">PARAMETRES</button>
         <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
       </div>
-      <div class="menu-version">v0.11.3 &mdash; Gamepad &amp; QOL Update</div>
+      <div class="menu-version">v0.11.4 &mdash; Lock-On &amp; FPS Optimization Patch</div>
     </div>
   </div>
 
@@ -110,6 +110,13 @@
         <button class="close-btn" data-close="changelog-modal">X</button>
       </div>
       <div class="modal-body changelog-content">
+        <div class="log-entry">
+          <div class="log-ver">v0.11.4 &mdash; Lock-On &amp; FPS Optimization Patch</div>
+          <ul>
+            <li>Verrouillage d'ennemi (Lock-On) : maintenez LT / L2 a la manette (appui court = Poser/Utiliser) ou Ctrl sur PC (modifiable dans Commandes) pour bloquer la camera et la visee sur l'ennemi le plus proche avec un reticule de ciblage.</li>
+            <li>Optimisation FPS majeure (nuit &amp; exploration longue) : index spatial par case 100% invisible (zero changement sur les reactions et le pathfinding des mobs), mise en veille automatique des troupeaux hors champ de vision et nettoyage des monstres perdus trop loin.</li>
+          </ul>
+        </div>
         <div class="log-entry">
           <div class="log-ver">v0.11.3 &mdash; Gamepad &amp; QOL Update</div>
           <ul>
@@ -552,7 +559,7 @@
         <div class="gp-hint-title">MANETTE (BLUETOOTH / FILAIRE &mdash; DETECTION AUTO)</div>
         <div class="gp-hint-grid">
           <span><strong>Stick G / D</strong> : Bouger / Viser &amp; Curseur</span>
-          <span><strong>RT / LT</strong> : Taper / Poser &amp; Utiliser</span>
+          <span><strong>RT / LT</strong> : Taper / Poser (Maint. LT : Lock-On)</span>
           <span><strong>LB / RB</strong> : Barre rapide</span>
           <span><strong>A / X</strong> : Interagir / Sac &amp; Etabli</span>
           <span><strong>Y / B</strong> : Tourner (Transfert) / Demonter</span>

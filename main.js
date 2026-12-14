@@ -159,7 +159,8 @@ const KEYBIND_ACTIONS = [
   { id: 'dismantle', label: 'Demonter une construction' },
   { id: 'rotate', label: 'Tourner une construction' },
   { id: 'quickEat', label: 'Manger rapide (depuis le sac)' },
-  { id: 'quickDrink', label: 'Boire rapide (eau douce prioritaire)' }
+  { id: 'quickDrink', label: 'Boire rapide (eau douce prioritaire)' },
+  { id: 'lockOn', label: 'Lock-On ennemi le plus proche (maintenir)' }
 ];
 
 function getPresetKeybinds(layout = 'azerty') {
@@ -175,7 +176,8 @@ function getPresetKeybinds(layout = 'azerty') {
     dismantle: { code: 'KeyX', label: 'X' },
     rotate: { code: 'KeyR', label: 'R' },
     quickEat: { code: 'KeyF', label: 'F' },
-    quickDrink: { code: 'KeyG', label: 'G' }
+    quickDrink: { code: 'KeyG', label: 'G' },
+    lockOn: { code: 'ControlLeft', label: 'Ctrl' }
   };
 }
 
@@ -185,6 +187,10 @@ let gpMoveX = 0;
 let gpMoveY = 0;
 let gpAimAngle = 0;
 let gpAttackDown = false;
+let gpLockHeld = false;
+let gpLtHoldTime = 0;
+let gpLtUsedOnPress = false;
+let lockedTarget = null;
 let gpPrevButtons = [];
 let gpCursorX = window.innerWidth / 2;
 let gpCursorY = window.innerHeight / 2;
@@ -3413,7 +3419,7 @@ function pollGamepad(dt) {
   }
 
   if (!gp) {
-    gpMoveX = 0; gpMoveY = 0; gpAttackDown = false;
+    gpMoveX = 0; gpMoveY = 0; gpAttackDown = false; gpLockHeld = false;
     if (gamepadCursorEl) gamepadCursorEl.classList.add('hidden');
     return;
   }
@@ -3447,7 +3453,7 @@ function pollGamepad(dt) {
   }
 
   if (inUi) {
-    gpMoveX = 0; gpMoveY = 0; gpAttackDown = false;
+    gpMoveX = 0; gpMoveY = 0; gpAttackDown = false; gpLockHeld = false;
     // Stick Gauche ou Droit deplace le curseur virtuel dans tous les menus/modales
     const cx = Math.abs(rx) > Math.abs(lx) ? rx : lx;
     const cy = Math.abs(ry) > Math.abs(ly) ? ry : ly;
@@ -3506,8 +3512,30 @@ function pollGamepad(dt) {
     // RT / R2 (7) : Taper / Recolter / Tirer (maintenir)
     gpAttackDown = btnDown(7);
 
-    // LT / L2 (6) : Poser / Utiliser / Manger / Boire / Marteau / Lit
-    if (btnEdge(6)) useSelectedItem(true);
+    // LT / L2 (6) : Maintenir = Lock-On sur l'ennemi le plus proche | Appui court = Poser / Utiliser / Lit
+    const ltNow = btnDown(6);
+    if (btnEdge(6)) {
+      gpLtHoldTime = 0;
+      const held = player.heldItemId ? ITEMS[player.heldItemId] : null;
+      const isUtilityItem = held && (held.type === 'placeable' || held.type === 'food' || held.type === 'drink' || held.type === 'canteen_empty' || held.type === 'purifying_canteen' || held.toolType === 'hammer');
+      if (isUtilityItem) {
+        useSelectedItem(true);
+        gpLtUsedOnPress = true;
+      } else {
+        gpLtUsedOnPress = false;
+      }
+    }
+    if (ltNow) {
+      gpLtHoldTime += dt;
+      gpLockHeld = true;
+    } else {
+      if (gpPrevButtons[6] && !gpLtUsedOnPress && gpLtHoldTime < 0.22 && !lockedTarget) {
+        useSelectedItem(true);
+      }
+      gpLockHeld = false;
+      gpLtHoldTime = 0;
+      gpLtUsedOnPress = false;
+    }
 
     // LB / L1 (4) & RB / R1 (5) : Changer de slot barre rapide
     if (btnEdge(4)) { player.selectedSlot = (player.selectedSlot + 5) % 6; refreshInventoryUI(); }
@@ -3617,9 +3645,40 @@ function update(dt, now) {
       }
     }
 
-    const wm = screenToWorld(mouse.x, mouse.y);
-    player.angle = Math.atan2(wm.y - player.y, wm.x - player.x);
+    // Verrouillage Lock-On (Manette : maintenir LT/L2 | PC : maintenir Ctrl)
+    const pcLockDown = Boolean(
+      keys[keybinds.lockOn.code] ||
+      (keybinds.lockOn.code === 'ControlLeft' && keys['ControlRight'])
+    );
+    if (gpLockHeld || pcLockDown) {
+      let best = null;
+      let bestScore = Infinity;
+      for (const m of world.mobs) {
+        if (m.spawnTimer > 0 || m.hp <= 0) continue;
+        const d = Math.hypot(m.x - player.x, m.y - player.y);
+        if (d > 480) continue;
+        const blocked = hasWallBetween(world, player.x, player.y, m.x, m.y);
+        const score = d + (blocked ? 260 : 0);
+        if (score < bestScore) { bestScore = score; best = m; }
+      }
+      lockedTarget = best;
+    } else {
+      lockedTarget = null;
+    }
+
+    if (lockedTarget) {
+      player.angle = Math.atan2(lockedTarget.y - player.y, lockedTarget.x - player.x);
+      if (inputMode === 'gamepad') {
+        mouse.x = (lockedTarget.x - camera.x) * camera.zoom + canvas.width / 2;
+        mouse.y = (lockedTarget.y - camera.y) * camera.zoom + canvas.height / 2;
+      }
+    } else {
+      const wm = screenToWorld(mouse.x, mouse.y);
+      player.angle = Math.atan2(wm.y - player.y, wm.x - player.x);
+    }
     if (mouse.down || gpAttackDown) performAttack();
+  } else {
+    lockedTarget = null;
   }
 
   if (player.attackCooldown > 0) player.attackCooldown -= dt;
@@ -3870,10 +3929,11 @@ function update(dt, now) {
     h.sumX += a.x; h.sumY += a.y; h.count++; h.members.push(a);
   }
 
+  const animalWakeDist = Math.max(canvas.width, canvas.height) / Math.max(0.8, camera.zoom) * 0.65 + 240;
   for (let aIdx = world.animals.length - 1; aIdx >= 0; aIdx--) {
     const a = world.animals[aIdx];
     const distToPlayer = Math.hypot(a.x - player.x, a.y - player.y);
-    if (distToPlayer > 1400) continue;
+    if (distToPlayer > animalWakeDist) continue;
 
     if (a.hurtTimer > 0) a.hurtTimer -= dt;
     if (a.burnTimer > 0) {
@@ -4025,6 +4085,7 @@ function update(dt, now) {
 
     const oldMx = mob.x; const oldMy = mob.y;
     const distToPlayer = Math.hypot(player.x - mob.x, player.y - mob.y);
+    if (distToPlayer > 1150) { world.mobs.splice(mIdx, 1); continue; }
     const wallBlocksSight = hasWallBetween(world, mob.x, mob.y, player.x, player.y);
 
     if (mob.aiState !== 'chase') {
@@ -4184,8 +4245,16 @@ function update(dt, now) {
     if (ft.life <= 0) world.floatingTexts.splice(i, 1);
   }
 
-  camera.x += (player.x - camera.x) * Math.min(1, dt * 8);
-  camera.y += (player.y - camera.y) * Math.min(1, dt * 8);
+  let camTargetX = player.x;
+  let camTargetY = player.y;
+  if (lockedTarget && world.mobs.includes(lockedTarget)) {
+    camTargetX = player.x + (lockedTarget.x - player.x) * 0.30;
+    camTargetY = player.y + (lockedTarget.y - player.y) * 0.30;
+  } else {
+    lockedTarget = null;
+  }
+  camera.x += (camTargetX - camera.x) * Math.min(1, dt * 8.5);
+  camera.y += (camTargetY - camera.y) * Math.min(1, dt * 8.5);
 
   // Bestiaire v0.11 : les ressources se decouvrent uniquement en les cassant et les creatures en les tuant.
 
@@ -4482,7 +4551,8 @@ function loop(now) {
     holdingRoof: player.heldItemId === 'wood_roof' || player.heldItemId === 'stone_roof',
     interiorKeys, enclosedAlpha,
     underRoof: Boolean(world.roofs[`${Math.floor(player.x / TILE_SIZE)},${Math.floor(player.y / TILE_SIZE)}`]),
-    graphicsUltra
+    graphicsUltra,
+    lockedMob: lockedTarget
   });
   requestAnimationFrame(loop);
 }

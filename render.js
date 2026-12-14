@@ -1,5 +1,5 @@
 import { TILE_SIZE, ITEMS, COOK_TIME_PER_ITEM, PURIFY_TIME_PER_ITEM } from './data.js';
-import { getTileAndDecor, getTileAtGrid, getWaterDepthAt } from './world.js';
+import { getTileAndDecor, getTileAtGrid, getWaterDepthAt, getObjectsInBounds } from './world.js';
 import { drawItemSprite } from './sprites.js';
 
 const lightCanvas = document.createElement('canvas');
@@ -123,7 +123,7 @@ export function renderGame(ctx, canvas, state) {
   const {
     world, player, camera, timeOfDay, now, shake,
     preview, isMenu, activeRoofKeys, roofAlpha, holdingRoof,
-    interiorKeys, enclosedAlpha, underRoof, graphicsUltra = true
+    interiorKeys, enclosedAlpha, underRoof, graphicsUltra = true, lockedMob = null
   } = state;
   const sun = graphicsUltra ? getSunShadow(timeOfDay) : { sx: 4, sy: 8, alpha: 0.24 };
   const tileCache = graphicsUltra ? getTileCache() : null;
@@ -303,10 +303,7 @@ export function renderGame(ctx, canvas, state) {
   }
 
   // 5. Objets tries par Y (avec vent subtil sur les arbres et buissons)
-  const visibleObjects = world.objects.filter(obj =>
-    obj.x >= camera.x - halfW - 85 && obj.x <= camera.x + halfW + 85 &&
-    obj.y >= camera.y - halfH - 85 && obj.y <= camera.y + halfH + 85
-  );
+  const visibleObjects = getObjectsInBounds(world, startX - 2, endX + 2, startY - 2, endY + 2);
   visibleObjects.sort((a, b) => a.y - b.y);
 
   for (const obj of visibleObjects) {
@@ -360,6 +357,26 @@ export function renderGame(ctx, canvas, state) {
       if (!interiorKeys || !interiorKeys.has(`${pgx},${pgy}`)) continue;
     }
     drawProjectile(ctx, proj);
+  }
+
+  // 9b. Reticule de verrouillage (Lock-On Manette LT/L2 & PC Ctrl)
+  if (!isMenu && lockedMob) {
+    ctx.save();
+    ctx.translate(lockedMob.x, lockedMob.y);
+    const pulse = 1 + Math.sin(now * 0.012) * 0.08;
+    const r = (lockedMob.radius + 11) * pulse;
+    ctx.rotate(now * 0.0022);
+    ctx.strokeStyle = '#ff5e57';
+    ctx.lineWidth = 2.4;
+    for (let i = 0; i < 4; i++) {
+      ctx.rotate(Math.PI / 2);
+      ctx.beginPath();
+      ctx.arc(0, 0, r, -0.34, 0.34);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#ffe066';
+    ctx.beginPath(); ctx.arc(0, -r - 4, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
   }
 
   // 10. Arcs de frappe
@@ -641,7 +658,8 @@ export function renderGame(ctx, canvas, state) {
       punchLight(lightCtx, px, py, playerLightR * camera.zoom);
     }
 
-    for (const obj of world.objects) {
+    const lightObjs = getObjectsInBounds(world, startX - 6, endX + 6, startY - 6, endY + 6);
+    for (const obj of lightObjs) {
       if (obj.type === 'campfire') {
         const flicker = Math.sin(now * 0.016 + obj.id) * 14;
         const ox = (obj.x - camera.x) * camera.zoom + canvas.width / 2;
@@ -733,7 +751,8 @@ export function renderMinimap(minimapCanvas, world, player) {
     }
   }
 
-  for (const obj of world.objects) {
+  const nearObjs = getObjectsInBounds(world, pgx - radiusTiles - 1, pgx + radiusTiles + 1, pgy - radiusTiles - 1, pgy + radiusTiles + 1);
+  for (const obj of nearObjs) {
     const rx = (obj.x / TILE_SIZE - pgx + radiusTiles) * cellSize;
     const ry = (obj.y / TILE_SIZE - pgy + radiusTiles) * cellSize;
     if (rx < 0 || ry < 0 || rx > w || ry > h) continue;

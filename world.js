@@ -643,6 +643,52 @@ export function findBedAtPoint(world, wx, wy, playerX, playerY, maxRange = 115) 
   return null;
 }
 
+export function markObjectGridDirty(world) {
+  if (world) world._objGridDirty = true;
+}
+
+export function getObjectGrid(world) {
+  const objs = world.objects;
+  const len = objs.length;
+  const first = len > 0 ? objs[0] : null;
+  const last = len > 0 ? objs[len - 1] : null;
+  if (
+    !world._objGrid ||
+    world._objGridDirty ||
+    world._objGridLen !== len ||
+    world._objGridFirst !== first ||
+    world._objGridLast !== last
+  ) {
+    const grid = new Map();
+    for (let i = 0; i < len; i++) {
+      const o = objs[i];
+      const key = `${o.gx},${o.gy}`;
+      const bucket = grid.get(key);
+      if (bucket) bucket.push(o);
+      else grid.set(key, [o]);
+    }
+    world._objGrid = grid;
+    world._objGridDirty = false;
+    world._objGridLen = len;
+    world._objGridFirst = first;
+    world._objGridLast = last;
+  }
+  return world._objGrid;
+}
+
+export function getObjectsInBounds(world, minGx, maxGx, minGy, maxGy) {
+  const grid = getObjectGrid(world);
+  const res = [];
+  for (let gy = minGy; gy <= maxGy; gy++) {
+    for (let gx = minGx; gx <= maxGx; gx++) {
+      const bucket = grid.get(`${gx},${gy}`);
+      if (!bucket) continue;
+      for (let i = 0; i < bucket.length; i++) res.push(bucket[i]);
+    }
+  }
+  return res;
+}
+
 export function isWallOrClosedDoor(obj) {
   if (!obj.solid) return false;
   return obj.type === 'wood_wall' || obj.type === 'stone_wall' || obj.type === 'wood_door' || obj.type === 'stone_door';
@@ -651,14 +697,19 @@ export function isWallOrClosedDoor(obj) {
 export function hasWallBetween(world, x1, y1, x2, y2) {
   const dist = Math.hypot(x2 - x1, y2 - y1);
   if (dist < 4) return false;
+  const grid = getObjectGrid(world);
   const steps = Math.max(3, Math.ceil(dist / 8));
   for (let s = 1; s < steps; s++) {
     const t = s / steps;
     const px = x1 + (x2 - x1) * t;
     const py = y1 + (y2 - y1) * t;
-    for (const obj of world.objects) {
-      if (!isWallOrClosedDoor(obj)) continue;
-      if (Math.abs(px - obj.x) < 24 && Math.abs(py - obj.y) < 24) return true;
+    const gx = Math.floor(px / TILE_SIZE);
+    const gy = Math.floor(py / TILE_SIZE);
+    const bucket = grid.get(`${gx},${gy}`);
+    if (!bucket) continue;
+    for (let i = 0; i < bucket.length; i++) {
+      const obj = bucket[i];
+      if (isWallOrClosedDoor(obj) && Math.abs(px - obj.x) < 24 && Math.abs(py - obj.y) < 24) return true;
     }
   }
   return false;
@@ -684,8 +735,8 @@ export function checkEnclosedIndoors(world, startGx, startGy) {
   const startKey = `${startGx},${startGy}`;
   if (!world.roofs[startKey]) return { enclosed: false, interiorKeys: new Set() };
 
-  const objByTile = new Map();
-  for (const obj of world.objects) objByTile.set(`${obj.gx},${obj.gy}`, obj);
+  const grid = getObjectGrid(world);
+  const getTileObj = (k) => { const b = grid.get(k); return b ? b[0] : undefined; };
 
   const visited = new Set([startKey]);
   const interiorKeys = new Set([startKey]);
@@ -696,7 +747,7 @@ export function checkEnclosedIndoors(world, startGx, startGy) {
   while (queue.length > 0) {
     const [cx, cy] = queue.shift();
     const cKey = `${cx},${cy}`;
-    const cObj = objByTile.get(cKey);
+    const cObj = getTileObj(cKey);
     const cIsBarrier = cObj && isWallOrClosedDoor(cObj);
 
     // Si on est sur un mur ou une porte fermee, on ne propage pas a travers
@@ -706,7 +757,7 @@ export function checkEnclosedIndoors(world, startGx, startGy) {
       const nx = cx + dx;
       const ny = cy + dy;
       const nKey = `${nx},${ny}`;
-      const nObj = objByTile.get(nKey);
+      const nObj = getTileObj(nKey);
 
       if (nObj && isWallOrClosedDoor(nObj)) {
         // Mur ou porte fermee : ferme cette direction mais reste visible dans la piece
@@ -734,7 +785,7 @@ export function checkEnclosedIndoors(world, startGx, startGy) {
     const [gx, gy] = key.split(',').map(Number);
     for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
       const cKey = `${gx + dx},${gy + dy}`;
-      const cObj = objByTile.get(cKey);
+      const cObj = getTileObj(cKey);
       if (cObj && isWallOrClosedDoor(cObj)) {
         const adj1 = interiorKeys.has(`${gx + dx},${gy}`);
         const adj2 = interiorKeys.has(`${gx},${gy + dy}`);
@@ -756,10 +807,22 @@ export function isBlocked(world, px, py, radius, allowWater = true) {
       if (getTileAt(world, cx, cy) === 0) return true;
     }
   }
-  for (const obj of world.objects) {
-    if (!obj.solid) continue;
-    if (Math.abs(px - obj.x) > 48 || Math.abs(py - obj.y) > 48) continue;
-    if (Math.hypot(px - obj.x, py - obj.y) < radius + obj.radius) return true;
+  const grid = getObjectGrid(world);
+  const gx0 = Math.floor(px / TILE_SIZE);
+  const gy0 = Math.floor(py / TILE_SIZE);
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const bucket = grid.get(`${gx0 + dx},${gy0 + dy}`);
+      if (!bucket) continue;
+      for (let i = 0; i < bucket.length; i++) {
+        const obj = bucket[i];
+        if (!obj.solid) continue;
+        const r = radius + obj.radius;
+        const ox = px - obj.x;
+        const oy = py - obj.y;
+        if (ox * ox + oy * oy < r * r) return true;
+      }
+    }
   }
   return false;
 }
@@ -769,11 +832,15 @@ export function computeZombieFlowField(world, targetX, targetY, maxRadius = 22) 
   const tgx = Math.floor(targetX / TILE_SIZE);
   const tgy = Math.floor(targetY / TILE_SIZE);
 
+  const grid = getObjectGrid(world);
   const blockedTiles = new Set();
-  for (const obj of world.objects) {
-    if (!obj.solid) continue;
-    if (Math.abs(obj.gx - tgx) > maxRadius + 2 || Math.abs(obj.gy - tgy) > maxRadius + 2) continue;
-    blockedTiles.add(`${obj.gx},${obj.gy}`);
+  const lim = maxRadius + 2;
+  for (let gy = tgy - lim; gy <= tgy + lim; gy++) {
+    for (let gx = tgx - lim; gx <= tgx + lim; gx++) {
+      const k = `${gx},${gy}`;
+      const bucket = grid.get(k);
+      if (bucket && bucket.some(o => o.solid)) blockedTiles.add(k);
+    }
   }
 
   const distMap = new Map();
@@ -858,11 +925,15 @@ export function computePathToPoint(world, startX, startY, goalX, goalY, maxRadiu
   const ggy = Math.floor(goalY / TILE_SIZE);
   if (sgx === ggx && sgy === ggy) return [{ x: goalX, y: goalY }];
 
+  const grid = getObjectGrid(world);
   const blockedTiles = new Set();
-  for (const obj of world.objects) {
-    if (!obj.solid) continue;
-    if (Math.abs(obj.gx - sgx) > maxRadius + 3 || Math.abs(obj.gy - sgy) > maxRadius + 3) continue;
-    blockedTiles.add(`${obj.gx},${obj.gy}`);
+  const lim = maxRadius + 3;
+  for (let gy = sgy - lim; gy <= sgy + lim; gy++) {
+    for (let gx = sgx - lim; gx <= sgx + lim; gx++) {
+      const k = `${gx},${gy}`;
+      const bucket = grid.get(k);
+      if (bucket && bucket.some(o => o.solid)) blockedTiles.add(k);
+    }
   }
 
   const startKey = `${sgx},${sgy}`;
