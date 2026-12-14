@@ -1,7 +1,7 @@
 import {
   GAME_VERSION, TILE_SIZE, ITEMS, RECIPES,
   PLAYER_STRUCTURES, COOK_TIME_PER_ITEM, FURNACE_FUEL_VALUES, FURNACE_COOK_MAP,
-  CODEX_ENTITIES, ACHIEVEMENTS
+  CODEX_ENTITIES, CODEX_BONUS_INFO, ACHIEVEMENT_BRANCHES, ACHIEVEMENTS
 } from './data.js';
 import {
   createWorld, createBasePlateWorld, migrateLegacyTilesToChunks, ensureChunksAround,
@@ -110,6 +110,8 @@ let bestiaryOpen = false;
 let bestiaryTab = 'creatures';
 let showMinimap = true;
 let bestiaryNotifsEnabled = true;
+let achievementsSortedMode = true;
+let selectedBestiaryId = null;
 let discoveredSet = new Set();
 let unlockedAchievements = new Set();
 let discoverScanTimer = 0;
@@ -163,6 +165,7 @@ function loadGlobalCodexMeta() {
     if (rawSet) {
       const parsed = JSON.parse(rawSet);
       if (typeof parsed.notifs === 'boolean') bestiaryNotifsEnabled = parsed.notifs;
+      if (typeof parsed.sortedAch === 'boolean') achievementsSortedMode = parsed.sortedAch;
     }
   } catch {}
 }
@@ -172,7 +175,12 @@ function saveGlobalAchievements() {
 }
 
 function saveBestiarySettings() {
-  try { localStorage.setItem(BESTIARY_SETTINGS_KEY, JSON.stringify({ notifs: bestiaryNotifsEnabled })); } catch {}
+  try {
+    localStorage.setItem(BESTIARY_SETTINGS_KEY, JSON.stringify({
+      notifs: bestiaryNotifsEnabled,
+      sortedAch: achievementsSortedMode
+    }));
+  } catch {}
 }
 
 function hasBestiaryStation() {
@@ -187,8 +195,8 @@ function showGameToast(kicker, title, spriteId, isAch = false) {
   toast.className = 'game-toast' + (isAch ? ' ach-toast' : '');
 
   const icon = document.createElement('canvas');
-  icon.width = 34; icon.height = 34; icon.className = 'toast-icon';
-  drawItemSprite(icon.getContext('2d'), spriteId || 'bestiary', 34);
+  icon.width = 48; icon.height = 48; icon.className = 'toast-icon';
+  drawItemSprite(icon.getContext('2d'), spriteId || 'bestiary', 48);
   toast.appendChild(icon);
 
   const textWrap = document.createElement('div');
@@ -196,14 +204,14 @@ function showGameToast(kicker, title, spriteId, isAch = false) {
   toast.appendChild(textWrap);
 
   toastContainer.appendChild(toast);
-  while (toastContainer.children.length > 4) toastContainer.firstChild.remove();
+  while (toastContainer.children.length > 3) toastContainer.firstChild.remove();
 
   setTimeout(() => {
     toast.style.transition = 'opacity 0.35s ease, transform 0.35s ease';
     toast.style.opacity = '0';
-    toast.style.transform = 'translateX(-16px)';
+    toast.style.transform = 'translateY(-32px)';
     setTimeout(() => toast.remove(), 380);
-  }, 3600);
+  }, 4000);
 }
 
 function discoverCodexEntry(entryId) {
@@ -237,12 +245,178 @@ function checkShelterAchievement() {
   if (hasWall && hasDoor && hasRoof) unlockAchievement('first_shelter');
 }
 
+function renderAdvancementTree(containerEl) {
+  containerEl.innerHTML = '';
+  containerEl.classList.add('tree-host');
+
+  const wrap = document.createElement('div');
+  wrap.className = 'adv-wrap';
+
+  const toolbar = document.createElement('div');
+  toolbar.className = 'adv-toolbar';
+  toolbar.innerHTML = `<span>Maintenez Clic Gauche et glissez pour explorer l arbre des succes (Mode trie ON)</span>`;
+  const recenterBtn = document.createElement('button');
+  recenterBtn.className = 'hud-btn secondary';
+  recenterBtn.textContent = 'RECENTRER';
+  toolbar.appendChild(recenterBtn);
+  wrap.appendChild(toolbar);
+
+  const viewport = document.createElement('div');
+  viewport.className = 'adv-viewport';
+
+  const board = document.createElement('div');
+  board.className = 'adv-board';
+
+  // Lignes de connexion SVG entre succes parent -> enfant
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('class', 'adv-lines');
+  svg.setAttribute('viewBox', '0 0 1080 650');
+
+  const achMap = new Map(ACHIEVEMENTS.map(a => [a.id, a]));
+  for (const ach of ACHIEVEMENTS) {
+    if (!ach.parent) continue;
+    const p = achMap.get(ach.parent);
+    if (!p) continue;
+    const bothUnlocked = unlockedAchievements.has(ach.id) && unlockedAchievements.has(p.id);
+    const midX = Math.round((p.x + ach.x) / 2);
+    const path = document.createElementNS(svgNS, 'path');
+    path.setAttribute('d', `M ${p.x} ${p.y} L ${midX} ${p.y} L ${midX} ${ach.y} L ${ach.x} ${ach.y}`);
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', bothUnlocked ? '#f5b942' : '#574131');
+    path.setAttribute('stroke-width', bothUnlocked ? '4' : '3');
+    path.setAttribute('stroke-linejoin', 'round');
+    svg.appendChild(path);
+  }
+  board.appendChild(svg);
+
+  // Etiquettes de branches
+  for (const br of ACHIEVEMENT_BRANCHES) {
+    const tag = document.createElement('div');
+    tag.className = 'adv-branch-tag';
+    tag.style.top = `${br.y - 54}px`;
+    tag.style.color = br.color;
+    tag.style.borderColor = br.color;
+    tag.textContent = br.title;
+    board.appendChild(tag);
+  }
+
+  // Barre d'info en bas
+  const infoBar = document.createElement('div');
+  infoBar.className = 'adv-info-bar';
+
+  let selectedAch = ACHIEVEMENTS[0];
+  const nodeEls = new Map();
+
+  function selectAdv(ach) {
+    selectedAch = ach;
+    nodeEls.forEach((el, id) => el.classList.toggle('selected', id === ach.id));
+    const unlocked = unlockedAchievements.has(ach.id);
+    const br = ACHIEVEMENT_BRANCHES.find(b => b.id === ach.branch);
+
+    infoBar.innerHTML = '';
+    const iconBox = document.createElement('div');
+    iconBox.className = 'adv-info-icon';
+    const cv = document.createElement('canvas');
+    cv.width = 34; cv.height = 34;
+    drawItemSprite(cv.getContext('2d'), ach.icon, 34);
+    iconBox.appendChild(cv);
+    infoBar.appendChild(iconBox);
+
+    const body = document.createElement('div');
+    body.className = 'adv-info-body';
+    body.innerHTML = `<strong>${ach.name}</strong><p>${ach.desc}${br ? ` &bull; <em>${br.title}</em>` : ''}</p>`;
+    infoBar.appendChild(body);
+
+    const pill = document.createElement('div');
+    pill.className = 'adv-status-pill ' + (unlocked ? 'ok' : 'lock');
+    pill.textContent = unlocked ? 'DEBLOQUE' : 'VERROUILLE';
+    infoBar.appendChild(pill);
+  }
+
+  for (const ach of ACHIEVEMENTS) {
+    const unlocked = unlockedAchievements.has(ach.id);
+    const node = document.createElement('div');
+    node.className = 'adv-node ' + (unlocked ? 'unlocked' : 'locked') + (ach.challenge ? ' challenge' : '');
+    node.style.left = `${ach.x}px`;
+    node.style.top = `${ach.y}px`;
+
+    const cv = document.createElement('canvas');
+    cv.width = 34; cv.height = 34;
+    drawItemSprite(cv.getContext('2d'), ach.icon, 34);
+    node.appendChild(cv);
+
+    const lbl = document.createElement('div');
+    lbl.className = 'adv-node-label';
+    lbl.textContent = ach.name;
+    node.appendChild(lbl);
+
+    node.onmouseenter = () => selectAdv(ach);
+    node.onclick = e => { e.stopPropagation(); selectAdv(ach); };
+
+    nodeEls.set(ach.id, node);
+    board.appendChild(node);
+  }
+
+  viewport.appendChild(board);
+  wrap.appendChild(viewport);
+  wrap.appendChild(infoBar);
+  containerEl.appendChild(wrap);
+
+  // Navigation clic-glisser a la souris dans la zone des succes
+  let panX = 12;
+  let panY = 12;
+  let dragging = false;
+  let startX = 0;
+  let startY = 0;
+
+  function applyPan() {
+    const minX = Math.min(20, viewport.clientWidth - 1080 - 20);
+    const minY = Math.min(20, viewport.clientHeight - 650 - 20);
+    panX = Math.max(minX, Math.min(24, panX));
+    panY = Math.max(minY, Math.min(24, panY));
+    board.style.transform = `translate(${panX}px, ${panY}px)`;
+  }
+
+  viewport.onmousedown = e => {
+    if (e.button !== 0) return;
+    dragging = true;
+    startX = e.clientX - panX;
+    startY = e.clientY - panY;
+    viewport.classList.add('dragging');
+  };
+  const onMove = e => {
+    if (!dragging) return;
+    panX = e.clientX - startX;
+    panY = e.clientY - startY;
+    applyPan();
+  };
+  const onUp = () => {
+    if (!dragging) return;
+    dragging = false;
+    viewport.classList.remove('dragging');
+  };
+  window.addEventListener('mousemove', onMove);
+  window.addEventListener('mouseup', onUp);
+
+  recenterBtn.onclick = () => { panX = 12; panY = 12; applyPan(); };
+
+  selectAdv(selectedAch);
+  requestAnimationFrame(applyPan);
+}
+
 function renderAchievementsInto(containerEl, titleEl = null, barEl = null) {
   const count = unlockedAchievements.size;
   const total = ACHIEVEMENTS.length;
   if (titleEl) titleEl.textContent = `SUCCES — CINDER (${count}/${total})`;
   if (barEl) barEl.style.width = `${Math.round((count / total) * 100)}%`;
 
+  if (achievementsSortedMode) {
+    renderAdvancementTree(containerEl);
+    return;
+  }
+
+  containerEl.classList.remove('tree-host');
   containerEl.innerHTML = '';
   for (const ach of ACHIEVEMENTS) {
     const unlocked = unlockedAchievements.has(ach.id);
@@ -282,6 +456,64 @@ function closeBestiaryModal() {
   bestiaryOverlay.classList.add('hidden');
 }
 
+function getBestiaryEntriesForTab(tab) {
+  const entries = [];
+  if (tab === 'creatures') {
+    for (const e of CODEX_ENTITIES.filter(x => x.tab === 'creatures')) {
+      entries.push({
+        id: e.id, name: e.name, sprite: e.sprite,
+        category: 'Creature / Animal',
+        stats: e.stats,
+        baseInfo: e.lore,
+        bonusInfo: CODEX_BONUS_INFO[e.id] || e.lore
+      });
+    }
+  } else if (tab === 'nature') {
+    for (const e of CODEX_ENTITIES.filter(x => x.tab === 'nature')) {
+      entries.push({
+        id: e.id, name: e.name, sprite: e.sprite,
+        category: 'Ressource naturelle',
+        stats: e.stats,
+        baseInfo: e.lore,
+        bonusInfo: CODEX_BONUS_INFO[e.id] || e.lore
+      });
+    }
+    for (const item of Object.values(ITEMS)) {
+      if (item.type === 'resource' || item.type === 'food') {
+        const st = item.type === 'food'
+          ? `+${item.hunger} Faim${item.heal ? ` | +${item.heal} Vie` : ''}${item.thirst ? ` | +${item.thirst} Soif` : ''}`
+          : `Ressource | Pile max : ${item.maxStack || 64}`;
+        entries.push({
+          id: item.id, name: item.name, sprite: item.id,
+          category: item.type === 'food' ? 'Nourriture' : 'Ressource',
+          stats: st,
+          baseInfo: item.info || 'Element recoltable en survie.',
+          bonusInfo: CODEX_BONUS_INFO[item.id] || item.info || ''
+        });
+      }
+    }
+  } else {
+    for (const item of Object.values(ITEMS)) {
+      if (item.type !== 'resource' && item.type !== 'food') {
+        let st = 'Objet / Construction';
+        let cat = 'Equipement';
+        if (item.type === 'tool') { st = `Puissance : ${item.power} | Cadence : ${item.cooldown}s`; cat = 'Outil / Arme'; }
+        else if (item.hp) { st = `Resistance : ${item.hp} PV`; cat = 'Construction'; }
+        else if (item.thirst) { st = `+${item.thirst} Soif`; cat = 'Hydratation'; }
+        else if (item.type === 'placeable') { st = 'Station / Mobilier posable (R pour tourner, X pour demonter)'; cat = 'Station'; }
+        entries.push({
+          id: item.id, name: item.name, sprite: item.id,
+          category: cat,
+          stats: st,
+          baseInfo: item.info || 'Objet fabricable pour votre survie.',
+          bonusInfo: CODEX_BONUS_INFO[item.id] || item.info || ''
+        });
+      }
+    }
+  }
+  return entries;
+}
+
 function renderBestiaryUI() {
   if (!bestiaryOpen) return;
   document.querySelectorAll('[data-btab]').forEach(btn => {
@@ -293,103 +525,175 @@ function renderBestiaryUI() {
   bestiaryContent.innerHTML = '';
 
   if (bestiaryTab === 'achievements') {
-    const wrap = document.createElement('div');
-    wrap.innerHTML = `
-      <div class="ach-progress-wrap">
-        <div class="section-label" style="margin-bottom:6px;">PROGRESSION DES SUCCES (${unlockedAchievements.size}/${ACHIEVEMENTS.length})</div>
-        <div class="ach-progress-bg"><div id="bestiary-ach-bar" class="ach-progress-fill"></div></div>
-      </div>
+    const progWrap = document.createElement('div');
+    progWrap.className = 'ach-progress-wrap';
+    progWrap.innerHTML = `
+      <div class="section-label" style="margin-bottom:6px;">PROGRESSION DES SUCCES (${unlockedAchievements.size}/${ACHIEVEMENTS.length})</div>
+      <div class="ach-progress-bg"><div id="bestiary-ach-bar" class="ach-progress-fill"></div></div>
     `;
+    bestiaryContent.appendChild(progWrap);
+
     const list = document.createElement('div');
-    list.className = 'ach-list';
-    wrap.appendChild(list);
-    bestiaryContent.appendChild(wrap);
-    renderAchievementsInto(list, null, wrap.querySelector('#bestiary-ach-bar'));
+    list.className = achievementsSortedMode ? 'ach-list tree-host' : 'ach-list bestiary-scroll-pane';
+    bestiaryContent.appendChild(list);
+    renderAchievementsInto(list, null, progWrap.querySelector('#bestiary-ach-bar'));
     return;
   }
 
   if (bestiaryTab === 'settings') {
+    const pane = document.createElement('div');
+    pane.className = 'bestiary-scroll-pane';
     const list = document.createElement('div');
     list.className = 'settings-list';
     list.innerHTML = `
       <div class="setting-row">
         <div>
           <strong>Notifications du Bestiaire</strong>
-          <span>Afficher une notification en bas a gauche a chaque nouvel element decouvert</span>
+          <span>Afficher une grande notification en haut de l ecran a chaque nouvel element decouvert</span>
         </div>
-        <button id="bestiary-notif-toggle" class="hud-btn">${bestiaryNotifsEnabled ? 'ACTIVE' : 'COUPE'}</button>
+        <button id="bestiary-notif-toggle" class="hud-btn">${bestiaryNotifsEnabled ? 'ACTIVE (ON)' : 'COUPE (OFF)'}</button>
+      </div>
+      <div class="setting-row">
+        <div>
+          <strong>Mode trie des Succes (Style Minecraft)</strong>
+          <span>ON : grand arbre navigable a la souris par branches &bull; OFF : liste classique non triee</span>
+        </div>
+        <button id="ach-sort-toggle" class="hud-btn">${achievementsSortedMode ? 'MODE TRIE : ON' : 'MODE TRIE : OFF'}</button>
       </div>
     `;
-    bestiaryContent.appendChild(list);
+    pane.appendChild(list);
+    bestiaryContent.appendChild(pane);
+
     list.querySelector('#bestiary-notif-toggle').onclick = () => {
       bestiaryNotifsEnabled = !bestiaryNotifsEnabled;
+      saveBestiarySettings();
+      renderBestiaryUI();
+    };
+    list.querySelector('#ach-sort-toggle').onclick = () => {
+      achievementsSortedMode = !achievementsSortedMode;
       saveBestiarySettings();
       renderBestiaryUI();
     };
     return;
   }
 
-  const grid = document.createElement('div');
-  grid.className = 'bestiary-grid';
+  // Affichage 2 panneaux style Grounded (Liste a gauche + Fiche detaillee a droite)
+  const entries = getBestiaryEntriesForTab(bestiaryTab);
+  if (!entries.some(e => e.id === selectedBestiaryId)) {
+    const firstFound = entries.find(e => discoveredSet.has(e.id));
+    selectedBestiaryId = (firstFound || entries[0])?.id || null;
+  }
 
-  const entries = [];
-  if (bestiaryTab === 'creatures') {
-    for (const e of CODEX_ENTITIES.filter(x => x.tab === 'creatures')) {
-      entries.push({ id: e.id, name: e.name, sprite: e.sprite, stats: e.stats, lore: e.lore });
+  const split = document.createElement('div');
+  split.className = 'bestiary-split';
+
+  const leftCol = document.createElement('div');
+  leftCol.className = 'bestiary-list-col';
+
+  const rightCol = document.createElement('div');
+  rightCol.className = 'bestiary-detail-col';
+
+  function renderDetail(ent) {
+    rightCol.innerHTML = '';
+    if (!ent) return;
+    const found = discoveredSet.has(ent.id);
+
+    const hero = document.createElement('div');
+    hero.className = 'codex-detail-hero';
+
+    const pedestal = document.createElement('div');
+    pedestal.className = 'codex-big-pedestal';
+    if (found) {
+      const cv = document.createElement('canvas');
+      cv.width = 96; cv.height = 96;
+      drawItemSprite(cv.getContext('2d'), ent.sprite, 96);
+      pedestal.appendChild(cv);
+    } else {
+      pedestal.textContent = '?';
     }
-  } else if (bestiaryTab === 'nature') {
-    for (const e of CODEX_ENTITIES.filter(x => x.tab === 'nature')) {
-      entries.push({ id: e.id, name: e.name, sprite: e.sprite, stats: e.stats, lore: e.lore });
+    hero.appendChild(pedestal);
+
+    const title = document.createElement('div');
+    title.className = 'codex-detail-title';
+    title.textContent = found ? ent.name : 'Element inconnu (???)';
+    hero.appendChild(title);
+
+    const badge = document.createElement('div');
+    badge.className = 'codex-detail-badge';
+    badge.textContent = found ? ent.category : 'Non decouvert';
+    hero.appendChild(badge);
+    rightCol.appendChild(hero);
+
+    const baseSec = document.createElement('div');
+    baseSec.className = 'codex-detail-section';
+    if (found) {
+      baseSec.innerHTML = `
+        <h4>Informations de base</h4>
+        <div class="codex-detail-stats">${ent.stats}</div>
+        <div class="codex-detail-text">${ent.baseInfo}</div>
+      `;
+    } else {
+      baseSec.innerHTML = `
+        <h4>Informations de base</h4>
+        <div class="codex-detail-text">Vous n avez pas encore decouvert cet element. Explorez le monde, recoltez des ressources, fabriquez de nouveaux objets ou affrontez des creatures pour debloquer cette fiche.</div>
+      `;
     }
-    for (const item of Object.values(ITEMS)) {
-      if (item.type === 'resource' || item.type === 'food') {
-        const st = item.type === 'food'
-          ? `+${item.hunger} Faim${item.heal ? ` | +${item.heal} Vie` : ''}`
-          : 'Ressource de survie';
-        entries.push({ id: item.id, name: item.name, sprite: item.id, stats: st, lore: item.info || '' });
-      }
+    rightCol.appendChild(baseSec);
+
+    const bonusSec = document.createElement('div');
+    bonusSec.className = 'codex-detail-section bonus';
+    if (found) {
+      bonusSec.innerHTML = `
+        <h4>Informations bonus</h4>
+        <div class="codex-detail-text">${ent.bonusInfo}</div>
+      `;
+    } else {
+      bonusSec.innerHTML = `
+        <h4>Informations bonus</h4>
+        <div class="codex-detail-text">Decouvrez cet element pour acceder aux notes de survie et astuces avancees.</div>
+      `;
     }
-  } else {
-    for (const item of Object.values(ITEMS)) {
-      if (item.type !== 'resource' && item.type !== 'food') {
-        let st = 'Objet / Construction';
-        if (item.type === 'tool') st = `Puissance : ${item.power} | Cadence : ${item.cooldown}s`;
-        else if (item.hp) st = `Resistance : ${item.hp} PV`;
-        else if (item.thirst) st = `+${item.thirst} Soif`;
-        entries.push({ id: item.id, name: item.name, sprite: item.id, stats: st, lore: item.info || '' });
-      }
-    }
+    rightCol.appendChild(bonusSec);
   }
 
   for (const ent of entries) {
     const found = discoveredSet.has(ent.id);
-    const card = document.createElement('div');
-    card.className = 'codex-card ' + (found ? 'discovered' : 'locked');
+    const row = document.createElement('div');
+    row.className = 'codex-list-item ' + (found ? 'discovered' : 'locked') + (ent.id === selectedBestiaryId ? ' active' : '');
 
-    const port = document.createElement('div');
-    port.className = 'codex-portrait';
+    const mini = document.createElement('div');
+    mini.className = 'codex-mini-icon';
     if (found) {
       const cv = document.createElement('canvas');
-      cv.width = 40; cv.height = 40;
-      drawItemSprite(cv.getContext('2d'), ent.sprite, 40);
-      port.appendChild(cv);
+      cv.width = 28; cv.height = 28;
+      drawItemSprite(cv.getContext('2d'), ent.sprite, 28);
+      mini.appendChild(cv);
     } else {
-      port.textContent = '?';
+      mini.textContent = '?';
     }
-    card.appendChild(port);
+    row.appendChild(mini);
 
-    const body = document.createElement('div');
-    body.className = 'codex-body';
-    if (found) {
-      body.innerHTML = `<strong>${ent.name}</strong><div class="codex-stats">${ent.stats}</div><div class="codex-lore">${ent.lore}</div>`;
-    } else {
-      body.innerHTML = `<strong>???</strong><div class="codex-stats">Non decouvert</div><div class="codex-lore">Explorez, recoltez ou combattez pour debloquer cette fiche.</div>`;
-    }
-    card.appendChild(body);
-    grid.appendChild(card);
+    const meta = document.createElement('div');
+    meta.className = 'codex-list-meta';
+    meta.innerHTML = `<strong>${found ? ent.name : '???'}</strong><span>${found ? ent.category : 'Non decouvert'}</span>`;
+    row.appendChild(meta);
+
+    row.onclick = () => {
+      selectedBestiaryId = ent.id;
+      leftCol.querySelectorAll('.codex-list-item').forEach(el => el.classList.remove('active'));
+      row.classList.add('active');
+      renderDetail(ent);
+    };
+
+    leftCol.appendChild(row);
   }
 
-  bestiaryContent.appendChild(grid);
+  const initialEnt = entries.find(e => e.id === selectedBestiaryId) || entries[0];
+  renderDetail(initialEnt);
+
+  split.appendChild(leftCol);
+  split.appendChild(rightCol);
+  bestiaryContent.appendChild(split);
 }
 
 function screenToWorld(sx, sy) {

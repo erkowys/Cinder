@@ -1,4 +1,4 @@
-export const GAME_VERSION = '0.10';
+export const GAME_VERSION = '0.10.1';
 export const TILE_SIZE = 48;
 export const CHUNK_SIZE = 16;
 
@@ -221,25 +221,111 @@ export const CODEX_ENTITIES = [
   }
 ];
 
+export const CODEX_BONUS_INFO = {
+  // Creatures & Animaux
+  entity_zombie: 'Les zombies detectent le joueur a vue et contournent les obstacles. S ils sont bloques par une maison fermee, ils frappent en priorite la porte avant les murs. A l aube, la lumiere du soleil les brule rapidement.',
+  entity_skeleton: 'Un squelette ne cherche pas a casser vos portes lui-meme : si vous etes enferme, il part toucher le zombie le plus proche pour le ramener en raid. Gardez un bouclier naturel (mur ou arbre) ou utilisez l Arc pour le contrer.',
+  entity_sheep: 'Les moutons vivent toujours en couple (1 male a petites cornes, 1 femelle) et restent soudes. Si vous en frappez un, le couple fuit jusqu a vous perdre de vue. Un coup de Gourdin permet de l immobiliser net.',
+  entity_cow: 'Les vaches se deplacent en troupeau de 5 et offrent le meilleur cuir ainsi que la viande la plus nourrissante une fois cuite. Evitez de chasser sans Gourdin ou Arc, car tout le troupeau fuit a votre vitesse.',
+
+  // Ressources naturelles
+  entity_tree: 'L arbre standard est la premiere source de bois des le debut de partie. Il se coupe a mains nues mais tombe beaucoup plus vite avec une Hache en Bois, Silex ou Pierre.',
+  entity_big_tree: 'Bien plus massif et resistant qu un arbre classique, le Grand Arbre donne 5 Bois d un coup. Il est impossible de l entamer sans posseder au minimum une Hache en Bois.',
+  entity_rock: 'Les rochers exigent une Pioche pour etre mines. En plus de fournir 3 Pierres, chaque rocher brise a 30% de chance de liberer un Silex, essentiel pour les outils rapides et l Arc.',
+  entity_coal_rock: 'Deux fois plus rare que les rochers classiques, le Filon de Charbon se reconnait a ses veines noires brillantes. C est le meilleur combustible du jeu pour alimenter vos Fours sur la duree.',
+  entity_bush: 'Les buissons a baies poussent un peu partout et depannent bien la faim et legerement la soif. Une Dague en Silex permet de les recolter en un seul coup instantane.',
+
+  // Ressources
+  wood: 'Le bois est le pilier de toute survie : il sert aux premiers outils, aux constructions, aux fortifications au Marteau (3 Bois) et comme combustible de base dans le Four (1 cuisson).',
+  stone: 'La pierre est un materiau indispensable pour passer aux outils puissants, construire un Four et batir une forteresse resistante aux sieges nocturnes.',
+  coal: 'Le charbon brule deux fois plus longtemps que le bois dans un Four : 1 Charbon permet de cuire 2 viandes completes. Il entre aussi dans la fabrication du Marteau.',
+  flint: 'Le silex est une pierre tranchante qui permet de forger la gamme d outils rapides (Dague, Hache et Pioche en Silex) ainsi que l Arc et le Marteau.',
+  bone: 'L os ne se trouve que sur les squelettes vaincus la nuit. Combine a une Torche dans le Combineur, il cree la Torche en Os plantable au sol ; a l Etabli, il sert au Gourdin.',
+  wool: 'La laine tombe a 50% sur les moutons. Elle est indispensable pour fabriquer un Lit et securiser votre point de reapparition dans votre base.',
+  leather: 'Le cuir s obtient a 50% sur les vaches. Tres precieux, il permet de fabriquer le Gourdin, le Bestiaire, le Marteau et surtout la Gourde en Cuir au Combineur.',
+  arrow: 'Les fleches se fabriquent par lots de 4 a l Etabli et se consomment automatiquement quand vous tirez a l Arc. Elles peuvent aussi tomber a 5% sur les squelettes.',
+
+  // Nourriture
+  berry: 'Les baies sont une nourriture legere ideale au Jour 1 : elles rendent un peu de faim, de soif et de vie, mais restent bien moins efficaces que la viande cuite.',
+  mutton_raw: 'La viande de mouton crue depanne en urgence, mais la cuire dans un Four multiplie par plus de deux son apport en faim et quintuple le soin.',
+  mutton_cooked: 'La viande de mouton cuite est une nourriture tres efficace qui restaure 45 points de faim et 20 points de vie en une seule bouchee.',
+  beef_raw: 'Le boeuf cru se recolte a 100% sur les vaches. Passez-le toujours au Four des que possible pour obtenir le meilleur aliment du jeu.',
+  beef_cooked: 'Le Steak Cuit est la nourriture la plus puissante de Cinder : 60 points de faim et 28 points de vie recuperes instantanement, parfait avant un combat nocturne.',
+
+  // Outils & Armes
+  wood_axe: 'Premier outil de bucheron, la Hache en Bois debloque l abattage des Grands Arbres. Une fois remplacee, vous pouvez la recycler comme combustible dans un Four.',
+  wood_pick: 'La Pioche en Bois est votre cle vers l age de pierre : sans elle, impossible de briser les rochers ou le charbon. Recyclable dans le Four plus tard.',
+  wood_sword: 'Une arme simple pour repousser les premiers zombies. Remplacez-la vite par une Dague en Silex ou une Epee en Pierre, puis recyclez-la au Four.',
+  flint_axe: 'La Hache en Silex conserve la puissance du bois mais frappe presque deux fois plus vite, offrant une excellente sensation de recolte fluide.',
+  flint_pick: 'La Pioche en Silex mine a une cadence tres elevee, ideale pour enchainer rapidement plusieurs rochers et filons de charbon.',
+  flint_dagger: 'Arme fulgurante au corps a corps qui interrompt les ennemis par sa cadence, et recolte les buissons a baies en un seul coup.',
+  stone_axe: 'L outil de bucheronnage le plus puissant : elle abat les arbres classiques en deux coups et vient vite a bout des Grands Arbres.',
+  stone_pick: 'La Pioche en Pierre offre la plus forte puissance de minage pour casser les rochers et filons de charbon en un minimum de coups.',
+  stone_sword: 'Lame lourde et redoutable au corps a corps : deux coups suffisent pour eliminer la plupart des menaces nocturnes.',
+  club: 'Le Gourdin inflige peu de degats mais etourdit (KO) sa cible pendant plusieurs secondes. C est l outil ultime pour chasser les vaches et moutons sans qu ils ne s enfuient.',
+  bow: 'L Arc permet d abattre les squelettes et zombies a distance en toute securite, ou de chasser les animaux sans entrer dans leur zone de fuite.',
+  hammer: 'Outil d ingenieur avance : cliquez sur un Mur ou une Porte en Pierre pour le fortifier avec 3 Bois (+110 / +95 PV), ou sur n importe quelle structure abimee pour la reparer.',
+
+  // Survie & Gourdes
+  torch: 'Tenue en main, la Torche agrandit fortement votre halo de lumiere la nuit. Frapper un monstre avec l enflamme et lui inflige des degats de brulure continus.',
+  canteen_empty: 'Approchez-vous d un lac ou d une cote et appuyez sur E ou Clic Droit pour la remplir. Ameliorable en Gourde en Cuir au Combineur.',
+  canteen_full: 'Permet de boire loin des points d eau pour restaurer 55 points de soif d un coup avant de redevenir vide.',
+  big_canteen_0: 'Fabriquee au Combineur avec du cuir, la Gourde en Cuir peut contenir deux doses completes d eau. Remplissez-la au bord de l eau.',
+  big_canteen_1: 'Votre Gourde en Cuir contient encore une dose complete d eau. Vous pouvez la boire ou la reremplir a 2/2 pres d un lac.',
+  big_canteen_2: 'Gourde en Cuir pleine a ras bord : deux grandes gorgees de 55 points de soif chacune pour explorer le monde infini sans craindre la deshydratation.',
+
+  // Stations & Constructions
+  workbench: 'L Etabli est le coeur de votre progression. Il suffit d ouvrir votre inventaire (Tab ou I) a proximite pour acceder automatiquement a toutes ses recettes.',
+  combiner: 'Le Combineur fusionne un objet ou outil existant avec des materiaux (comme Torche + Os ou Gourde + Cuir) pour creer des versions ameliorees.',
+  furnace: 'Le Four cuit vos viandes en temps reel (5 secondes par viande), meme lorsque vous fermez son interface et partez explorer. Compatible Bois, Charbon et vieux outils en bois.',
+  chest: 'Le Coffre offre 18 emplacements de stockage persistants pour organiser vos ressources a l abri dans votre base. Shift+Clic permet un transfert instantane.',
+  bestiary: 'Le Bestiaire recense chaque creature, ressource et objet rencontre dans votre survie, et donne acces a l arbre des succes ainsi qu aux reglages de notifications.',
+  bed: 'Faites Clic Droit sur un Lit pose (mains libres ou avec un outil) pour y fixer votre point de reapparition. Une boussole rouge vous y ramene meme de loin.',
+  campfire: 'Le Feu de Camp eclaire une tres large zone toute la nuit et projette une lumiere chaude rassurante autour de votre campement.',
+  bone_torch: 'Grande torche en bois ornee d os tranchants permettant de la planter solidement dans la terre. Eclaire en continu autour de votre base et se recupere avec X.',
+  wood_wall: 'Mur defensif simple (110 PV) pour monter un premier abri rapide avant la premiere nuit. Utilisez R pour orienter vos placements.',
+  wood_door: 'Porte en bois (95 PV) ouvrable avec E. Pensez a la refermer la nuit pour bloquer la vue et l entree des monstres.',
+  wood_floor: 'Plancher en bois (100 PV) qui protege et habille le sol de votre maison. Remplacable directement par un Sol en Pierre.',
+  wood_roof: 'Toiture en bois (100 PV) qui s efface en fondu lorsque vous entrez chez vous et bloque la pluie de regards exterieurs.',
+  stone_wall: 'Fortification robuste (330 PV) qui resiste longtemps aux sieges. Peut etre fortifiee au Marteau avec 3 Bois pour atteindre 440 PV.',
+  stone_door: 'Porte blindee en pierre (285 PV). Fortifiable au Marteau avec 3 Bois pour atteindre 380 PV tout en restant visible de l exterieur.',
+  stone_floor: 'Dallage en pierre tres solide (300 PV), deja concu pour resister aux futures menaces souterraines et reparable au Marteau.',
+  stone_roof: 'Toiture lourde en pierre (300 PV), prete contre les futures menaces aeriennes et entierement reparable au Marteau.'
+};
+
+export const ACHIEVEMENT_BRANCHES = [
+  { id: 'gather', title: 'RECOLTE & OUTILS', y: 90, color: '#e6a145' },
+  { id: 'build', title: 'BASE & FORTERESSE', y: 235, color: '#8ab4d6' },
+  { id: 'combat', title: 'COMBAT & NUIT', y: 380, color: '#eb6554' },
+  { id: 'hunt', title: 'CHASSE & SURVIE', y: 525, color: '#72db93' }
+];
+
 export const ACHIEVEMENTS = [
-  { id: 'first_wood', name: 'Bucheron Debutant', desc: 'Recolter votre premier Bois.', icon: 'wood' },
-  { id: 'first_workbench', name: 'Artisan', desc: 'Fabriquer un Etabli.', icon: 'workbench' },
-  { id: 'first_stone', name: 'Mineur', desc: 'Extraire votre premiere Pierre.', icon: 'stone' },
-  { id: 'first_flint', name: 'Etincelle de Silex', desc: 'Trouver un Silex dans un rocher.', icon: 'flint' },
-  { id: 'big_tree_cut', name: 'Colosse Vegetal', desc: 'Abattre un Grand Arbre a la hache.', icon: 'wood_axe' },
-  { id: 'first_shelter', name: 'Toit sur la Tete', desc: 'Poser un Mur, une Porte et un Toit.', icon: 'wood_roof' },
-  { id: 'survive_night', name: 'Survivant de l Aube', desc: 'Survivre jusqu au Jour 2.', icon: 'campfire' },
-  { id: 'slay_zombie', name: 'Chasseur de Zombies', desc: 'Eliminer votre premier Zombie.', icon: 'wood_sword' },
-  { id: 'slay_skeleton', name: 'Briseur d Os', desc: 'Eliminer votre premier Squelette.', icon: 'bone' },
-  { id: 'burn_enemy', name: 'Pyromane', desc: 'Enflammer un ennemi avec une Torche.', icon: 'torch' },
-  { id: 'ko_club', name: 'Coup de Massue', desc: 'Mettre KO une creature ou un animal au Gourdin.', icon: 'club' },
-  { id: 'hunt_sheep', name: 'Tondeur Sauvage', desc: 'Chasser un Mouton.', icon: 'wool' },
-  { id: 'hunt_cow', name: 'Chasseur des Plaines', desc: 'Chasser une Vache.', icon: 'leather' },
-  { id: 'craft_bed', name: 'Doux Reves', desc: 'Fabriquer un Lit avec de la Laine.', icon: 'bed' },
-  { id: 'mine_coal', name: 'Or Noir', desc: 'Extraire du Charbon.', icon: 'coal' },
-  { id: 'cook_meat', name: 'Chef Cuistot', desc: 'Cuire une viande dans un Four.', icon: 'beef_cooked' },
-  { id: 'leather_canteen', name: 'Nomade Hydrate', desc: 'Creer une Gourde en Cuir au Combineur.', icon: 'big_canteen_2' },
-  { id: 'fortify_wall', name: 'Forteresse Imprenable', desc: 'Fortifier un mur ou une porte en pierre au Marteau.', icon: 'hammer' },
-  { id: 'place_chest', name: 'Tresorier', desc: 'Poser un Coffre de stockage.', icon: 'chest' },
-  { id: 'build_bestiary', name: 'Erudit de Cinder', desc: 'Construire et poser un Bestiaire.', icon: 'bestiary' }
+  // Branche 1 : Recolte & Outils
+  { id: 'first_wood', name: 'Bucheron Debutant', desc: 'Recolter votre premier Bois.', icon: 'wood', branch: 'gather', x: 110, y: 90, parent: null },
+  { id: 'big_tree_cut', name: 'Colosse Vegetal', desc: 'Abattre un Grand Arbre a la hache.', icon: 'wood_axe', branch: 'gather', x: 290, y: 36, parent: 'first_wood' },
+  { id: 'first_workbench', name: 'Artisan', desc: 'Fabriquer un Etabli.', icon: 'workbench', branch: 'gather', x: 290, y: 122, parent: 'first_wood' },
+  { id: 'first_stone', name: 'Mineur', desc: 'Extraire votre premiere Pierre.', icon: 'stone', branch: 'gather', x: 480, y: 122, parent: 'first_workbench' },
+  { id: 'first_flint', name: 'Etincelle de Silex', desc: 'Trouver un Silex dans un rocher.', icon: 'flint', branch: 'gather', x: 670, y: 76, parent: 'first_stone' },
+  { id: 'mine_coal', name: 'Or Noir', desc: 'Extraire du Charbon.', icon: 'coal', branch: 'gather', x: 670, y: 162, parent: 'first_stone' },
+
+  // Branche 2 : Base & Forteresse
+  { id: 'first_shelter', name: 'Toit sur la Tete', desc: 'Poser un Mur, une Porte et un Toit.', icon: 'wood_roof', branch: 'build', x: 290, y: 245, parent: 'first_workbench' },
+  { id: 'place_chest', name: 'Tresorier', desc: 'Poser un Coffre de stockage.', icon: 'chest', branch: 'build', x: 480, y: 245, parent: 'first_shelter' },
+  { id: 'build_bestiary', name: 'Erudit de Cinder', desc: 'Construire et poser un Bestiaire.', icon: 'bestiary', branch: 'build', x: 670, y: 295, parent: 'place_chest' },
+  { id: 'fortify_wall', name: 'Forteresse Imprenable', desc: 'Fortifier un mur ou une porte en pierre au Marteau.', icon: 'hammer', branch: 'build', x: 870, y: 245, parent: 'place_chest', challenge: true },
+
+  // Branche 3 : Combat & Nuit
+  { id: 'survive_night', name: 'Survivant de l Aube', desc: 'Survivre jusqu au Jour 2.', icon: 'campfire', branch: 'combat', x: 110, y: 390, parent: null },
+  { id: 'slay_zombie', name: 'Chasseur de Zombies', desc: 'Eliminer votre premier Zombie.', icon: 'wood_sword', branch: 'combat', x: 300, y: 390, parent: 'survive_night' },
+  { id: 'slay_skeleton', name: 'Briseur d Os', desc: 'Eliminer votre premier Squelette.', icon: 'bone', branch: 'combat', x: 490, y: 355, parent: 'slay_zombie' },
+  { id: 'burn_enemy', name: 'Pyromane', desc: 'Enflammer un ennemi avec une Torche.', icon: 'torch', branch: 'combat', x: 490, y: 440, parent: 'slay_zombie' },
+  { id: 'ko_club', name: 'Coup de Massue', desc: 'Mettre KO une creature ou un animal au Gourdin.', icon: 'club', branch: 'combat', x: 690, y: 390, parent: 'slay_skeleton', challenge: true },
+
+  // Branche 4 : Chasse & Survie
+  { id: 'hunt_sheep', name: 'Tondeur Sauvage', desc: 'Chasser un Mouton.', icon: 'wool', branch: 'hunt', x: 110, y: 535, parent: null },
+  { id: 'craft_bed', name: 'Doux Reves', desc: 'Fabriquer un Lit avec de la Laine.', icon: 'bed', branch: 'hunt', x: 300, y: 535, parent: 'hunt_sheep' },
+  { id: 'hunt_cow', name: 'Chasseur des Plaines', desc: 'Chasser une Vache.', icon: 'leather', branch: 'hunt', x: 490, y: 535, parent: 'hunt_sheep' },
+  { id: 'cook_meat', name: 'Chef Cuistot', desc: 'Cuire une viande dans un Four.', icon: 'beef_cooked', branch: 'hunt', x: 690, y: 500, parent: 'hunt_cow' },
+  { id: 'leather_canteen', name: 'Nomade Hydrate', desc: 'Creer une Gourde en Cuir au Combineur.', icon: 'big_canteen_2', branch: 'hunt', x: 690, y: 585, parent: 'hunt_cow', challenge: true }
 ];
