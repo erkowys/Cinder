@@ -113,20 +113,16 @@ export function makeAnimal(animalType, x, y, herdId, gender = null) {
     animalType,
     herdId,
     gender: gender || (Math.random() < 0.5 ? 'male' : 'female'),
-    x,
-    y,
+    x, y,
     hp: isSheep ? 42 : 75,
     maxHp: isSheep ? 42 : 75,
     radius: isSheep ? 12 : 16,
     wanderSpeed: isSheep ? 34 : 30,
-    fleeSpeed: 175, // Meme vitesse que le joueur
+    fleeSpeed: 175,
     angle: Math.random() * Math.PI * 2,
     state: 'wander',
     wanderTimer: 1.5 + Math.random() * 3,
     wanderAngle: Math.random() * Math.PI * 2,
-    fleeTimer: 0,
-    fleeOriginX: x,
-    fleeOriginY: y,
     hurtTimer: 0,
     stunTimer: 0,
     burnTimer: 0,
@@ -135,13 +131,12 @@ export function makeAnimal(animalType, x, y, herdId, gender = null) {
 }
 
 function spawnAnimalGroupInChunk(world, cx, cy, chunkTiles) {
-  // Evite de surcharger la map en animaux
   if (world.animals.length > 95) return;
 
   const roll = seededRand(world.seed, cx, cy, 901);
   let groupType = null;
-  if (roll < 0.22) groupType = 'sheep';      // Groupe de 2 (1 male + 1 femelle)
-  else if (roll < 0.36) groupType = 'cow';   // Troupeau de 5
+  if (roll < 0.22) groupType = 'sheep';
+  else if (roll < 0.36) groupType = 'cow';
   if (!groupType) return;
 
   const baseLx = 4 + Math.floor(seededRand(world.seed, cx, cy, 902) * (CHUNK_SIZE - 8));
@@ -156,25 +151,16 @@ function spawnAnimalGroupInChunk(world, cx, cy, chunkTiles) {
 
   const herdId = 'herd_' + nextObjId++;
   if (groupType === 'sheep') {
-    // Toujours 1 male et 1 femelle
-    const offsets = [[-22, 0, 'male'], [22, 8, 'female']];
-    for (const [ox, oy, gender] of offsets) {
-      const ax = centerX + ox;
-      const ay = centerY + oy;
-      if (getTileAt(world, ax, ay) !== 0) {
-        world.animals.push(makeAnimal('sheep', ax, ay, herdId, gender));
-      }
+    for (const [ox, oy, gender] of [[-22, 0, 'male'], [22, 8, 'female']]) {
+      const ax = centerX + ox; const ay = centerY + oy;
+      if (getTileAt(world, ax, ay) !== 0) world.animals.push(makeAnimal('sheep', ax, ay, herdId, gender));
     }
   } else {
-    // Troupeau de 5 vaches
     const offsets = [[0, 0], [-36, -18], [38, -14], [-26, 30], [32, 28]];
     for (let i = 0; i < offsets.length; i++) {
       const [ox, oy] = offsets[i];
-      const ax = centerX + ox;
-      const ay = centerY + oy;
-      if (getTileAt(world, ax, ay) !== 0) {
-        world.animals.push(makeAnimal('cow', ax, ay, herdId, i === 0 ? 'male' : 'female'));
-      }
+      const ax = centerX + ox; const ay = centerY + oy;
+      if (getTileAt(world, ax, ay) !== 0) world.animals.push(makeAnimal('cow', ax, ay, herdId, i === 0 ? 'male' : 'female'));
     }
   }
 }
@@ -187,7 +173,6 @@ export function generateChunk(world, cx, cy) {
   const decor = [];
 
   if (world.isBasePlate) {
-    // La Base Plate s'etend aussi a l'infini avec un terrain plat propre et quelques ressources au loin
     for (let ly = 0; ly < CHUNK_SIZE; ly++) {
       const row = [];
       const decorRow = [];
@@ -232,9 +217,9 @@ export function generateChunk(world, cx, cy) {
       row.push(tile);
 
       const r = seededRand(world.seed, gx, gy, 11);
-      if ((tile === 2 || tile === 3) && r < 0.26) {
+      if ((tile === 2 || tile === 3) && r < 0.28) {
         decorRow.push({
-          kind: r < 0.05 ? 'flower' : r < 0.10 ? 'pebble' : 'tuft',
+          kind: r < 0.055 ? 'flower' : r < 0.105 ? 'pebble' : 'tuft',
           ox: (seededRand(world.seed, gx, gy, 12) - 0.5) * 24,
           oy: (seededRand(world.seed, gx, gy, 13) - 0.5) * 24
         });
@@ -254,7 +239,6 @@ export function generateChunk(world, cx, cy) {
 
   world.chunks[key] = { tiles, decor };
 
-  // Ressources dans le chunk (arbres, grands arbres, rochers, charbon 50% plus rare que la pierre, buissons)
   for (let ly = 0; ly < CHUNK_SIZE; ly++) {
     for (let lx = 0; lx < CHUNK_SIZE; lx++) {
       const gx = cx * CHUNK_SIZE + lx;
@@ -270,7 +254,7 @@ export function generateChunk(world, cx, cy) {
 
       const treeChance = (tile === 3 ? 0.145 : (fVal > 0.46 ? 0.065 : 0.030)) * profile.treeMul;
       const rockChance = (rVal > 0.58 ? 0.095 : 0.022) * profile.rockMul;
-      const coalChance = rockChance * 0.50; // 50% moins de taux de spawn que la pierre basique
+      const coalChance = rockChance * 0.50;
       const bushChance = (tile === 3 ? 0.030 : 0.020) * profile.bushMul;
 
       if (roll < treeChance) {
@@ -287,10 +271,7 @@ export function generateChunk(world, cx, cy) {
     }
   }
 
-  // Groupes d'animaux dans le chunk (hors zone immediate de spawn)
-  if (Math.hypot(cx, cy) >= 1) {
-    spawnAnimalGroupInChunk(world, cx, cy, tiles);
-  }
+  if (Math.hypot(cx, cy) >= 1) spawnAnimalGroupInChunk(world, cx, cy, tiles);
 }
 
 export function ensureChunksAround(world, px, py, radiusChunks = 2) {
@@ -301,9 +282,7 @@ export function ensureChunksAround(world, px, py, radiusChunks = 2) {
   for (let dy = -radiusChunks; dy <= radiusChunks; dy++) {
     for (let dx = -radiusChunks; dx <= radiusChunks; dx++) {
       const k = `${ccx + dx},${ccy + dy}`;
-      if (!world.chunks[k]) {
-        generateChunk(world, ccx + dx, ccy + dy);
-      }
+      if (!world.chunks[k]) generateChunk(world, ccx + dx, ccy + dy);
     }
   }
 }
@@ -339,10 +318,10 @@ export function createWorld() {
   return world;
 }
 
-// ==================== BASE PLATE (SANDBOX DE TEST AUTO-MAJ v0.8) ====================
+// ==================== BASE PLATE (SANDBOX DE TEST AUTO-MAJ v0.9) ====================
 export function createBasePlateWorld() {
   const world = {
-    seed: 888008,
+    seed: 999009,
     profileIndex: 0,
     profileName: 'Base Plate (Test)',
     isBasePlate: true,
@@ -381,10 +360,21 @@ export function createBasePlateWorld() {
     }
   }
 
-  // Equipement complet v0.8 dans la villa : Etabli, Combineur, Four, Lit, Feu de camp, 4 Torches en Os
+  // Villa v0.9 equipee : Etabli, Combineur, Four, Coffre, Lit, Feu de camp, 4 Torches en Os
   world.objects.push(makeObject('workbench', -3, -3));
   world.objects.push(makeObject('combiner', -1, -3));
   world.objects.push(makeObject('furnace', 1, -3));
+  const chest = makeObject('chest', -3, -1);
+  chest.items[0] = { id: 'wood', count: 64 };
+  chest.items[1] = { id: 'stone', count: 64 };
+  chest.items[2] = { id: 'coal', count: 16 };
+  chest.items[3] = { id: 'leather', count: 16 };
+  chest.items[4] = { id: 'wool', count: 12 };
+  chest.items[5] = { id: 'flint', count: 24 };
+  chest.items[6] = { id: 'bone', count: 20 };
+  chest.items[7] = { id: 'arrow', count: 48 };
+  world.objects.push(chest);
+
   const bed = makeObject('bed', 3, -3);
   world.objects.push(bed);
   world.spawnBedId = bed.id;
@@ -392,17 +382,16 @@ export function createBasePlateWorld() {
 
   world.objects.push(makeObject('bone_torch', -3, 3));
   world.objects.push(makeObject('bone_torch', 3, 3));
-  world.objects.push(makeObject('bone_torch', -3, 0));
-  world.objects.push(makeObject('bone_torch', 3, 0));
+  world.objects.push(makeObject('bone_torch', -3, 1));
+  world.objects.push(makeObject('bone_torch', 3, 1));
 
-  // Ressources de test autour (arbres, grands arbres, pierre, charbon, buissons)
+  // Ressources de test autour
   for (const [gx, gy] of [[9, -5], [11, -3], [10, -1]]) world.objects.push(makeObject('tree', gx, gy));
   for (const [gx, gy] of [[12, 2], [9, 4]]) world.objects.push(makeObject('big_tree', gx, gy));
   for (const [gx, gy] of [[-5, -10], [-2, -10], [1, -10]]) world.objects.push(makeObject('rock', gx, gy));
   for (const [gx, gy] of [[4, -10], [7, -10]]) world.objects.push(makeObject('coal_rock', gx, gy));
   for (const [gx, gy] of [[-4, 9], [-2, 9], [2, 9], [4, 9]]) world.objects.push(makeObject('bush', gx, gy));
 
-  // Un couple de moutons (1 male + 1 femelle) + un troupeau de 5 vaches pres de la villa
   const sheepHerd = 'herd_bp_sheep';
   world.animals.push(makeAnimal('sheep', -8 * TILE_SIZE, 8 * TILE_SIZE, sheepHerd, 'male'));
   world.animals.push(makeAnimal('sheep', -7 * TILE_SIZE, 8.3 * TILE_SIZE, sheepHerd, 'female'));
@@ -415,7 +404,6 @@ export function createBasePlateWorld() {
   return world;
 }
 
-// Migration transparente d'une sauvegarde v0.7 (tableau fixe tiles[][]) vers le systeme de chunks v0.8
 export function migrateLegacyTilesToChunks(savedWorld) {
   if (savedWorld.chunks && typeof savedWorld.chunks === 'object') return savedWorld;
   const chunks = {};
@@ -442,12 +430,7 @@ export function migrateLegacyTilesToChunks(savedWorld) {
     }
   }
 
-  return {
-    ...savedWorld,
-    profileIndex: savedWorld.profileIndex ?? 0,
-    chunks,
-    animals: savedWorld.animals || []
-  };
+  return { ...savedWorld, profileIndex: savedWorld.profileIndex ?? 0, chunks, animals: savedWorld.animals || [] };
 }
 
 export function makeObject(type, gx, gy) {
@@ -465,7 +448,15 @@ export function makeObject(type, gx, gy) {
   if (type === 'stone_door') return { id: nextObjId++, type, gx, gy, x, y, hp: 285, maxHp: 285, radius: 20, solid: true, open: false, drop: 'stone_door', dropAmount: 1, shakeTimer: 0 };
   if (type === 'workbench') return { id: nextObjId++, type, gx, gy, x, y, hp: 85, maxHp: 85, radius: 20, solid: true, drop: 'workbench', dropAmount: 1, shakeTimer: 0 };
   if (type === 'combiner') return { id: nextObjId++, type, gx, gy, x, y, hp: 90, maxHp: 90, radius: 20, solid: true, drop: 'combiner', dropAmount: 1, shakeTimer: 0 };
-  if (type === 'furnace') return { id: nextObjId++, type, gx, gy, x, y, hp: 120, maxHp: 120, radius: 20, solid: true, fuelCharges: 0, drop: 'furnace', dropAmount: 1, shakeTimer: 0 };
+  if (type === 'chest') return { id: nextObjId++, type, gx, gy, x, y, hp: 95, maxHp: 95, radius: 19, solid: true, items: Array(18).fill(null), drop: 'chest', dropAmount: 1, shakeTimer: 0 };
+  if (type === 'furnace') {
+    return {
+      id: nextObjId++, type, gx, gy, x, y, hp: 120, maxHp: 120, radius: 20, solid: true,
+      input: null, fuel: null, output: null,
+      burnRemaining: 0, burnMax: 0, cookProgress: 0,
+      drop: 'furnace', dropAmount: 1, shakeTimer: 0
+    };
+  }
   if (type === 'bed') return { id: nextObjId++, type, gx, gy, x, y, hp: 70, maxHp: 70, radius: 16, solid: false, drop: 'bed', dropAmount: 1, shakeTimer: 0 };
   if (type === 'campfire') return { id: nextObjId++, type, gx, gy, x, y, hp: 50, maxHp: 50, radius: 14, solid: false, drop: 'campfire', dropAmount: 1, shakeTimer: 0 };
   if (type === 'bone_torch') return { id: nextObjId++, type, gx, gy, x, y, hp: 40, maxHp: 40, radius: 10, solid: false, drop: 'bone_torch', dropAmount: 1, shakeTimer: 0 };
@@ -482,8 +473,7 @@ export function isNearWater(world, px, py) {
   const gy = Math.floor(py / TILE_SIZE);
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
-      const nx = gx + dx;
-      const ny = gy + dy;
+      const nx = gx + dx; const ny = gy + dy;
       if (getTileAtGrid(world, nx, ny) === 0) {
         const cx = nx * TILE_SIZE + TILE_SIZE / 2;
         const cy = ny * TILE_SIZE + TILE_SIZE / 2;
@@ -495,8 +485,7 @@ export function isNearWater(world, px, py) {
 }
 
 export function findNearestWorkbench(world, px, py, maxDist = 86) {
-  let best = null;
-  let bestDist = maxDist;
+  let best = null; let bestDist = maxDist;
   for (const obj of world.objects) {
     if (obj.type !== 'workbench') continue;
     const d = Math.hypot(obj.x - px, obj.y - py);
@@ -506,8 +495,7 @@ export function findNearestWorkbench(world, px, py, maxDist = 86) {
 }
 
 export function findNearestInteractable(world, px, py, maxDist = 74) {
-  let best = null;
-  let bestDist = maxDist;
+  let best = null; let bestDist = maxDist;
 
   for (const corpse of world.corpses) {
     const d = Math.hypot(corpse.x - px, corpse.y - py);
@@ -515,11 +503,11 @@ export function findNearestInteractable(world, px, py, maxDist = 74) {
   }
 
   for (const obj of world.objects) {
-    if (obj.type !== 'combiner' && obj.type !== 'furnace' && obj.type !== 'wood_door' && obj.type !== 'stone_door') continue;
+    if (obj.type !== 'combiner' && obj.type !== 'furnace' && obj.type !== 'chest' && obj.type !== 'wood_door' && obj.type !== 'stone_door') continue;
     const d = Math.hypot(obj.x - px, obj.y - py);
     if (d < bestDist) {
       bestDist = d;
-      const kind = obj.type === 'combiner' ? 'combiner' : obj.type === 'furnace' ? 'furnace' : 'door';
+      const kind = obj.type === 'combiner' ? 'combiner' : obj.type === 'furnace' ? 'furnace' : obj.type === 'chest' ? 'chest' : 'door';
       best = { kind, ref: obj };
     }
   }
@@ -529,9 +517,7 @@ export function findNearestInteractable(world, px, py, maxDist = 74) {
 export function findBedAtPoint(world, wx, wy, playerX, playerY, maxRange = 115) {
   for (const obj of world.objects) {
     if (obj.type !== 'bed') continue;
-    if (Math.hypot(obj.x - wx, obj.y - wy) < 28 && Math.hypot(obj.x - playerX, obj.y - playerY) <= maxRange) {
-      return obj;
-    }
+    if (Math.hypot(obj.x - wx, obj.y - wy) < 28 && Math.hypot(obj.x - playerX, obj.y - playerY) <= maxRange) return obj;
   }
   return null;
 }
@@ -560,21 +546,14 @@ export function hasWallBetween(world, x1, y1, x2, y2) {
 export function getConnectedRoofKeys(world, startGx, startGy) {
   const startKey = `${startGx},${startGy}`;
   if (!world.roofs[startKey]) return new Set();
-
   const visited = new Set([startKey]);
   const queue = [[startGx, startGy]];
   const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-
   while (queue.length > 0) {
     const [cx, cy] = queue.shift();
     for (const [dx, dy] of dirs) {
-      const nx = cx + dx;
-      const ny = cy + dy;
-      const key = `${nx},${ny}`;
-      if (!visited.has(key) && world.roofs[key]) {
-        visited.add(key);
-        queue.push([nx, ny]);
-      }
+      const nx = cx + dx; const ny = cy + dy; const key = `${nx},${ny}`;
+      if (!visited.has(key) && world.roofs[key]) { visited.add(key); queue.push([nx, ny]); }
     }
   }
   return visited;
@@ -582,14 +561,12 @@ export function getConnectedRoofKeys(world, startGx, startGy) {
 
 export function checkEnclosedIndoors(world, roofKeys) {
   if (!roofKeys || roofKeys.size === 0) return { enclosed: false, interiorKeys: new Set() };
-
   const objByTile = new Map();
   for (const obj of world.objects) objByTile.set(`${obj.gx},${obj.gy}`, obj);
 
   const interiorKeys = new Set(roofKeys);
   const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  let boundaryCount = 0;
-  let walledCount = 0;
+  let boundaryCount = 0; let walledCount = 0;
 
   for (const key of roofKeys) {
     const [gx, gy] = key.split(',').map(Number);
@@ -597,19 +574,15 @@ export function checkEnclosedIndoors(world, roofKeys) {
     if (selfObj && (selfObj.type === 'wood_door' || selfObj.type === 'stone_door') && selfObj.open) {
       return { enclosed: false, interiorKeys };
     }
-
     for (const [dx, dy] of dirs) {
       const nKey = `${gx + dx},${gy + dy}`;
       if (roofKeys.has(nKey)) continue;
-
       const nObj = objByTile.get(nKey);
       if (nObj && (nObj.type === 'wood_door' || nObj.type === 'stone_door')) {
         if (nObj.open) return { enclosed: false, interiorKeys };
-        interiorKeys.add(nKey);
-        boundaryCount++; walledCount++;
+        interiorKeys.add(nKey); boundaryCount++; walledCount++;
       } else if (nObj && (nObj.type === 'wood_wall' || nObj.type === 'stone_wall')) {
-        interiorKeys.add(nKey);
-        boundaryCount++; walledCount++;
+        interiorKeys.add(nKey); boundaryCount++; walledCount++;
       } else if (selfObj && isWallOrClosedDoor(selfObj)) {
         boundaryCount++; walledCount++;
       } else {
@@ -617,21 +590,17 @@ export function checkEnclosedIndoors(world, roofKeys) {
       }
     }
   }
-
   return { enclosed: boundaryCount > 0 && (walledCount / boundaryCount) >= 0.75, interiorKeys };
 }
 
 export function isBlocked(world, px, py, radius) {
   const checks = [
-    [px - radius, py - radius],
-    [px + radius, py - radius],
-    [px - radius, py + radius],
-    [px + radius, py + radius]
+    [px - radius, py - radius], [px + radius, py - radius],
+    [px - radius, py + radius], [px + radius, py + radius]
   ];
   for (const [cx, cy] of checks) {
     if (getTileAt(world, cx, cy) === 0) return true;
   }
-
   for (const obj of world.objects) {
     if (!obj.solid) continue;
     if (Math.abs(px - obj.x) > 48 || Math.abs(py - obj.y) > 48) continue;
@@ -640,8 +609,8 @@ export function isBlocked(world, px, py, radius) {
   return false;
 }
 
-// ==================== PATHFINDING & SIEGE ====================
-export function computeZombieFlowField(world, targetX, targetY, maxRadius = 22) {
+// ==================== PATHFINDING AVANCE (ZOMBIES & SQUELETTES) ====================
+export function computeZombieFlowField(world, targetX, targetY, maxRadius = 24) {
   const tgx = Math.floor(targetX / TILE_SIZE);
   const tgy = Math.floor(targetY / TILE_SIZE);
 
@@ -658,66 +627,52 @@ export function computeZombieFlowField(world, targetX, targetY, maxRadius = 22) 
   let head = 0;
 
   const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
-
   while (head < queue.length) {
     const [cx, cy, d] = queue[head++];
     if (d >= maxRadius) continue;
 
     for (const [dx, dy] of dirs) {
-      const nx = cx + dx;
-      const ny = cy + dy;
+      const nx = cx + dx; const ny = cy + dy;
       if (getTileAtGrid(world, nx, ny) === 0) continue;
-
       const nKey = `${nx},${ny}`;
       if (blockedTiles.has(nKey)) continue;
-
       if (dx !== 0 && dy !== 0) {
         if (
           getTileAtGrid(world, nx, cy) === 0 || getTileAtGrid(world, cx, ny) === 0 ||
           blockedTiles.has(`${nx},${cy}`) || blockedTiles.has(`${cx},${ny}`)
         ) continue;
       }
-
       const nd = d + ((dx !== 0 && dy !== 0) ? 1.414 : 1);
       const prev = distMap.get(nKey);
-      if (prev === undefined || nd < prev) {
-        distMap.set(nKey, nd);
-        queue.push([nx, ny, nd]);
-      }
+      if (prev === undefined || nd < prev) { distMap.set(nKey, nd); queue.push([nx, ny, nd]); }
     }
   }
-
   return { distMap, blockedTiles };
 }
 
-export function getFlowDirection(world, flowField, mobX, mobY, playerX, playerY) {
-  if (!flowField) return { reachable: true, angle: Math.atan2(playerY - mobY, playerX - mobX) };
+export function getFlowDirection(world, flowField, mobX, mobY, targetX, targetY) {
+  if (!flowField) return { reachable: true, angle: Math.atan2(targetY - mobY, targetX - mobX) };
 
   const mgx = Math.floor(mobX / TILE_SIZE);
   const mgy = Math.floor(mobY / TILE_SIZE);
-  const pgx = Math.floor(playerX / TILE_SIZE);
-  const pgy = Math.floor(playerY / TILE_SIZE);
-  if (mgx === pgx && mgy === pgy) return { reachable: true, angle: Math.atan2(playerY - mobY, playerX - mobX) };
+  const tgx = Math.floor(targetX / TILE_SIZE);
+  const tgy = Math.floor(targetY / TILE_SIZE);
+  if (mgx === tgx && mgy === tgy) return { reachable: true, angle: Math.atan2(targetY - mobY, targetX - mobX) };
 
   const { distMap, blockedTiles } = flowField;
-  let bestDist = Infinity;
-  let bestX = null;
-  let bestY = null;
+  let bestDist = Infinity; let bestX = null; let bestY = null;
 
   const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
   for (const [dx, dy] of dirs) {
-    const nx = mgx + dx;
-    const ny = mgy + dy;
+    const nx = mgx + dx; const ny = mgy + dy;
     const d = distMap.get(`${nx},${ny}`);
     if (d === undefined) continue;
-
     if (dx !== 0 && dy !== 0) {
       if (
         getTileAtGrid(world, nx, mgy) === 0 || getTileAtGrid(world, mgx, ny) === 0 ||
         blockedTiles.has(`${nx},${mgy}`) || blockedTiles.has(`${mgx},${ny}`)
       ) continue;
     }
-
     if (d < bestDist) {
       bestDist = d;
       bestX = nx * TILE_SIZE + TILE_SIZE / 2;
@@ -726,23 +681,92 @@ export function getFlowDirection(world, flowField, mobX, mobY, playerX, playerY)
   }
 
   if (bestX !== null) return { reachable: true, angle: Math.atan2(bestY - mobY, bestX - mobX) };
-  return { reachable: false, angle: Math.atan2(playerY - mobY, playerX - mobX) };
+  return { reachable: false, angle: Math.atan2(targetY - mobY, targetX - mobX) };
+}
+
+// Pathfinding A* / BFS dedie pour qu'un squelette contourne les murs et rejoigne le zombie cible sans jamais se bloquer
+export function computePathToPoint(world, startX, startY, goalX, goalY, maxRadius = 22) {
+  const sgx = Math.floor(startX / TILE_SIZE);
+  const sgy = Math.floor(startY / TILE_SIZE);
+  const ggx = Math.floor(goalX / TILE_SIZE);
+  const ggy = Math.floor(goalY / TILE_SIZE);
+  if (sgx === ggx && sgy === ggy) return [{ x: goalX, y: goalY }];
+
+  const blockedTiles = new Set();
+  for (const obj of world.objects) {
+    if (!obj.solid) continue;
+    if (Math.abs(obj.gx - sgx) > maxRadius + 3 || Math.abs(obj.gy - sgy) > maxRadius + 3) continue;
+    blockedTiles.add(`${obj.gx},${obj.gy}`);
+  }
+
+  const startKey = `${sgx},${sgy}`;
+  const goalKey = `${ggx},${ggy}`;
+  const open = [[sgx, sgy, 0]];
+  const cameFrom = new Map();
+  const gScore = new Map([[startKey, 0]]);
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+  let iterations = 0;
+
+  while (open.length > 0 && iterations < 550) {
+    iterations++;
+    // Prend le noeud avec le meilleur f = g + h
+    let bestIdx = 0;
+    let bestF = Infinity;
+    for (let i = 0; i < open.length; i++) {
+      const [ox, oy, og] = open[i];
+      const f = og + Math.hypot(ggx - ox, ggy - oy);
+      if (f < bestF) { bestF = f; bestIdx = i; }
+    }
+    const [cx, cy, cg] = open.splice(bestIdx, 1)[0];
+    const cKey = `${cx},${cy}`;
+    if (cKey === goalKey) {
+      const path = [];
+      let cur = goalKey;
+      while (cur && cur !== startKey) {
+        const [px, py] = cur.split(',').map(Number);
+        path.push({ x: px * TILE_SIZE + TILE_SIZE / 2, y: py * TILE_SIZE + TILE_SIZE / 2 });
+        cur = cameFrom.get(cur);
+      }
+      path.reverse();
+      return path;
+    }
+
+    if (cg > maxRadius) continue;
+
+    for (const [dx, dy] of dirs) {
+      const nx = cx + dx; const ny = cy + dy;
+      if (Math.abs(nx - sgx) > maxRadius || Math.abs(ny - sgy) > maxRadius) continue;
+      if (getTileAtGrid(world, nx, ny) === 0) continue;
+      const nKey = `${nx},${ny}`;
+      if (blockedTiles.has(nKey) && nKey !== goalKey) continue;
+      if (dx !== 0 && dy !== 0) {
+        if (
+          getTileAtGrid(world, nx, cy) === 0 || getTileAtGrid(world, cx, ny) === 0 ||
+          blockedTiles.has(`${nx},${cy}`) || blockedTiles.has(`${cx},${ny}`)
+        ) continue;
+      }
+      const ng = cg + ((dx !== 0 && dy !== 0) ? 1.414 : 1);
+      const prev = gScore.get(nKey);
+      if (prev === undefined || ng < prev) {
+        gScore.set(nKey, ng);
+        cameFrom.set(nKey, cKey);
+        open.push([nx, ny, ng]);
+      }
+    }
+  }
+  return null;
 }
 
 export function findSiegeTarget(world, mobX, mobY, playerX, playerY) {
-  let bestDoor = null;
-  let bestDoorScore = Infinity;
-  let bestWall = null;
-  let bestWallScore = Infinity;
+  let bestDoor = null; let bestDoorScore = Infinity;
+  let bestWall = null; let bestWallScore = Infinity;
 
   for (const obj of world.objects) {
     if (!isWallOrClosedDoor(obj)) continue;
     const distToPlayer = Math.hypot(obj.x - playerX, obj.y - playerY);
     if (distToPlayer > 360) continue;
-
     const distToMob = Math.hypot(obj.x - mobX, obj.y - mobY);
     const score = distToMob + distToPlayer * 0.45;
-
     if (obj.type === 'wood_door' || obj.type === 'stone_door') {
       if (score < bestDoorScore) { bestDoorScore = score; bestDoor = obj; }
     } else {
@@ -752,16 +776,18 @@ export function findSiegeTarget(world, mobX, mobY, playerX, playerY) {
   return bestDoor || bestWall;
 }
 
-export function findNearbyZombieForRaid(world, skelX, skelY, maxDist = 420) {
-  let best = null;
-  let bestDist = maxDist;
+// Selectionne le zombie le plus proche (priorite a ceux qui ne sont pas deja en chasse)
+export function findNearestZombieForRaid(world, skelX, skelY, maxDist = 560) {
+  let bestIdle = null; let bestIdleDist = maxDist;
+  let bestAny = null; let bestAnyDist = maxDist;
   for (const m of world.mobs) {
     if (m.mobType !== 'zombie' || m.spawnTimer > 0) continue;
     const d = Math.hypot(m.x - skelX, m.y - skelY);
-    const priority = m.aiState === 'chase' ? d + 180 : d;
-    if (d < maxDist && priority < bestDist) { bestDist = priority; best = m; }
+    if (d >= maxDist) continue;
+    if (m.aiState !== 'chase' && d < bestIdleDist) { bestIdleDist = d; bestIdle = m; }
+    if (d < bestAnyDist) { bestAnyDist = d; bestAny = m; }
   }
-  return best;
+  return bestIdle || bestAny;
 }
 
 export function spawnMobAroundPlayer(world, player) {
@@ -794,6 +820,9 @@ export function spawnMobAroundPlayer(world, player) {
         strafeDir: Math.random() < 0.5 ? 1 : -1,
         strafeTimer: 1.5,
         raidTargetId: null,
+        raidCommitted: false,
+        raidPath: null,
+        raidPathTimer: 0,
         loseAggroTimer: 0,
         stepDist: 0,
         hurtTimer: 0,

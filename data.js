@@ -1,9 +1,9 @@
-export const GAME_VERSION = '0.8';
+export const GAME_VERSION = '0.9';
 export const TILE_SIZE = 48;
 export const CHUNK_SIZE = 16;
 
 export const PLAYER_STRUCTURES = new Set([
-  'workbench', 'combiner', 'furnace', 'bed', 'campfire', 'bone_torch',
+  'workbench', 'combiner', 'furnace', 'chest', 'bed', 'campfire', 'bone_torch',
   'wood_wall', 'wood_door',
   'stone_wall', 'stone_door'
 ]);
@@ -16,7 +16,7 @@ export const ITEMS = {
   flint: { id: 'flint', name: 'Silex', type: 'resource', sortGroup: 4, maxStack: 64, color: '#485460', info: 'Pierre tranchante (30% sur les rochers).' },
   bone: { id: 'bone', name: 'Os', type: 'resource', sortGroup: 4, maxStack: 64, color: '#e8e0d0', info: 'Recolte sur les squelettes. Sert pour le Gourdin et le Combineur.' },
   wool: { id: 'wool', name: 'Laine', type: 'resource', sortGroup: 4, maxStack: 64, color: '#efeae1', info: 'Recoltee sur les moutons (50%). Requise pour fabriquer un Lit.' },
-  leather: { id: 'leather', name: 'Cuir', type: 'resource', sortGroup: 4, maxStack: 64, color: '#8c4f28', info: 'Recolte sur les vaches (50%). Sert pour le Gourdin et la Gourde Amelioree.' },
+  leather: { id: 'leather', name: 'Cuir', type: 'resource', sortGroup: 4, maxStack: 64, color: '#8c4f28', info: 'Recolte sur les vaches (50%). Sert pour le Gourdin et la Gourde en Cuir.' },
   arrow: { id: 'arrow', name: 'Fleches', type: 'ammo', sortGroup: 1, maxStack: 64, color: '#c49a6c', info: 'Munitions utilisees par l Arc.' },
 
   // Nourriture
@@ -31,12 +31,12 @@ export const ITEMS = {
   wood_pick: { id: 'wood_pick', name: 'Pioche Bois', type: 'tool', toolType: 'pick', sortGroup: 1, tier: 1, power: 24, cooldown: 0.32, maxStack: 1, slashColor: 'rgba(215, 165, 105, 0.7)', color: '#9c7853', info: 'Indispensable pour miner la pierre et le charbon. Recyclable au Four.' },
   wood_sword: { id: 'wood_sword', name: 'Epee Bois', type: 'tool', toolType: 'sword', sortGroup: 1, tier: 1, power: 22, cooldown: 0.28, maxStack: 1, slashColor: 'rgba(235, 195, 130, 0.8)', color: '#b5844e', info: 'Arme legere de debut de survie. Recyclable au Four.' },
 
-  // Outils & Armes - Tier Silex (Rapide)
+  // Outils & Armes - Tier Silex
   flint_axe: { id: 'flint_axe', name: 'Hache Silex', type: 'tool', toolType: 'axe', sortGroup: 1, tier: 2, power: 24, cooldown: 0.16, maxStack: 1, slashColor: 'rgba(255, 210, 120, 0.85)', color: '#576574', info: 'Meme puissance que le bois, mais coupe tres rapidement.' },
   flint_pick: { id: 'flint_pick', name: 'Pioche Silex', type: 'tool', toolType: 'pick', sortGroup: 1, tier: 2, power: 24, cooldown: 0.17, maxStack: 1, slashColor: 'rgba(255, 210, 120, 0.85)', color: '#576574', info: 'Meme puissance que le bois, mais mine tres rapidement.' },
   flint_dagger: { id: 'flint_dagger', name: 'Dague Silex', type: 'tool', toolType: 'dagger', sortGroup: 1, tier: 2, power: 16, bushPower: 25, cooldown: 0.13, maxStack: 1, slashColor: 'rgba(255, 210, 120, 0.9)', color: '#576574', info: 'Attaque ultra rapide + coupe les buissons a baies en un coup.' },
 
-  // Outils & Armes - Tier Pierre (Puissant)
+  // Outils & Armes - Tier Pierre
   stone_axe: { id: 'stone_axe', name: 'Hache Pierre', type: 'tool', toolType: 'axe', sortGroup: 1, tier: 2, power: 42, cooldown: 0.28, maxStack: 1, slashColor: 'rgba(205, 218, 230, 0.82)', color: '#95a5a6', info: 'Abat les arbres et Grands Arbres tres rapidement.' },
   stone_pick: { id: 'stone_pick', name: 'Pioche Pierre', type: 'tool', toolType: 'pick', sortGroup: 1, tier: 2, power: 42, cooldown: 0.30, maxStack: 1, slashColor: 'rgba(205, 218, 230, 0.82)', color: '#95a5a6', info: 'Mine la pierre et le charbon a grande vitesse.' },
   stone_sword: { id: 'stone_sword', name: 'Epee Pierre', type: 'tool', toolType: 'sword', sortGroup: 1, tier: 2, power: 40, cooldown: 0.28, maxStack: 1, slashColor: 'rgba(240, 245, 255, 0.9)', color: '#bdc3c7', info: 'Lame lourde tres efficace la nuit.' },
@@ -49,14 +49,15 @@ export const ITEMS = {
   torch: { id: 'torch', name: 'Torche', type: 'light', sortGroup: 2, maxStack: 16, color: '#f59833', info: 'Eclaire loin la nuit et enflamme les ennemis si vous les frappez.' },
   canteen_empty: { id: 'canteen_empty', name: 'Gourde Vide', type: 'canteen_empty', sortGroup: 2, maxStack: 1, color: '#9e6b40', info: 'Remplir pres de l eau (E ou Clic Droit).' },
   canteen_full: { id: 'canteen_full', name: 'Gourde Pleine', type: 'drink', sortGroup: 2, thirst: 55, nextItem: 'canteen_empty', maxStack: 1, color: '#3498db', info: 'Clic Droit ou C pour boire n importe ou.' },
-  big_canteen_0: { id: 'big_canteen_0', name: 'Gde Gourde 0/2', type: 'canteen_empty', fillItem: 'big_canteen_2', sortGroup: 2, maxStack: 1, color: '#784421', info: 'Gourde en cuir (2 doses). Remplir pres de l eau.' },
-  big_canteen_1: { id: 'big_canteen_1', name: 'Gde Gourde 1/2', type: 'drink', thirst: 55, nextItem: 'big_canteen_0', fillItem: 'big_canteen_2', sortGroup: 2, maxStack: 1, color: '#2980b9', info: 'Reste 1 dose d eau (remplissable pres de l eau).' },
-  big_canteen_2: { id: 'big_canteen_2', name: 'Gde Gourde 2/2', type: 'drink', thirst: 55, nextItem: 'big_canteen_1', sortGroup: 2, maxStack: 1, color: '#38a3f1', info: 'Gourde amelioree pleine (2 doses completes).' },
+  big_canteen_0: { id: 'big_canteen_0', name: 'Gourde Cuir 0/2', type: 'canteen_empty', fillItem: 'big_canteen_2', sortGroup: 2, maxStack: 1, color: '#784421', info: 'Gourde en Cuir (2 doses). Remplir pres de l eau.' },
+  big_canteen_1: { id: 'big_canteen_1', name: 'Gourde Cuir 1/2', type: 'drink', thirst: 55, nextItem: 'big_canteen_0', fillItem: 'big_canteen_2', sortGroup: 2, maxStack: 1, color: '#2980b9', info: 'Gourde en Cuir : reste 1 dose (remplissable pres de l eau).' },
+  big_canteen_2: { id: 'big_canteen_2', name: 'Gourde Cuir 2/2', type: 'drink', thirst: 55, nextItem: 'big_canteen_1', sortGroup: 2, maxStack: 1, color: '#38a3f1', info: 'Gourde en Cuir pleine (2 doses completes).' },
 
   // Constructions - Utilitaires
   workbench: { id: 'workbench', name: 'Etabli', type: 'placeable', layer: 'object', placeType: 'workbench', sortGroup: 3, maxStack: 8, color: '#9e6838', info: 'Ouvrez votre inventaire (Tab / I) a cote pour acceder aux recettes.' },
   combiner: { id: 'combiner', name: 'Combineur', type: 'placeable', layer: 'object', placeType: 'combiner', sortGroup: 3, maxStack: 4, color: '#6b5b95', info: 'Fusionne un outil/objet avec des materiaux (E a cote).' },
-  furnace: { id: 'furnace', name: 'Four', type: 'placeable', layer: 'object', placeType: 'furnace', sortGroup: 3, maxStack: 4, color: '#5c646b', info: 'Cuit vos viandes avec du Bois, Charbon ou vieux outils en bois (E).' },
+  furnace: { id: 'furnace', name: 'Four', type: 'placeable', layer: 'object', placeType: 'furnace', sortGroup: 3, maxStack: 4, color: '#5c646b', info: 'Cuit vos viandes en temps reel (E a cote).' },
+  chest: { id: 'chest', name: 'Coffre', type: 'placeable', layer: 'object', placeType: 'chest', sortGroup: 3, maxStack: 8, color: '#8f5a2b', info: 'Stocke jusqu a 18 piles d objets (ouvrir avec E).' },
   bed: { id: 'bed', name: 'Lit', type: 'placeable', layer: 'object', placeType: 'bed', sortGroup: 3, maxStack: 4, color: '#b83b32', info: 'Clic Droit (mains libres ou outil) pour definir le spawn.' },
   campfire: { id: 'campfire', name: 'Feu Camp', type: 'placeable', layer: 'object', placeType: 'campfire', sortGroup: 3, maxStack: 16, color: '#e67e22', info: 'Eclaire une large zone la nuit.' },
   bone_torch: { id: 'bone_torch', name: 'Torche Os', type: 'placeable', layer: 'object', placeType: 'bone_torch', sortGroup: 3, maxStack: 16, color: '#e8d7b7', info: 'Grande torche en bois ornee d os tranchants, plantable au sol.' },
@@ -80,7 +81,7 @@ export const RECIPES = [
   { output: 'wood_sword', amount: 1, station: 'hand', category: 'tools', cost: { wood: 3 }, desc: 'Arme legere pour se defendre au debut' },
 
   // Etabli - Outils & Armes
-  { output: 'club', amount: 1, station: 'workbench', category: 'tools', cost: { bone: 1, wood: 2, stone: 2, leather: 1 }, desc: 'Gourdin : met KO (etourdit) ennemis et animaux' },
+  { output: 'club', amount: 1, station: 'workbench', category: 'tools', cost: { bone: 2, wood: 4, stone: 4, leather: 3 }, desc: 'Gourdin : met KO (etourdit) ennemis et animaux' },
   { output: 'flint_axe', amount: 1, station: 'workbench', category: 'tools', cost: { wood: 2, flint: 2 }, desc: 'Puissance du bois mais cadence ultra rapide' },
   { output: 'flint_pick', amount: 1, station: 'workbench', category: 'tools', cost: { wood: 2, flint: 2 }, desc: 'Puissance du bois mais minage ultra rapide' },
   { output: 'flint_dagger', amount: 1, station: 'workbench', category: 'tools', cost: { wood: 1, flint: 2 }, desc: 'Attaque fulgurante + recolte rapide des baies' },
@@ -91,7 +92,8 @@ export const RECIPES = [
   { output: 'arrow', amount: 4, station: 'workbench', category: 'tools', cost: { wood: 2, stone: 1 }, desc: 'Lot de 4 fleches pour l Arc' },
 
   // Etabli - Survie & Stations
-  { output: 'furnace', amount: 1, station: 'workbench', category: 'build', cost: { stone: 8, wood: 4 }, desc: 'Four (E a cote) : cuit la viande avec Bois, Charbon ou vieux outils' },
+  { output: 'chest', amount: 1, station: 'workbench', category: 'build', cost: { wood: 6, stone: 2 }, desc: 'Coffre (E a cote) : 18 emplacements de stockage' },
+  { output: 'furnace', amount: 1, station: 'workbench', category: 'build', cost: { stone: 16, wood: 6, flint: 2 }, desc: 'Four (E a cote) : cuit vos viandes en temps reel' },
   { output: 'combiner', amount: 1, station: 'workbench', category: 'build', cost: { wood: 4, stone: 4 }, desc: 'Station de fusion (E a cote) pour ameliorer vos outils et objets' },
   { output: 'bed', amount: 1, station: 'workbench', category: 'survival', cost: { wood: 5, stone: 2, wool: 2 }, desc: 'Definit votre point de respawn (exige 2 Laines de mouton)' },
   { output: 'torch', amount: 1, station: 'workbench', category: 'survival', cost: { wood: 2, stone: 1 }, desc: 'Eclaire loin et enflamme les ennemis au contact' },
@@ -108,21 +110,31 @@ export const RECIPES = [
   { output: 'stone_floor', amount: 2, station: 'workbench', category: 'build', cost: { stone: 2 }, desc: 'Dallage en pierre (300 PV)' },
   { output: 'stone_roof', amount: 2, station: 'workbench', category: 'build', cost: { stone: 2 }, desc: 'Toit en pierre (300 PV)' },
 
-  // Combineur (fusion d'un outil/objet existant avec des materiaux)
+  // Combineur (recettes uniques, zero doublon)
   { output: 'bone_torch', amount: 1, station: 'combiner', category: 'survival', cost: { torch: 1, bone: 1 }, desc: 'Torche + Os : grande torche plantable au sol' },
-  { output: 'big_canteen_0', amount: 1, station: 'combiner', category: 'survival', cost: { canteen_empty: 1, leather: 2 }, desc: 'Gourde Vide + 2 Cuirs : Gourde Amelioree (2x capacite)' },
-  { output: 'big_canteen_1', amount: 1, station: 'combiner', category: 'survival', cost: { canteen_full: 1, leather: 2 }, desc: 'Gourde Pleine + 2 Cuirs : Gourde Amelioree (1/2 dose deja dedans)' }
+  {
+    output: 'big_canteen_0',
+    displayTitle: 'Gourde en Cuir',
+    amount: 1,
+    station: 'combiner',
+    category: 'survival',
+    anyCanteen: true,
+    cost: { leather: 4 },
+    desc: '1 Gourde (vide ou pleine) + 4 Cuirs : Gourde en Cuir (2x capacite)'
+  }
 ];
 
-export const FURNACE_FUELS = [
-  { id: 'wood', charges: 1, label: 'Bois (+1 cuisson)' },
-  { id: 'coal', charges: 2, label: 'Charbon (+2 cuissons)' },
-  { id: 'wood_axe', charges: 1, label: 'Recycler Hache Bois (+1)' },
-  { id: 'wood_pick', charges: 1, label: 'Recycler Pioche Bois (+1)' },
-  { id: 'wood_sword', charges: 1, label: 'Recycler Epee Bois (+1)' }
-];
+export const COOK_TIME_PER_ITEM = 5.0; // 5 secondes par viande
 
-export const FURNACE_COOKS = [
-  { input: 'mutton_raw', output: 'mutton_cooked', label: 'Cuire Viande de Mouton' },
-  { input: 'beef_raw', output: 'beef_cooked', label: 'Cuire Viande de Vache' }
-];
+export const FURNACE_FUEL_VALUES = {
+  wood: COOK_TIME_PER_ITEM * 1,       // 1 cuisson
+  coal: COOK_TIME_PER_ITEM * 2,       // 2 cuissons
+  wood_axe: COOK_TIME_PER_ITEM * 1,   // recyclage 1 cuisson
+  wood_pick: COOK_TIME_PER_ITEM * 1,
+  wood_sword: COOK_TIME_PER_ITEM * 1
+};
+
+export const FURNACE_COOK_MAP = {
+  mutton_raw: 'mutton_cooked',
+  beef_raw: 'beef_cooked'
+};

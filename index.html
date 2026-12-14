@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CINDER v0.8 - Survie 2D</title>
+  <title>CINDER v0.9 - Survie 2D</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -25,7 +25,7 @@
         <button id="btn-settings" class="menu-btn">PARAMETRES</button>
         <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
       </div>
-      <div class="menu-version">v0.8 &mdash; Wildlands &amp; Forge Update</div>
+      <div class="menu-version">v0.9 &mdash; Hearth &amp; Horizon Update</div>
     </div>
   </div>
 
@@ -81,72 +81,83 @@
       </div>
       <div class="modal-body changelog-content">
         <div class="log-entry">
+          <div class="log-ver">v0.9 &mdash; Hearth &amp; Horizon Update</div>
+          <ul>
+            <li>Refonte graphique &amp; immersion : lumieres chaudes realistes autour des feux/torches/fours, teinte doree a l'aube et au crepuscule, lucioles nocturnes, vent dans les arbres et ombres de nuages le jour.</li>
+            <li>Nouveau HUD Survie (style ARK) : jauges verticales sculptees avec niveau lumineux, valeurs en temps reel et alertes critiques.</li>
+            <li>Four en temps reel (style Minecraft / ARK) : 3 emplacements (Viande, Combustible, Sortie) avec barre de cuisson et flamme actives meme quand vous fermez le Four.</li>
+            <li>Coffre de stockage (Etabli, ouvert avec E) : 18 emplacements avec transfert rapide vers votre sac.</li>
+            <li>Pathfinding Squelettes &amp; Zombies ameliore : le squelette contourne vraiment les murs pour rejoindre le zombie le plus proche, et termine son raid meme si vous ouvrez la porte entre-temps.</li>
+            <li>Equilibrage &amp; Correctifs : Gourde en Cuir (doublon supprime au Combineur, craft plus exigeant), Gourdin &amp; Four plus durs a crafter, fuite realiste des troupeaux jusqu'a sortir de leur champ de vision.</li>
+          </ul>
+        </div>
+        <div class="log-entry">
           <div class="log-ver">v0.8 &mdash; Wildlands &amp; Forge Update</div>
           <ul>
-            <li>Monde infini par chunks : la carte se genere en direct devant vous a mesure que vous explorez, tout en conservant vos zones deja visitees.</li>
-            <li>Animaux sauvages : Moutons (par groupe de 2 : 1 male + 1 femelle, loot 100% Viande de Mouton + 50% Laine) et Vaches (par troupeau de 5, loot 100% Viande de Vache + 50% Cuir). Fuite coordonnee du troupeau a la vitesse du joueur.</li>
-            <li>Nouveau craft du Lit : exige desormais 2 Laines en plus du bois et de la pierre.</li>
-            <li>Minerai de Charbon (50% plus rare que la pierre) et Four (Etabli, ouvert avec E) : cuisez vos viandes avec du Bois (1 cuisson), du Charbon (2 cuissons) ou en recyclant vos vieux outils en bois.</li>
-            <li>Gourde Amelioree (Combineur : Gourde + 2 Cuirs) : stocke 2x plus d'eau.</li>
-            <li>Gourdin (Etabli : Os + Bois + Pierre + Cuir) : faibles degats mais met KO (etourdit) les animaux et ennemis pour les achever facilement.</li>
+            <li>Monde infini par chunks, Moutons (couple male/femelle) &amp; Vaches (troupeau de 5), Charbon, Four, Gourdin (KO), Gourde en Cuir et Lit exigeant 2 Laines.</li>
           </ul>
         </div>
         <div class="log-entry">
           <div class="log-ver">v0.7 &mdash; Flame &amp; Flint Update</div>
           <ul>
-            <li>Selecteur "Mes Survies" permanent + Base Plate (Test) auto-maj, maison close la nuit (zoom + mobs exterieurs invisibles), Torche enflammant les ennemis, refonte Torche en Os, Hache &amp; Pioche en Silex.</li>
+            <li>Selecteur "Mes Survies" permanent + Base Plate (Test) auto-maj, maison close la nuit, Torche enflammant les ennemis, refonte Torche en Os, Hache &amp; Pioche en Silex.</li>
           </ul>
         </div>
         <div class="log-entry">
           <div class="log-ver">v0.6 &mdash; Bone &amp; Bow Update</div>
           <ul>
-            <li>Squelettes (arc, strafe, raids avec zombies, loot Os / Arc / Fleches), sortie de terre, Arc &amp; Fleches, Torche, Combineur (E), Torche en Os, Grand Arbre (+5 Bois) et Etabli sur Tab/I.</li>
-          </ul>
-        </div>
-        <div class="log-entry">
-          <div class="log-ver">v0.5 &mdash; Stone Fortress Update</div>
-          <ul>
-            <li>Constructions en Pierre, IA Zombies errance + siege, inventaire agrandi avec categories, demontage (X), traces de pas dans le sable.</li>
+            <li>Squelettes, animation de sortie de terre, Arc &amp; Fleches, Torche, Combineur (E), Torche en Os, Grand Arbre (+5 Bois) et Etabli sur Tab/I.</li>
           </ul>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- HUD EN JEU -->
+  <!-- HUD EN JEU (NOUVEAU HUD SURVIE STYLE ARK) -->
   <div id="game-ui" class="hidden">
     <div id="hud-top">
-      <div class="stat-row" id="stat-hp">
-        <canvas class="stat-icon" data-icon="hp" width="22" height="22"></canvas>
-        <div class="stat-group">
-          <div class="bar-label">VIE</div>
-          <div class="bar-bg"><div id="hp-bar" class="bar-fill hp"></div></div>
+      <div class="vitals-dock">
+        <div class="vital-capsule hp-cap" id="stat-hp" title="Vie">
+          <div class="vital-glass">
+            <div id="hp-bar" class="vital-fill hp"></div>
+            <div class="vital-shine"></div>
+            <canvas class="vital-icon" data-icon="hp" width="22" height="22"></canvas>
+          </div>
+          <div class="vital-val" id="hp-val">100</div>
+          <div class="vital-lbl">VIE</div>
+        </div>
+
+        <div class="vital-capsule hunger-cap" id="stat-hunger" title="Faim">
+          <div class="vital-glass">
+            <div id="hunger-bar" class="vital-fill hunger"></div>
+            <div class="vital-shine"></div>
+            <canvas class="vital-icon" data-icon="hunger" width="22" height="22"></canvas>
+          </div>
+          <div class="vital-val" id="hunger-val">100</div>
+          <div class="vital-lbl">FAIM</div>
+        </div>
+
+        <div class="vital-capsule thirst-cap" id="stat-thirst" title="Soif">
+          <div class="vital-glass">
+            <div id="thirst-bar" class="vital-fill thirst"></div>
+            <div class="vital-shine"></div>
+            <canvas class="vital-icon" data-icon="thirst" width="22" height="22"></canvas>
+          </div>
+          <div class="vital-val" id="thirst-val">100</div>
+          <div class="vital-lbl">SOIF</div>
         </div>
       </div>
 
-      <div class="stat-row" id="stat-hunger">
-        <canvas class="stat-icon" data-icon="hunger" width="22" height="22"></canvas>
-        <div class="stat-group">
-          <div class="bar-label">FAIM</div>
-          <div class="bar-bg"><div id="hunger-bar" class="bar-fill hunger"></div></div>
+      <div class="hud-meta-col">
+        <div class="clock-wrap">
+          <canvas id="clock-canvas" width="28" height="28"></canvas>
+          <div id="day-info">Jour 1 &mdash; Jour</div>
+        </div>
+        <div class="hud-btn-row">
+          <button id="inv-toggle" class="hud-btn">Sac (Tab / I)</button>
+          <button id="pause-toggle" class="hud-btn secondary">Pause</button>
         </div>
       </div>
-
-      <div class="stat-row" id="stat-thirst">
-        <canvas class="stat-icon" data-icon="thirst" width="22" height="22"></canvas>
-        <div class="stat-group">
-          <div class="bar-label">SOIF</div>
-          <div class="bar-bg"><div id="thirst-bar" class="bar-fill thirst"></div></div>
-        </div>
-      </div>
-
-      <div class="clock-wrap">
-        <canvas id="clock-canvas" width="28" height="28"></canvas>
-        <div id="day-info">Jour 1 &mdash; Jour</div>
-      </div>
-
-      <button id="inv-toggle" class="hud-btn">Inventaire (Tab / I)</button>
-      <button id="pause-toggle" class="hud-btn secondary">Pause</button>
     </div>
 
     <!-- MINIMAP -->
@@ -158,7 +169,7 @@
     <div id="context-prompt" class="hidden"></div>
 
     <div id="controls-hint">
-      ZQSD : Bouger &bull; Clic Gauche : Taper / Tirer &bull; Clic Droit / C : Poser / Utiliser &bull; E : Four / Combineur / Porte / Eau &bull; X : Demonter &bull; Tab / I : Sac / Etabli
+      ZQSD : Bouger &bull; Clic Gauche : Taper / Tirer &bull; Clic Droit / C : Poser / Utiliser &bull; E : Coffre / Four / Combineur / Porte / Eau &bull; X : Demonter &bull; Tab / I : Sac / Etabli
     </div>
 
     <div id="hotbar"></div>
@@ -197,26 +208,69 @@
       </div>
     </div>
 
-    <!-- FOUR (CUISSON & RECYCLAGE) -->
+    <!-- FOUR EN TEMPS REEL (STYLE MINECRAFT / ARK) -->
     <div id="furnace-overlay" class="modal-overlay hidden">
       <div id="furnace-window">
         <div class="panel-header">
-          <span>FOUR &mdash; CUISSON &amp; RECYCLAGE</span>
+          <span>FOUR &mdash; CUISSON EN TEMPS REEL</span>
           <button id="furnace-close" class="close-btn">X</button>
         </div>
-        <div class="furnace-fuel-banner">
-          <div>
-            <div class="section-label" style="margin-bottom: 2px;">CHARGES DE FEU DISPONIBLES</div>
-            <div class="furnace-fuel-sub">1 Bois = 1 cuisson &bull; 1 Charbon = 2 cuissons &bull; Outils en bois recyclables</div>
+
+        <div class="furnace-stage">
+          <div class="furnace-left-slots">
+            <div class="f-slot-wrap">
+              <div class="f-slot-label">A CUIRE</div>
+              <div id="furnace-input-slot" class="slot furnace-slot"></div>
+            </div>
+
+            <div class="furnace-flame-wrap">
+              <div class="flame-bar-bg">
+                <div id="furnace-flame-fill" class="flame-bar-fill"></div>
+              </div>
+              <span id="furnace-status-txt" class="furnace-status-txt">Eteint</span>
+            </div>
+
+            <div class="f-slot-wrap">
+              <div class="f-slot-label">COMBUSTIBLE</div>
+              <div id="furnace-fuel-slot" class="slot furnace-slot"></div>
+            </div>
           </div>
-          <div id="furnace-charges" class="furnace-charges-pill">0</div>
+
+          <div class="furnace-progress-wrap">
+            <div class="cook-arrow-bg">
+              <div id="furnace-cook-fill" class="cook-arrow-fill"></div>
+            </div>
+            <div class="cook-hint">5s / viande</div>
+          </div>
+
+          <div class="f-slot-wrap">
+            <div class="f-slot-label">VIANDE CUITE</div>
+            <div id="furnace-output-slot" class="slot furnace-slot output-slot"></div>
+          </div>
         </div>
 
-        <div class="section-label" style="margin-top: 12px;">ALIMENTER LE FOUR (COMBUSTIBLES &amp; RECYCLAGE)</div>
-        <div id="furnace-fuel-list" class="furnace-list"></div>
+        <div class="section-label" style="margin-top: 14px;">VOTRE INVENTAIRE <span class="hint-inline">(Cliquez sur une viande crue ou un combustible pour l inserer)</span></div>
+        <div id="furnace-player-grid" class="inv-grid"></div>
+      </div>
+    </div>
 
-        <div class="section-label" style="margin-top: 14px;">CUIRE LA VIANDE (1 CHARGE PAR VIANDE)</div>
-        <div id="furnace-cook-list" class="furnace-list"></div>
+    <!-- COFFRE DE STOCKAGE (18 SLOTS) -->
+    <div id="chest-overlay" class="modal-overlay hidden">
+      <div id="chest-window">
+        <div class="panel-header">
+          <span>COFFRE DE STOCKAGE</span>
+          <button id="chest-close" class="close-btn">X</button>
+        </div>
+        <div class="chest-columns">
+          <div class="chest-col">
+            <div class="section-label">CONTENU DU COFFRE <span class="hint-inline">(Clic : deplacer &bull; Shift+Clic : transfert)</span></div>
+            <div id="chest-grid" class="inv-grid"></div>
+          </div>
+          <div class="chest-col">
+            <div class="section-label">VOTRE SAC &amp; BARRE RAPIDE</div>
+            <div id="chest-player-grid" class="inv-grid"></div>
+          </div>
+        </div>
       </div>
     </div>
 

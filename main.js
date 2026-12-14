@@ -1,14 +1,14 @@
 import {
   GAME_VERSION, TILE_SIZE, ITEMS, RECIPES,
-  PLAYER_STRUCTURES, FURNACE_FUELS, FURNACE_COOKS
+  PLAYER_STRUCTURES, COOK_TIME_PER_ITEM, FURNACE_FUEL_VALUES, FURNACE_COOK_MAP
 } from './data.js';
 import {
   createWorld, createBasePlateWorld, migrateLegacyTilesToChunks, ensureChunksAround,
   makeObject, createCorpse, syncNextObjId, getTileAt, getTileAtGrid,
   isBlocked, isNearWater, findNearestWorkbench, findNearestInteractable,
   findBedAtPoint, hasWallBetween, getConnectedRoofKeys, checkEnclosedIndoors,
-  computeZombieFlowField, getFlowDirection, findSiegeTarget,
-  findNearbyZombieForRaid, spawnMobAroundPlayer
+  computeZombieFlowField, getFlowDirection, computePathToPoint, findSiegeTarget,
+  findNearestZombieForRaid, spawnMobAroundPlayer
 } from './world.js';
 import { drawItemSprite, drawHudIcon, drawDayNightClock, drawLogoEmblem } from './sprites.js';
 import { playSfx, isSoundEnabled, setSoundEnabled } from './audio.js';
@@ -42,6 +42,9 @@ const statThirst = document.getElementById('stat-thirst');
 const hpBar = document.getElementById('hp-bar');
 const hungerBar = document.getElementById('hunger-bar');
 const thirstBar = document.getElementById('thirst-bar');
+const hpValEl = document.getElementById('hp-val');
+const hungerValEl = document.getElementById('hunger-val');
+const thirstValEl = document.getElementById('thirst-val');
 const clockCanvas = document.getElementById('clock-canvas');
 const dayInfo = document.getElementById('day-info');
 const minimapWrap = document.getElementById('minimap-wrap');
@@ -59,9 +62,17 @@ const invHotbarGrid = document.getElementById('inv-hotbar-grid');
 const craftList = document.getElementById('craft-list');
 
 const furnaceOverlay = document.getElementById('furnace-overlay');
-const furnaceChargesEl = document.getElementById('furnace-charges');
-const furnaceFuelListEl = document.getElementById('furnace-fuel-list');
-const furnaceCookListEl = document.getElementById('furnace-cook-list');
+const furnaceInputSlotEl = document.getElementById('furnace-input-slot');
+const furnaceFuelSlotEl = document.getElementById('furnace-fuel-slot');
+const furnaceOutputSlotEl = document.getElementById('furnace-output-slot');
+const furnaceFlameFillEl = document.getElementById('furnace-flame-fill');
+const furnaceCookFillEl = document.getElementById('furnace-cook-fill');
+const furnaceStatusTxtEl = document.getElementById('furnace-status-txt');
+const furnacePlayerGridEl = document.getElementById('furnace-player-grid');
+
+const chestOverlay = document.getElementById('chest-overlay');
+const chestGridEl = document.getElementById('chest-grid');
+const chestPlayerGridEl = document.getElementById('chest-player-grid');
 
 const corpseOverlay = document.getElementById('corpse-overlay');
 const corpseGrid = document.getElementById('corpse-grid');
@@ -79,8 +90,10 @@ let invOpen = false;
 let invStation = 'hand';
 let craftCategory = 'all';
 let pickedSlotIndex = null;
+let chestPicked = null; // { zone: 'chest' | 'player', index: number }
 let activeCorpse = null;
 let activeFurnace = null;
+let activeChest = null;
 let showMinimap = true;
 
 let currentSurvivalId = null;
@@ -93,6 +106,7 @@ let emberTimer = 0;
 let pathTimer = 0;
 let autosaveTimer = 0;
 let minimapTimer = 0;
+let furnaceUiTimer = 0;
 let zombieFlowField = null;
 let activeRoofKeys = new Set();
 let roofAlpha = 1;
@@ -102,6 +116,7 @@ let enclosedAlpha = 0;
 const BASE_ZOOM = 1.48;
 const INDOOR_ZOOM = 1.70;
 const INDOOR_NIGHT_ZOOM = 1.94;
+const ANIMAL_VISION_RANGE = 345;
 
 const keys = {};
 const mouse = { x: 0, y: 0, down: false };
@@ -113,7 +128,7 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
-document.querySelectorAll('.stat-icon').forEach(el => {
+document.querySelectorAll('.vital-icon').forEach(el => {
   drawHudIcon(el, el.dataset.icon);
 });
 
@@ -128,14 +143,12 @@ function screenToWorld(sx, sy) {
 function createBasePlateRecord() {
   const bpWorld = createBasePlateWorld();
   const slots = Array(24).fill(null);
-  // Hotbar prete pour tester v0.8
   slots[0] = { id: 'stone_sword', count: 1 };
   slots[1] = { id: 'club', count: 1 };
   slots[2] = { id: 'flint_axe', count: 1 };
   slots[3] = { id: 'flint_pick', count: 1 };
   slots[4] = { id: 'bow', count: 1 };
   slots[5] = { id: 'torch', count: 4 };
-  // Sac de test
   slots[6] = { id: 'arrow', count: 32 };
   slots[7] = { id: 'big_canteen_2', count: 1 };
   slots[8] = { id: 'mutton_raw', count: 6 };
@@ -160,31 +173,16 @@ function createBasePlateRecord() {
     timeOfDay: 0.08,
     isDead: false,
     player: {
-      x: bpWorld.spawnX,
-      y: bpWorld.spawnY,
-      hp: 100,
-      hunger: 100,
-      thirst: 100,
-      slots,
-      selectedSlot: 1,
-      spawnX: bpWorld.spawnX,
-      spawnY: bpWorld.spawnY,
-      spawnBedId: bpWorld.spawnBedId
+      x: bpWorld.spawnX, y: bpWorld.spawnY,
+      hp: 100, hunger: 100, thirst: 100,
+      slots, selectedSlot: 1,
+      spawnX: bpWorld.spawnX, spawnY: bpWorld.spawnY, spawnBedId: bpWorld.spawnBedId
     },
     world: {
-      seed: bpWorld.seed,
-      profileIndex: bpWorld.profileIndex,
-      profileName: bpWorld.profileName,
-      isBasePlate: true,
-      spawnX: bpWorld.spawnX,
-      spawnY: bpWorld.spawnY,
-      chunks: bpWorld.chunks,
-      floors: bpWorld.floors,
-      roofs: bpWorld.roofs,
-      objects: bpWorld.objects,
-      animals: bpWorld.animals,
-      corpses: [],
-      mobs: []
+      seed: bpWorld.seed, profileIndex: bpWorld.profileIndex, profileName: bpWorld.profileName,
+      isBasePlate: true, spawnX: bpWorld.spawnX, spawnY: bpWorld.spawnY,
+      chunks: bpWorld.chunks, floors: bpWorld.floors, roofs: bpWorld.roofs,
+      objects: bpWorld.objects, animals: bpWorld.animals, corpses: [], mobs: []
     }
   };
 }
@@ -199,35 +197,15 @@ function createNewSurvivalRecord(name) {
     isBasePlate: false,
     version: GAME_VERSION,
     updatedAt: Date.now(),
-    dayCount: 1,
-    timeOfDay: 0.08,
-    isDead: false,
+    dayCount: 1, timeOfDay: 0.08, isDead: false,
     player: {
-      x: w.spawnX,
-      y: w.spawnY,
-      hp: 100,
-      hunger: 100,
-      thirst: 100,
-      slots,
-      selectedSlot: 0,
-      spawnX: w.spawnX,
-      spawnY: w.spawnY,
-      spawnBedId: null
+      x: w.spawnX, y: w.spawnY, hp: 100, hunger: 100, thirst: 100,
+      slots, selectedSlot: 0, spawnX: w.spawnX, spawnY: w.spawnY, spawnBedId: null
     },
     world: {
-      seed: w.seed,
-      profileIndex: w.profileIndex,
-      profileName: w.profileName,
-      isBasePlate: false,
-      spawnX: w.spawnX,
-      spawnY: w.spawnY,
-      chunks: w.chunks,
-      floors: {},
-      roofs: {},
-      objects: w.objects,
-      animals: w.animals,
-      corpses: [],
-      mobs: []
+      seed: w.seed, profileIndex: w.profileIndex, profileName: w.profileName,
+      isBasePlate: false, spawnX: w.spawnX, spawnY: w.spawnY,
+      chunks: w.chunks, floors: {}, roofs: {}, objects: w.objects, animals: w.animals, corpses: [], mobs: []
     }
   };
 }
@@ -250,14 +228,9 @@ function readSurvivalsDB() {
         db.survivals.push({
           id: 'surv_migrated_v06_' + Date.now(),
           name: 'Survie importee (v0.6)',
-          isBasePlate: false,
-          version: GAME_VERSION,
-          updatedAt: Date.now(),
-          dayCount: leg.dayCount || 1,
-          timeOfDay: leg.timeOfDay ?? 0.08,
-          isDead: Boolean(leg.isDead),
-          player: leg.player,
-          world: leg.world
+          isBasePlate: false, version: GAME_VERSION, updatedAt: Date.now(),
+          dayCount: leg.dayCount || 1, timeOfDay: leg.timeOfDay ?? 0.08, isDead: Boolean(leg.isDead),
+          player: leg.player, world: leg.world
         });
       }
       localStorage.removeItem(LEGACY_V06_KEY);
@@ -276,7 +249,6 @@ function readSurvivalsDB() {
     db.survivals.unshift(bp);
     writeSurvivalsDB(db);
   }
-
   return db;
 }
 
@@ -289,46 +261,22 @@ function saveCurrentSurvival(showFeedback = false) {
   const db = readSurvivalsDB();
   const idx = db.survivals.findIndex(s => s.id === currentSurvivalId);
   const record = {
-    id: currentSurvivalId,
-    name: currentSurvivalName,
-    isBasePlate: isCurrentBasePlate,
-    version: GAME_VERSION,
-    updatedAt: Date.now(),
-    dayCount,
-    timeOfDay,
-    isDead,
+    id: currentSurvivalId, name: currentSurvivalName, isBasePlate: isCurrentBasePlate,
+    version: GAME_VERSION, updatedAt: Date.now(), dayCount, timeOfDay, isDead,
     player: {
-      x: player.x,
-      y: player.y,
-      hp: player.hp,
-      hunger: player.hunger,
-      thirst: player.thirst,
-      slots: player.slots,
-      selectedSlot: player.selectedSlot,
-      spawnX: player.spawnX,
-      spawnY: player.spawnY,
-      spawnBedId: player.spawnBedId
+      x: player.x, y: player.y, hp: player.hp, hunger: player.hunger, thirst: player.thirst,
+      slots: player.slots, selectedSlot: player.selectedSlot,
+      spawnX: player.spawnX, spawnY: player.spawnY, spawnBedId: player.spawnBedId
     },
     world: {
-      seed: world.seed,
-      profileIndex: world.profileIndex ?? 0,
-      profileName: world.profileName,
-      isBasePlate: isCurrentBasePlate,
-      spawnX: world.spawnX,
-      spawnY: world.spawnY,
-      chunks: world.chunks,
-      floors: world.floors,
-      roofs: world.roofs,
-      objects: world.objects,
-      animals: world.animals,
-      corpses: world.corpses,
-      mobs: world.mobs
+      seed: world.seed, profileIndex: world.profileIndex ?? 0, profileName: world.profileName,
+      isBasePlate: isCurrentBasePlate, spawnX: world.spawnX, spawnY: world.spawnY,
+      chunks: world.chunks, floors: world.floors, roofs: world.roofs,
+      objects: world.objects, animals: world.animals, corpses: world.corpses, mobs: world.mobs
     }
   };
-
   if (idx !== -1) db.survivals[idx] = record;
   else db.survivals.push(record);
-
   writeSurvivalsDB(db);
   if (showFeedback) addFloatingText(player.x, player.y - 28, 'Survie sauvegardee', '#72e69b');
 }
@@ -340,60 +288,48 @@ function launchSurvivalRecord(rec) {
 
   const migratedWorld = migrateLegacyTilesToChunks(rec.world);
 
+  // Mise a niveau des fours et coffres existants
+  for (const obj of (migratedWorld.objects || [])) {
+    if (obj.type === 'furnace') {
+      if (obj.input === undefined) obj.input = null;
+      if (obj.fuel === undefined) obj.fuel = null;
+      if (obj.output === undefined) obj.output = null;
+      if (obj.burnRemaining === undefined) obj.burnRemaining = (obj.fuelCharges || 0) * COOK_TIME_PER_ITEM;
+      if (obj.burnMax === undefined) obj.burnMax = Math.max(COOK_TIME_PER_ITEM, obj.burnRemaining);
+      if (obj.cookProgress === undefined) obj.cookProgress = 0;
+    }
+    if (obj.type === 'chest' && !Array.isArray(obj.items)) {
+      obj.items = Array(18).fill(null);
+    }
+  }
+
   const upgradedMobs = (migratedWorld.mobs || []).map(m => ({
-    burnTimer: 0,
-    burnTickTimer: 0,
-    stunTimer: 0,
-    spawnTimer: 0,
-    spawnDuration: 1.15,
-    ...m
+    burnTimer: 0, burnTickTimer: 0, stunTimer: 0, spawnTimer: 0, spawnDuration: 1.15,
+    raidCommitted: false, raidPath: null, raidPathTimer: 0, ...m
   }));
 
   const upgradedAnimals = (migratedWorld.animals || []).map(a => ({
-    burnTimer: 0,
-    burnTickTimer: 0,
-    stunTimer: 0,
-    ...a
+    burnTimer: 0, burnTickTimer: 0, stunTimer: 0, ...a
   }));
 
   world = {
     ...migratedWorld,
-    mobs: upgradedMobs,
-    animals: upgradedAnimals,
-    projectiles: [],
-    footprints: [],
-    particles: [],
-    slashes: [],
-    floatingTexts: []
+    mobs: upgradedMobs, animals: upgradedAnimals,
+    projectiles: [], footprints: [], particles: [], slashes: [], floatingTexts: []
   };
   syncNextObjId(world.objects, world.corpses, world.animals, world.mobs);
 
   player = {
-    x: rec.player.x,
-    y: rec.player.y,
-    speed: 175,
-    radius: 14,
-    angle: 0,
-    hp: rec.player.hp ?? 100,
-    maxHp: 100,
-    hunger: rec.player.hunger ?? 100,
-    maxHunger: 100,
-    thirst: rec.player.thirst ?? 100,
-    maxThirst: 100,
-    swingTimer: 0,
-    attackCooldown: 0,
-    hurtTimer: 0,
-    stepDist: 0,
-    stepSide: 1,
+    x: rec.player.x, y: rec.player.y, speed: 175, radius: 14, angle: 0,
+    hp: rec.player.hp ?? 100, maxHp: 100,
+    hunger: rec.player.hunger ?? 100, maxHunger: 100,
+    thirst: rec.player.thirst ?? 100, maxThirst: 100,
+    swingTimer: 0, attackCooldown: 0, hurtTimer: 0, stepDist: 0, stepSide: 1,
     slots: rec.player.slots || Array(24).fill(null),
     selectedSlot: rec.player.selectedSlot || 0,
-    spawnX: rec.player.spawnX ?? world.spawnX,
-    spawnY: rec.player.spawnY ?? world.spawnY,
+    spawnX: rec.player.spawnX ?? world.spawnX, spawnY: rec.player.spawnY ?? world.spawnY,
     spawnBedId: rec.player.spawnBedId ?? null,
-    get heldItemId() {
-      const s = this.slots[this.selectedSlot];
-      return s ? s.id : null;
-    }
+    get heldItemId() { const s = this.slots[this.selectedSlot]; return s ? s.id : null; }
   };
 
   ensureChunksAround(world, player.x, player.y, 2);
@@ -402,17 +338,10 @@ function launchSurvivalRecord(rec) {
   dayCount = rec.dayCount || 1;
   timeOfDay = rec.timeOfDay ?? 0.08;
   isDead = Boolean(rec.isDead);
-  spawnTimer = 2;
-  screenShake = 0;
-  paused = false;
-  invOpen = false;
-  activeCorpse = null;
-  activeFurnace = null;
-  pickedSlotIndex = null;
-  activeRoofKeys = new Set();
-  roofAlpha = 1;
-  interiorKeys = new Set();
-  enclosedAlpha = 0;
+  spawnTimer = 2; screenShake = 0; paused = false;
+  invOpen = false; activeCorpse = null; activeFurnace = null; activeChest = null;
+  pickedSlotIndex = null; chestPicked = null;
+  activeRoofKeys = new Set(); roofAlpha = 1; interiorKeys = new Set(); enclosedAlpha = 0;
   zombieFlowField = null;
 
   mode = 'playing';
@@ -424,6 +353,7 @@ function launchSurvivalRecord(rec) {
   pauseOverlay.classList.add('hidden');
   invOverlay.classList.add('hidden');
   furnaceOverlay.classList.add('hidden');
+  chestOverlay.classList.add('hidden');
   corpseOverlay.classList.add('hidden');
   lowHpVignette.classList.add('hidden');
   gameUI.classList.remove('hidden');
@@ -434,7 +364,6 @@ function launchSurvivalRecord(rec) {
   } else {
     gameoverScreen.classList.add('hidden');
   }
-
   refreshInventoryUI();
 }
 
@@ -448,18 +377,12 @@ function renderSurvivalsModal() {
 
     const info = document.createElement('div');
     info.className = 'survival-info';
-
     const badge = rec.isBasePlate
       ? `<span class="survival-badge">AUTO v${GAME_VERSION}</span>`
       : `<span class="survival-badge" style="background:#382a20;border-color:#6b4e38;color:#d4c3b2;">v${rec.version || GAME_VERSION}</span>`;
-
-    const profile = rec.world?.profileName || 'Survie';
     info.innerHTML = `
-      <div class="survival-title-row">
-        <strong>${rec.name}</strong>
-        ${badge}
-      </div>
-      <div class="survival-meta">Jour ${rec.dayCount || 1} &bull; ${profile}</div>
+      <div class="survival-title-row"><strong>${rec.name}</strong>${badge}</div>
+      <div class="survival-meta">Jour ${rec.dayCount || 1} &bull; ${rec.world?.profileName || 'Survie'}</div>
     `;
     card.appendChild(info);
 
@@ -467,15 +390,13 @@ function renderSurvivalsModal() {
     actions.className = 'survival-actions';
 
     const playBtn = document.createElement('button');
-    playBtn.className = 'hud-btn';
-    playBtn.textContent = 'JOUER';
+    playBtn.className = 'hud-btn'; playBtn.textContent = 'JOUER';
     playBtn.onclick = () => launchSurvivalRecord(rec);
     actions.appendChild(playBtn);
 
     if (rec.isBasePlate) {
       const resetBtn = document.createElement('button');
-      resetBtn.className = 'hud-btn secondary';
-      resetBtn.textContent = 'REINITIALISER';
+      resetBtn.className = 'hud-btn secondary'; resetBtn.textContent = 'REINITIALISER';
       resetBtn.onclick = () => {
         const fresh = createBasePlateRecord();
         const curDb = readSurvivalsDB();
@@ -488,15 +409,12 @@ function renderSurvivalsModal() {
       actions.appendChild(resetBtn);
     } else {
       const expBtn = document.createElement('button');
-      expBtn.className = 'hud-btn secondary';
-      expBtn.textContent = 'EXPORTER';
+      expBtn.className = 'hud-btn secondary'; expBtn.textContent = 'EXPORTER';
       expBtn.onclick = () => exportSurvivalRecord(rec);
       actions.appendChild(expBtn);
 
       const delBtn = document.createElement('button');
-      delBtn.className = 'hud-btn danger';
-      delBtn.textContent = 'X';
-      delBtn.title = 'Supprimer cette survie';
+      delBtn.className = 'hud-btn danger'; delBtn.textContent = 'X';
       delBtn.onclick = () => {
         const curDb = readSurvivalsDB();
         curDb.survivals = curDb.survivals.filter(s => s.id !== rec.id);
@@ -515,22 +433,17 @@ function exportSurvivalRecord(rec) {
   const blob = new Blob([JSON.stringify(rec)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  const safeName = (rec.name || 'survie').toLowerCase().replace(/[^a-z0-9_-]+/g, '_');
   a.href = url;
-  a.download = `cinder-${safeName}.json`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+  a.download = `cinder-${(rec.name || 'survie').toLowerCase().replace(/[^a-z0-9_-]+/g, '_')}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
   URL.revokeObjectURL(url);
 }
 
 function createAndLaunchNewSurvival() {
   const db = readSurvivalsDB();
   const userCount = db.survivals.filter(s => !s.isBasePlate).length;
-  const typed = newSurvivalNameInput.value.trim();
-  const name = typed || `Survie #${userCount + 1}`;
+  const name = newSurvivalNameInput.value.trim() || `Survie #${userCount + 1}`;
   newSurvivalNameInput.value = '';
-
   const rec = createNewSurvivalRecord(name);
   db.survivals.push(rec);
   writeSurvivalsDB(db);
@@ -545,8 +458,7 @@ function handleImportFile(file) {
       const rec = JSON.parse(reader.result);
       if (!rec || !rec.world || !rec.player) return;
       rec.id = 'surv_imp_' + Date.now();
-      rec.isBasePlate = false;
-      rec.version = GAME_VERSION;
+      rec.isBasePlate = false; rec.version = GAME_VERSION;
       rec.name = (rec.name || 'Survie importee').slice(0, 26);
       const db = readSurvivalsDB();
       db.survivals.push(rec);
@@ -557,7 +469,7 @@ function handleImportFile(file) {
   reader.readAsText(file);
 }
 
-// ==================== MENU BACKGROUND & RESPAWN ====================
+// ==================== MENU & RESPAWN ====================
 function initMenuPreviewWorld() {
   world = createWorld();
   player = {
@@ -571,70 +483,54 @@ function initMenuPreviewWorld() {
 
 function returnToMenu() {
   if (mode === 'playing') saveCurrentSurvival();
-  mode = 'menu';
-  paused = false;
-  invOpen = false;
-  activeCorpse = null;
-  activeFurnace = null;
-  pickedSlotIndex = null;
-  hideTooltip();
+  mode = 'menu'; paused = false;
+  closeAllModals();
   gameUI.classList.add('hidden');
   gameoverScreen.classList.add('hidden');
-  invOverlay.classList.add('hidden');
-  furnaceOverlay.classList.add('hidden');
-  corpseOverlay.classList.add('hidden');
   pauseOverlay.classList.add('hidden');
   lowHpVignette.classList.add('hidden');
   mainMenu.classList.remove('hidden');
 }
 
+function closeAllModals() {
+  invOpen = false; activeCorpse = null; activeFurnace = null; activeChest = null;
+  pickedSlotIndex = null; chestPicked = null;
+  hideTooltip();
+  invOverlay.classList.add('hidden');
+  furnaceOverlay.classList.add('hidden');
+  chestOverlay.classList.add('hidden');
+  corpseOverlay.classList.add('hidden');
+}
+
 function resetCurrentSurvival() {
   const db = readSurvivalsDB();
-  const fresh = isCurrentBasePlate
-    ? createBasePlateRecord()
-    : createNewSurvivalRecord(currentSurvivalName || 'Survie');
+  const fresh = isCurrentBasePlate ? createBasePlateRecord() : createNewSurvivalRecord(currentSurvivalName || 'Survie');
   if (!isCurrentBasePlate) fresh.id = currentSurvivalId;
-
   const idx = db.survivals.findIndex(s => s.id === fresh.id);
-  if (idx !== -1) db.survivals[idx] = fresh;
-  else db.survivals.push(fresh);
+  if (idx !== -1) db.survivals[idx] = fresh; else db.survivals.push(fresh);
   writeSurvivalsDB(db);
   launchSurvivalRecord(fresh);
 }
 
 function respawnInWorld() {
   if (!isDead) return;
-  let rx = player.spawnX;
-  let ry = player.spawnY;
-
+  let rx = player.spawnX; let ry = player.spawnY;
   if (player.spawnBedId) {
     const bed = world.objects.find(o => o.id === player.spawnBedId);
     if (bed) { rx = bed.x; ry = bed.y; }
-    else {
-      player.spawnBedId = null;
-      rx = world.spawnX; ry = world.spawnY;
-      player.spawnX = rx; player.spawnY = ry;
-    }
+    else { player.spawnBedId = null; rx = world.spawnX; ry = world.spawnY; player.spawnX = rx; player.spawnY = ry; }
   }
-
   player.x = rx; player.y = ry;
-  player.hp = player.maxHp;
-  player.hunger = 80;
-  player.thirst = 80;
-  player.hurtTimer = 0;
-  player.slots = Array(24).fill(null);
-  player.selectedSlot = 0;
+  player.hp = player.maxHp; player.hunger = 80; player.thirst = 80;
+  player.hurtTimer = 0; player.slots = Array(24).fill(null); player.selectedSlot = 0;
   isDead = false;
 
   for (const mob of world.mobs) {
     if (Math.hypot(mob.x - rx, mob.y - ry) < 160) {
       const a = Math.atan2(mob.y - ry, mob.x - rx);
-      mob.x = rx + Math.cos(a) * 200;
-      mob.y = ry + Math.sin(a) * 200;
-      mob.aiState = 'wander';
+      mob.x = rx + Math.cos(a) * 200; mob.y = ry + Math.sin(a) * 200; mob.aiState = 'wander';
     }
   }
-
   gameoverScreen.classList.add('hidden');
   lowHpVignette.classList.add('hidden');
   refreshInventoryUI();
@@ -642,21 +538,13 @@ function respawnInWorld() {
   saveCurrentSurvival();
 }
 
-// ==================== PAUSE & PARAMETRES ====================
 function togglePause() {
   if (mode !== 'playing' || isDead) return;
-  if (invOpen) { closeInventory(); return; }
-  if (activeFurnace) { closeFurnaceModal(); return; }
-  if (activeCorpse) { closeCorpseModal(); return; }
+  if (invOpen || activeFurnace || activeChest || activeCorpse) { closeAllModals(); refreshInventoryUI(); return; }
   paused = !paused;
-  mouse.down = false;
-  hideTooltip();
-  if (paused) {
-    saveCurrentSurvival();
-    pauseOverlay.classList.remove('hidden');
-  } else {
-    pauseOverlay.classList.add('hidden');
-  }
+  mouse.down = false; hideTooltip();
+  if (paused) { saveCurrentSurvival(); pauseOverlay.classList.remove('hidden'); }
+  else { pauseOverlay.classList.add('hidden'); }
 }
 
 function updateSettingsUI() {
@@ -671,7 +559,6 @@ function updateSettingsUI() {
 function showTooltip(itemId, x, y) {
   const item = ITEMS[itemId];
   if (!item) return;
-
   let statsHtml = '';
   if (item.type === 'tool') {
     const speedTxt = item.cooldown <= 0.18 ? 'Tres rapide' : item.cooldown <= 0.28 ? 'Rapide' : 'Normale';
@@ -683,65 +570,57 @@ function showTooltip(itemId, x, y) {
   } else if (item.hp) {
     statsHtml += `<div class="tt-stat">Resistance : ${item.hp} PV</div>`;
   }
-
-  tooltipEl.innerHTML = `
-    <div class="tt-title">${item.name}</div>
-    ${statsHtml}
-    ${item.info ? `<div class="tt-note">${item.info}</div>` : ''}
-  `;
+  tooltipEl.innerHTML = `<div class="tt-title">${item.name}</div>${statsHtml}${item.info ? `<div class="tt-note">${item.info}</div>` : ''}`;
   tooltipEl.classList.remove('hidden');
 
   const pad = 14;
-  let tx = x + pad;
-  let ty = y + pad;
+  let tx = x + pad; let ty = y + pad;
   const rect = tooltipEl.getBoundingClientRect();
   if (tx + rect.width > window.innerWidth - 10) tx = x - rect.width - pad;
   if (ty + rect.height > window.innerHeight - 10) ty = y - rect.height - pad;
-  tooltipEl.style.left = `${tx}px`;
-  tooltipEl.style.top = `${ty}px`;
+  tooltipEl.style.left = `${tx}px`; tooltipEl.style.top = `${ty}px`;
 }
-
 function hideTooltip() { tooltipEl.classList.add('hidden'); }
 
-// ==================== INVENTAIRE, TRI & FOUR ====================
+// ==================== INVENTAIRE & HELPER SLOTS ====================
 function countItem(id) {
   let total = 0;
   for (const s of player.slots) if (s && s.id === id) total += s.count;
   return total;
 }
 
-function addItem(id, amount) {
+function addItemToArray(arr, id, amount) {
   const item = ITEMS[id];
   if (!item) return 0;
   let remaining = amount;
   const maxStack = item.maxStack || 64;
 
   if (maxStack > 1) {
-    for (let i = 0; i < player.slots.length && remaining > 0; i++) {
-      const s = player.slots[i];
+    for (let i = 0; i < arr.length && remaining > 0; i++) {
+      const s = arr[i];
       if (s && s.id === id && s.count < maxStack) {
         const add = Math.min(remaining, maxStack - s.count);
-        s.count += add;
-        remaining -= add;
+        s.count += add; remaining -= add;
       }
     }
   }
-
-  for (let i = 0; i < player.slots.length && remaining > 0; i++) {
-    if (!player.slots[i]) {
+  for (let i = 0; i < arr.length && remaining > 0; i++) {
+    if (!arr[i]) {
       const add = Math.min(remaining, maxStack);
-      player.slots[i] = { id, count: add };
-      remaining -= add;
+      arr[i] = { id, count: add }; remaining -= add;
     }
   }
-
-  refreshInventoryUI();
   return amount - remaining;
+}
+
+function addItem(id, amount) {
+  const added = addItemToArray(player.slots, id, amount);
+  refreshInventoryUI();
+  return added;
 }
 
 function consumeItem(id, amount, preferredSlot = -1) {
   let remaining = amount;
-
   if (preferredSlot >= 0) {
     const s = player.slots[preferredSlot];
     if (s && s.id === id) {
@@ -750,7 +629,6 @@ function consumeItem(id, amount, preferredSlot = -1) {
       if (s.count <= 0) player.slots[preferredSlot] = null;
     }
   }
-
   for (let i = 0; i < player.slots.length && remaining > 0; i++) {
     const s = player.slots[i];
     if (s && s.id === id) {
@@ -759,8 +637,33 @@ function consumeItem(id, amount, preferredSlot = -1) {
       if (s.count <= 0) player.slots[i] = null;
     }
   }
-
   refreshInventoryUI();
+}
+
+function renderSlotContent(slotEl, data, iconSize = 36) {
+  slotEl.innerHTML = '';
+  if (!data || !ITEMS[data.id]) {
+    slotEl.onmouseenter = null; slotEl.onmousemove = null; slotEl.onmouseleave = null;
+    return;
+  }
+  const item = ITEMS[data.id];
+  const iconCanvas = document.createElement('canvas');
+  iconCanvas.width = iconSize; iconCanvas.height = iconSize; iconCanvas.className = 'slot-sprite';
+  drawItemSprite(iconCanvas.getContext('2d'), data.id, iconSize);
+  slotEl.appendChild(iconCanvas);
+
+  const name = document.createElement('div');
+  name.className = 'slot-name'; name.textContent = item.name;
+  slotEl.appendChild(name);
+
+  if (data.count > 1 || (item.maxStack || 64) > 1) {
+    const count = document.createElement('span');
+    count.className = 'slot-count'; count.textContent = data.count;
+    slotEl.appendChild(count);
+  }
+  slotEl.onmouseenter = e => showTooltip(data.id, e.clientX, e.clientY);
+  slotEl.onmousemove = e => showTooltip(data.id, e.clientX, e.clientY);
+  slotEl.onmouseleave = hideTooltip;
 }
 
 function sortBackpack() {
@@ -780,17 +683,14 @@ function sortBackpack() {
     }
     while (rem > 0) {
       const take = Math.min(rem, maxStack);
-      bagItems.push({ id: s.id, count: take });
-      rem -= take;
+      bagItems.push({ id: s.id, count: take }); rem -= take;
     }
   }
-
   bagItems.sort((a, b) => {
     const ia = ITEMS[a.id]; const ib = ITEMS[b.id];
     if (ia.sortGroup !== ib.sortGroup) return ia.sortGroup - ib.sortGroup;
     return ia.name.localeCompare(ib.name);
   });
-
   for (let i = 6; i < 24; i++) player.slots[i] = bagItems[i - 6] || null;
   pickedSlotIndex = null;
   playSfx('place');
@@ -799,17 +699,10 @@ function sortBackpack() {
 
 function openInventory(station = 'hand') {
   if (paused || isDead) return;
-  closeCorpseModal();
-  closeFurnaceModal();
-  invOpen = true;
-  invStation = station;
-  craftCategory = 'all';
-  pickedSlotIndex = null;
-  mouse.down = false;
+  closeAllModals();
+  invOpen = true; invStation = station; craftCategory = 'all'; mouse.down = false;
 
-  document.querySelectorAll('.craft-tab').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.cat === 'all');
-  });
+  document.querySelectorAll('.craft-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.cat === 'all'));
 
   if (station === 'combiner') {
     invTitle.textContent = 'COMBINEUR & INVENTAIRE';
@@ -824,179 +717,310 @@ function openInventory(station = 'hand') {
     craftSectionTitle.textContent = 'CRAFT A MAIN NUE (APPROCHEZ UN ETABLI POUR PLUS)';
     craftTabsEl.classList.remove('hidden');
   }
-
   invOverlay.classList.remove('hidden');
   refreshInventoryUI();
 }
 
 function closeInventory() {
-  invOpen = false;
-  pickedSlotIndex = null;
-  hideTooltip();
+  invOpen = false; pickedSlotIndex = null; hideTooltip();
   invOverlay.classList.add('hidden');
   refreshInventoryUI();
 }
 
+// ==================== FOUR EN TEMPS REEL (STYLE MINECRAFT / ARK) ====================
 function openFurnaceModal(furnace) {
   if (paused || isDead) return;
-  closeInventory();
-  closeCorpseModal();
+  closeAllModals();
   activeFurnace = furnace;
-  if (activeFurnace.fuelCharges === undefined) activeFurnace.fuelCharges = 0;
   mouse.down = false;
   furnaceOverlay.classList.remove('hidden');
   renderFurnaceUI();
 }
 
 function closeFurnaceModal() {
-  activeFurnace = null;
-  hideTooltip();
+  activeFurnace = null; hideTooltip();
   furnaceOverlay.classList.add('hidden');
+  refreshInventoryUI();
+}
+
+function updateFurnaceProgressBars() {
+  if (!activeFurnace) return;
+  const f = activeFurnace;
+  const flamePct = f.burnMax > 0 ? Math.min(100, (f.burnRemaining / f.burnMax) * 100) : 0;
+  const cookPct = Math.min(100, (f.cookProgress / COOK_TIME_PER_ITEM) * 100);
+  furnaceFlameFillEl.style.width = `${flamePct}%`;
+  furnaceCookFillEl.style.width = `${cookPct}%`;
+  furnaceStatusTxtEl.textContent = f.burnRemaining > 0 ? `Allume (${Math.ceil(f.burnRemaining)}s)` : 'Eteint';
 }
 
 function renderFurnaceUI() {
   if (!activeFurnace) return;
-  const charges = activeFurnace.fuelCharges || 0;
-  furnaceChargesEl.textContent = charges;
+  const f = activeFurnace;
 
-  furnaceFuelListEl.innerHTML = '';
-  for (const f of FURNACE_FUELS) {
-    const have = countItem(f.id);
-    const isTool = f.id.startsWith('wood_');
-    if (isTool && have <= 0) continue; // N'affiche les vieux outils en bois que si tu en possedes
+  renderSlotContent(furnaceInputSlotEl, f.input, 38);
+  renderSlotContent(furnaceFuelSlotEl, f.fuel, 38);
+  renderSlotContent(furnaceOutputSlotEl, f.output, 38);
+  updateFurnaceProgressBars();
 
-    const card = document.createElement('div');
-    card.className = 'recipe-card ' + (have > 0 ? 'craftable' : 'locked');
+  furnaceInputSlotEl.onclick = () => {
+    if (!f.input) return;
+    const added = addItem(f.input.id, f.input.count);
+    if (added > 0) {
+      f.input.count -= added;
+      if (f.input.count <= 0) { f.input = null; f.cookProgress = 0; }
+      playSfx('place'); renderFurnaceUI(); saveCurrentSurvival();
+    }
+  };
+  furnaceFuelSlotEl.onclick = () => {
+    if (!f.fuel) return;
+    const added = addItem(f.fuel.id, f.fuel.count);
+    if (added > 0) {
+      f.fuel.count -= added;
+      if (f.fuel.count <= 0) f.fuel = null;
+      playSfx('place'); renderFurnaceUI(); saveCurrentSurvival();
+    }
+  };
+  furnaceOutputSlotEl.onclick = () => {
+    if (!f.output) return;
+    const added = addItem(f.output.id, f.output.count);
+    if (added > 0) {
+      f.output.count -= added;
+      if (f.output.count <= 0) f.output = null;
+      playSfx('craft'); renderFurnaceUI(); saveCurrentSurvival();
+    }
+  };
 
-    const icon = document.createElement('canvas');
-    icon.width = 36; icon.height = 36; icon.className = 'recipe-icon';
-    drawItemSprite(icon.getContext('2d'), f.id, 36);
-    card.appendChild(icon);
+  furnacePlayerGridEl.innerHTML = '';
+  for (let i = 0; i < 24; i++) {
+    const slot = document.createElement('div');
+    slot.className = 'slot';
+    const data = player.slots[i];
+    if (data) {
+      renderSlotContent(slot, data, 34);
+      const isCookable = Boolean(FURNACE_COOK_MAP[data.id]);
+      const isFuel = Boolean(FURNACE_FUEL_VALUES[data.id]);
+      if (!isCookable && !isFuel) slot.style.opacity = '0.42';
 
-    const body = document.createElement('div');
-    body.className = 'recipe-body';
-    body.innerHTML = `
-      <div class="recipe-head"><strong>${f.label}</strong></div>
-      <div class="recipe-desc">En stock : ${have}</div>
-    `;
-    card.appendChild(body);
-
-    const tag = document.createElement('div');
-    tag.className = 'craft-tag';
-    tag.textContent = `+${f.charges} FEU`;
-    card.appendChild(tag);
-
-    if (have > 0) {
-      card.onclick = () => {
-        consumeItem(f.id, 1);
-        activeFurnace.fuelCharges = (activeFurnace.fuelCharges || 0) + f.charges;
-        playSfx('fire');
-        addParticles(activeFurnace.x, activeFurnace.y, '#ff9f43', 8, true);
-        renderFurnaceUI();
-        saveCurrentSurvival();
+      slot.onclick = e => {
+        if (isCookable) {
+          const amount = e.shiftKey ? data.count : 1;
+          if (!f.input) {
+            f.input = { id: data.id, count: amount };
+            consumeItem(data.id, amount, i);
+            playSfx('place'); renderFurnaceUI(); saveCurrentSurvival();
+          } else if (f.input.id === data.id) {
+            const maxStack = ITEMS[data.id].maxStack || 32;
+            const take = Math.min(amount, maxStack - f.input.count);
+            if (take > 0) {
+              f.input.count += take;
+              consumeItem(data.id, take, i);
+              playSfx('place'); renderFurnaceUI(); saveCurrentSurvival();
+            }
+          }
+        } else if (isFuel) {
+          const amount = e.shiftKey ? data.count : 1;
+          if (!f.fuel) {
+            f.fuel = { id: data.id, count: amount };
+            consumeItem(data.id, amount, i);
+            playSfx('fire'); renderFurnaceUI(); saveCurrentSurvival();
+          } else if (f.fuel.id === data.id) {
+            const maxStack = ITEMS[data.id].maxStack || 64;
+            const take = Math.min(amount, maxStack - f.fuel.count);
+            if (take > 0) {
+              f.fuel.count += take;
+              consumeItem(data.id, take, i);
+              playSfx('fire'); renderFurnaceUI(); saveCurrentSurvival();
+            }
+          }
+        }
       };
     }
-    furnaceFuelListEl.appendChild(card);
-  }
-
-  furnaceCookListEl.innerHTML = '';
-  for (const c of FURNACE_COOKS) {
-    const haveRaw = countItem(c.input);
-    const canCook = haveRaw > 0 && charges > 0;
-    const outItem = ITEMS[c.output];
-
-    const card = document.createElement('div');
-    card.className = 'recipe-card ' + (canCook ? 'craftable' : 'locked');
-
-    const icon = document.createElement('canvas');
-    icon.width = 40; icon.height = 40; icon.className = 'recipe-icon';
-    drawItemSprite(icon.getContext('2d'), c.output, 40);
-    card.appendChild(icon);
-
-    const body = document.createElement('div');
-    body.className = 'recipe-body';
-    body.innerHTML = `
-      <div class="recipe-head"><strong>${outItem.name}</strong></div>
-      <div class="recipe-desc">${c.label} (+${outItem.hunger} Faim, +${outItem.heal} Vie) &bull; Cru en sac : ${haveRaw}</div>
-    `;
-    card.appendChild(body);
-
-    const tag = document.createElement('div');
-    tag.className = 'craft-tag';
-    tag.textContent = 'CUIRE';
-    card.appendChild(tag);
-
-    if (canCook) {
-      card.onclick = () => {
-        consumeItem(c.input, 1);
-        activeFurnace.fuelCharges -= 1;
-        addItem(c.output, 1);
-        playSfx('cook');
-        addParticles(activeFurnace.x, activeFurnace.y - 4, '#ffd166', 10, true);
-        addFloatingText(player.x, player.y - 24, `+1 ${outItem.name}`, '#f5c378');
-        renderFurnaceUI();
-        saveCurrentSurvival();
-      };
-    }
-    furnaceCookListEl.appendChild(card);
+    furnacePlayerGridEl.appendChild(slot);
   }
 }
 
+function tickAllFurnaces(dt) {
+  let uiDirty = false;
+  for (const obj of world.objects) {
+    if (obj.type !== 'furnace') continue;
+
+    const canCookInput = obj.input && FURNACE_COOK_MAP[obj.input.id];
+    const targetOutId = canCookInput ? FURNACE_COOK_MAP[obj.input.id] : null;
+    const outputHasSpace = !targetOutId ? false : (!obj.output || (obj.output.id === targetOutId && obj.output.count < (ITEMS[targetOutId].maxStack || 32)));
+
+    if (obj.burnRemaining > 0) {
+      obj.burnRemaining = Math.max(0, obj.burnRemaining - dt);
+    }
+
+    // Consomme 1 combustible automatiquement si besoin de cuire
+    if (obj.burnRemaining <= 0 && canCookInput && outputHasSpace && obj.fuel && FURNACE_FUEL_VALUES[obj.fuel.id]) {
+      const fuelTime = FURNACE_FUEL_VALUES[obj.fuel.id];
+      obj.burnRemaining = fuelTime;
+      obj.burnMax = fuelTime;
+      obj.fuel.count -= 1;
+      if (obj.fuel.count <= 0) obj.fuel = null;
+      if (activeFurnace === obj) uiDirty = true;
+    }
+
+    if (obj.burnRemaining > 0 && canCookInput && outputHasSpace) {
+      obj.cookProgress = (obj.cookProgress || 0) + dt;
+      if (obj.cookProgress >= COOK_TIME_PER_ITEM) {
+        obj.cookProgress -= COOK_TIME_PER_ITEM;
+        obj.input.count -= 1;
+        if (obj.input.count <= 0) obj.input = null;
+
+        if (!obj.output) obj.output = { id: targetOutId, count: 1 };
+        else obj.output.count += 1;
+
+        if (Math.hypot(obj.x - player.x, obj.y - player.y) < 350) playSfx('cook');
+        addParticles(obj.x, obj.y - 6, '#ffd166', 6, true);
+        if (activeFurnace === obj) uiDirty = true;
+      }
+    } else if (!canCookInput || !outputHasSpace) {
+      obj.cookProgress = 0;
+    }
+  }
+
+  if (activeFurnace) {
+    if (uiDirty) renderFurnaceUI();
+    else {
+      furnaceUiTimer -= dt;
+      if (furnaceUiTimer <= 0) { updateFurnaceProgressBars(); furnaceUiTimer = 0.08; }
+    }
+  }
+}
+
+// ==================== COFFRE DE STOCKAGE (18 SLOTS) ====================
+function openChestModal(chest) {
+  if (paused || isDead) return;
+  closeAllModals();
+  activeChest = chest;
+  if (!Array.isArray(activeChest.items)) activeChest.items = Array(18).fill(null);
+  chestPicked = null;
+  mouse.down = false;
+  playSfx('chest');
+  chestOverlay.classList.remove('hidden');
+  renderChestUI();
+}
+
+function closeChestModal() {
+  activeChest = null; chestPicked = null; hideTooltip();
+  chestOverlay.classList.add('hidden');
+  refreshInventoryUI();
+}
+
+function handleChestSlotClick(zone, index, isShift) {
+  if (!activeChest) return;
+  const srcArr = zone === 'chest' ? activeChest.items : player.slots;
+  const dstArr = zone === 'chest' ? player.slots : activeChest.items;
+
+  if (isShift) {
+    const src = srcArr[index];
+    if (!src) return;
+    const moved = addItemToArray(dstArr, src.id, src.count);
+    if (moved > 0) {
+      src.count -= moved;
+      if (src.count <= 0) srcArr[index] = null;
+      playSfx('place');
+    } else {
+      playSfx('denied');
+    }
+    chestPicked = null;
+    renderChestUI();
+    refreshInventoryUI();
+    saveCurrentSurvival();
+    return;
+  }
+
+  if (!chestPicked) {
+    if (srcArr[index]) { chestPicked = { zone, index }; renderChestUI(); }
+    return;
+  }
+  if (chestPicked.zone === zone && chestPicked.index === index) {
+    chestPicked = null; renderChestUI(); return;
+  }
+
+  const fromArr = chestPicked.zone === 'chest' ? activeChest.items : player.slots;
+  const from = fromArr[chestPicked.index];
+  const to = srcArr[index];
+
+  if (from && to && from.id === to.id) {
+    const maxStack = ITEMS[from.id].maxStack || 64;
+    if (maxStack > 1 && to.count < maxStack) {
+      const move = Math.min(from.count, maxStack - to.count);
+      to.count += move; from.count -= move;
+      if (from.count <= 0) fromArr[chestPicked.index] = null;
+      chestPicked = null; playSfx('place'); renderChestUI(); refreshInventoryUI(); saveCurrentSurvival();
+      return;
+    }
+  }
+
+  srcArr[index] = from;
+  fromArr[chestPicked.index] = to;
+  chestPicked = null;
+  playSfx('place');
+  renderChestUI();
+  refreshInventoryUI();
+  saveCurrentSurvival();
+}
+
+function renderChestUI() {
+  if (!activeChest) return;
+  chestGridEl.innerHTML = '';
+  for (let i = 0; i < 18; i++) {
+    const slot = document.createElement('div');
+    slot.className = 'slot';
+    if (chestPicked && chestPicked.zone === 'chest' && chestPicked.index === i) slot.classList.add('picked');
+    renderSlotContent(slot, activeChest.items[i], 36);
+    slot.onclick = e => handleChestSlotClick('chest', i, e.shiftKey);
+    chestGridEl.appendChild(slot);
+  }
+
+  chestPlayerGridEl.innerHTML = '';
+  for (let i = 0; i < 24; i++) {
+    const slot = document.createElement('div');
+    slot.className = 'slot';
+    if (chestPicked && chestPicked.zone === 'player' && chestPicked.index === i) slot.classList.add('picked');
+    renderSlotContent(slot, player.slots[i], 36);
+    if (i < 6) {
+      const keyLabel = document.createElement('span');
+      keyLabel.className = 'slot-key'; keyLabel.textContent = i + 1;
+      slot.appendChild(keyLabel);
+    }
+    slot.onclick = e => handleChestSlotClick('player', i, e.shiftKey);
+    chestPlayerGridEl.appendChild(slot);
+  }
+}
+
+// ==================== CADAVRE ====================
 function openCorpseModal(corpse) {
   if (paused || isDead) return;
-  closeInventory();
-  closeFurnaceModal();
-  activeCorpse = corpse;
-  mouse.down = false;
+  closeAllModals();
+  activeCorpse = corpse; mouse.down = false;
   corpseOverlay.classList.remove('hidden');
   renderCorpseUI();
 }
 
 function closeCorpseModal() {
-  activeCorpse = null;
-  hideTooltip();
+  activeCorpse = null; hideTooltip();
   corpseOverlay.classList.add('hidden');
 }
 
 function renderCorpseUI() {
   if (!activeCorpse) return;
   corpseGrid.innerHTML = '';
-
   for (let i = 0; i < 18; i++) {
     const slot = document.createElement('div');
     slot.className = 'slot';
     const data = activeCorpse.items[i];
-
     if (data && ITEMS[data.id]) {
-      const item = ITEMS[data.id];
-      const iconCanvas = document.createElement('canvas');
-      iconCanvas.width = 34; iconCanvas.height = 34; iconCanvas.className = 'slot-sprite';
-      drawItemSprite(iconCanvas.getContext('2d'), data.id, 34);
-      slot.appendChild(iconCanvas);
-
-      const name = document.createElement('div');
-      name.className = 'slot-name';
-      name.textContent = item.name;
-      slot.appendChild(name);
-
-      if (data.count > 1 || (item.maxStack || 64) > 1) {
-        const count = document.createElement('span');
-        count.className = 'slot-count';
-        count.textContent = data.count;
-        slot.appendChild(count);
-      }
-
-      slot.onmouseenter = e => showTooltip(data.id, e.clientX, e.clientY);
-      slot.onmousemove = e => showTooltip(data.id, e.clientX, e.clientY);
-      slot.onmouseleave = hideTooltip;
-
+      renderSlotContent(slot, data, 34);
       slot.onclick = () => {
         const added = addItem(data.id, data.count);
         if (added > 0) {
           data.count -= added;
           if (data.count <= 0) activeCorpse.items.splice(i, 1);
-          playSfx('place');
-          checkCorpseEmpty();
+          playSfx('place'); checkCorpseEmpty();
         } else {
           playSfx('denied');
           addFloatingText(player.x, player.y - 24, 'Inventaire plein', '#ff7675');
@@ -1014,17 +1038,12 @@ function takeAllFromCorpse() {
     const data = activeCorpse.items[i];
     const added = addItem(data.id, data.count);
     if (added > 0) {
-      tookAny = true;
-      data.count -= added;
+      tookAny = true; data.count -= added;
       if (data.count <= 0) activeCorpse.items.splice(i, 1);
     }
   }
-  if (tookAny) {
-    playSfx('craft');
-    addFloatingText(player.x, player.y - 26, 'Equipement recupere', '#72e69b');
-  } else {
-    playSfx('denied');
-  }
+  if (tookAny) { playSfx('craft'); addFloatingText(player.x, player.y - 26, 'Equipement recupere', '#72e69b'); }
+  else { playSfx('denied'); }
   checkCorpseEmpty();
 }
 
@@ -1033,22 +1052,18 @@ function checkCorpseEmpty() {
   if (activeCorpse.items.length === 0) {
     const idx = world.corpses.indexOf(activeCorpse);
     if (idx !== -1) world.corpses.splice(idx, 1);
-    closeCorpseModal();
-    saveCurrentSurvival();
-  } else {
-    renderCorpseUI();
-  }
+    closeCorpseModal(); saveCurrentSurvival();
+  } else { renderCorpseUI(); }
 }
 
+// ==================== GRILLE INVENTAIRE & CRAFT ====================
 function handleSlotClick(index, isShift) {
   if (isShift) {
     const src = player.slots[index];
     if (!src) return;
     const isHotbar = index < 6;
-    const start = isHotbar ? 6 : 0;
-    const end = isHotbar ? 24 : 6;
+    const start = isHotbar ? 6 : 0; const end = isHotbar ? 24 : 6;
     const maxStack = ITEMS[src.id].maxStack || 64;
-
     if (maxStack > 1) {
       for (let i = start; i < end && src.count > 0; i++) {
         const dst = player.slots[i];
@@ -1060,16 +1075,11 @@ function handleSlotClick(index, isShift) {
     }
     if (src.count > 0) {
       for (let i = start; i < end; i++) {
-        if (!player.slots[i]) {
-          player.slots[i] = { id: src.id, count: src.count };
-          src.count = 0; break;
-        }
+        if (!player.slots[i]) { player.slots[i] = { id: src.id, count: src.count }; src.count = 0; break; }
       }
     }
     if (src.count <= 0) player.slots[index] = null;
-    pickedSlotIndex = null;
-    refreshInventoryUI();
-    return;
+    pickedSlotIndex = null; refreshInventoryUI(); return;
   }
 
   if (pickedSlotIndex === null) {
@@ -1089,11 +1099,8 @@ function handleSlotClick(index, isShift) {
       pickedSlotIndex = null; refreshInventoryUI(); return;
     }
   }
-
-  player.slots[index] = from;
-  player.slots[pickedSlotIndex] = to;
-  pickedSlotIndex = null;
-  refreshInventoryUI();
+  player.slots[index] = from; player.slots[pickedSlotIndex] = to;
+  pickedSlotIndex = null; refreshInventoryUI();
 }
 
 function buildSlotElement(index, isHudHotbar = false) {
@@ -1102,39 +1109,13 @@ function buildSlotElement(index, isHudHotbar = false) {
   if (isHudHotbar && index === player.selectedSlot) slot.classList.add('active');
   if (!isHudHotbar && index === pickedSlotIndex) slot.classList.add('picked');
 
+  renderSlotContent(slot, player.slots[index], isHudHotbar ? 32 : 36);
+
   if (index < 6) {
     const keyLabel = document.createElement('span');
-    keyLabel.className = 'slot-key';
-    keyLabel.textContent = index + 1;
+    keyLabel.className = 'slot-key'; keyLabel.textContent = index + 1;
     slot.appendChild(keyLabel);
   }
-
-  const data = player.slots[index];
-  if (data && ITEMS[data.id]) {
-    const item = ITEMS[data.id];
-    const iconSize = isHudHotbar ? 32 : 36;
-    const iconCanvas = document.createElement('canvas');
-    iconCanvas.width = iconSize; iconCanvas.height = iconSize; iconCanvas.className = 'slot-sprite';
-    drawItemSprite(iconCanvas.getContext('2d'), data.id, iconSize);
-    slot.appendChild(iconCanvas);
-
-    const name = document.createElement('div');
-    name.className = 'slot-name';
-    name.textContent = item.name;
-    slot.appendChild(name);
-
-    if (data.count > 1 || (item.maxStack || 64) > 1) {
-      const count = document.createElement('span');
-      count.className = 'slot-count';
-      count.textContent = data.count;
-      slot.appendChild(count);
-    }
-
-    slot.onmouseenter = e => showTooltip(data.id, e.clientX, e.clientY);
-    slot.onmousemove = e => showTooltip(data.id, e.clientX, e.clientY);
-    slot.onmouseleave = hideTooltip;
-  }
-
   slot.onclick = e => {
     if (isHudHotbar) { player.selectedSlot = index; refreshInventoryUI(); }
     else { handleSlotClick(index, e.shiftKey); }
@@ -1166,15 +1147,15 @@ function refreshInventoryUI() {
   });
 
   visibleRecipes.sort((a, b) => {
-    if (invStation === 'workbench' && a.station !== b.station) {
-      return a.station === 'workbench' ? -1 : 1;
-    }
+    if (invStation === 'workbench' && a.station !== b.station) return a.station === 'workbench' ? -1 : 1;
     return 0;
   });
 
   for (const r of visibleRecipes) {
     const outItem = ITEMS[r.output];
-    const canCraft = Object.entries(r.cost).every(([k, v]) => countItem(k) >= v);
+    const haveCanteenTotal = countItem('canteen_empty') + countItem('canteen_full');
+    const canCraftCanteen = !r.anyCanteen || haveCanteenTotal >= 1;
+    const canCraft = canCraftCanteen && Object.entries(r.cost).every(([k, v]) => countItem(k) >= v);
 
     const card = document.createElement('div');
     card.className = 'recipe-card ' + (canCraft ? 'craftable' : 'locked');
@@ -1186,21 +1167,34 @@ function refreshInventoryUI() {
 
     const body = document.createElement('div');
     body.className = 'recipe-body';
-    const titleText = r.amount > 1 ? `${outItem.name} x${r.amount}` : outItem.name;
+    const baseName = r.displayTitle || outItem.name;
+    const titleText = r.amount > 1 ? `${baseName} x${r.amount}` : baseName;
     body.innerHTML = `<div class="recipe-head"><strong>${titleText}</strong></div><div class="recipe-desc">${r.desc}</div>`;
 
     const costsWrap = document.createElement('div');
     costsWrap.className = 'recipe-costs';
+
+    if (r.anyCanteen) {
+      const pill = document.createElement('span');
+      pill.className = 'cost-pill ' + (haveCanteenTotal >= 1 ? 'ok' : 'miss');
+      const mini = document.createElement('canvas');
+      mini.width = 16; mini.height = 16;
+      drawItemSprite(mini.getContext('2d'), 'canteen_empty', 16);
+      pill.appendChild(mini);
+      const txt = document.createElement('span');
+      txt.textContent = `${haveCanteenTotal}/1`;
+      pill.appendChild(txt);
+      costsWrap.appendChild(pill);
+    }
+
     for (const [matId, needed] of Object.entries(r.cost)) {
       const have = countItem(matId);
       const pill = document.createElement('span');
       pill.className = 'cost-pill ' + (have >= needed ? 'ok' : 'miss');
-
       const mini = document.createElement('canvas');
       mini.width = 16; mini.height = 16;
       drawItemSprite(mini.getContext('2d'), matId, 16);
       pill.appendChild(mini);
-
       const txt = document.createElement('span');
       txt.textContent = `${have}/${needed}`;
       pill.appendChild(txt);
@@ -1216,14 +1210,23 @@ function refreshInventoryUI() {
 
     if (canCraft) {
       card.onclick = () => {
+        let outId = r.output;
+        if (r.anyCanteen) {
+          if (countItem('canteen_full') >= 1) {
+            consumeItem('canteen_full', 1);
+            outId = 'big_canteen_1';
+          } else {
+            consumeItem('canteen_empty', 1);
+            outId = 'big_canteen_0';
+          }
+        }
         for (const [k, v] of Object.entries(r.cost)) consumeItem(k, v);
-        addItem(r.output, r.amount);
+        addItem(outId, r.amount);
         playSfx('craft');
-        addFloatingText(player.x, player.y - 26, `+${r.amount} ${outItem.name}`, '#f5c378');
+        addFloatingText(player.x, player.y - 26, `+${r.amount} ${baseName}`, '#f5c378');
         saveCurrentSurvival();
       };
     }
-
     craftList.appendChild(card);
   }
 }
@@ -1253,21 +1256,17 @@ function addFootprint(x, y, angle, isMob = false) {
 function spawnArrow(owner, x, y, angle, damage, speed = 440) {
   world.projectiles.push({
     owner,
-    x: x + Math.cos(angle) * 16,
-    y: y + Math.sin(angle) * 16,
-    vx: Math.cos(angle) * speed,
-    vy: Math.sin(angle) * speed,
+    x: x + Math.cos(angle) * 16, y: y + Math.sin(angle) * 16,
+    vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
     angle, damage, life: 1.35
   });
 }
 
-function alertHerd(herdId, threatX, threatY) {
+// Fuite realiste : tout le troupeau fuit jusqu'a ce que le joueur sorte de leur champ de vision
+function alertHerd(herdId) {
   for (const other of world.animals) {
     if (other.herdId !== herdId || other.stunTimer > 0) continue;
     other.state = 'flee';
-    other.fleeTimer = 3.2;
-    other.fleeOriginX = threatX;
-    other.fleeOriginY = threatY;
   }
 }
 
@@ -1279,18 +1278,12 @@ function handleAnimalDeath(animal, idx) {
     addParticles(animal.x, animal.y, '#f2ede4', 12);
     addItem('mutton_raw', 1);
     addFloatingText(animal.x, animal.y - 22, '+1 Mouton Cru', '#fab1a0');
-    if (Math.random() < 0.50) {
-      addItem('wool', 1);
-      addFloatingText(animal.x, animal.y - 38, '+1 Laine', '#ffffff');
-    }
+    if (Math.random() < 0.50) { addItem('wool', 1); addFloatingText(animal.x, animal.y - 38, '+1 Laine', '#ffffff'); }
   } else {
     addParticles(animal.x, animal.y, '#8f4d24', 12);
     addItem('beef_raw', 1);
     addFloatingText(animal.x, animal.y - 22, '+1 Boeuf Cru', '#fab1a0');
-    if (Math.random() < 0.50) {
-      addItem('leather', 1);
-      addFloatingText(animal.x, animal.y - 38, '+1 Cuir', '#d9965b');
-    }
+    if (Math.random() < 0.50) { addItem('leather', 1); addFloatingText(animal.x, animal.y - 38, '+1 Cuir', '#d9965b'); }
   }
 }
 
@@ -1302,21 +1295,15 @@ function handleMobDeath(mob, idx) {
     addParticles(mob.x, mob.y, '#e8e0d0', 14);
     addItem('bone', 1);
     addFloatingText(mob.x, mob.y - 24, '+1 Os', '#f2ece1');
-    if (Math.random() < 0.05) {
-      addItem('bow', 1);
-      addFloatingText(mob.x, mob.y - 42, '+1 Arc !', '#ffd166');
-    }
-    if (Math.random() < 0.05) {
-      addItem('arrow', 4);
-      addFloatingText(mob.x, mob.y - 56, '+4 Fleches !', '#ffd166');
-    }
+    if (Math.random() < 0.05) { addItem('bow', 1); addFloatingText(mob.x, mob.y - 42, '+1 Arc !', '#ffd166'); }
+    if (Math.random() < 0.05) { addItem('arrow', 4); addFloatingText(mob.x, mob.y - 56, '+4 Fleches !', '#ffd166'); }
   } else {
     addParticles(mob.x, mob.y, '#35542d', 12);
   }
 }
 
 function performAttack() {
-  if (isDead || paused || invOpen || activeFurnace || activeCorpse || player.attackCooldown > 0) return;
+  if (isDead || paused || invOpen || activeFurnace || activeChest || activeCorpse || player.attackCooldown > 0) return;
 
   const held = player.heldItemId ? ITEMS[player.heldItemId] : null;
   const cd = (held && held.cooldown) ? held.cooldown : 0.28;
@@ -1341,9 +1328,7 @@ function performAttack() {
   const isDagger = held && held.toolType === 'dagger';
   const isClub = held && held.toolType === 'club';
   const isTorch = held && (held.id === 'torch' || held.id === 'bone_torch');
-  const slashColor = isTorch
-    ? 'rgba(255, 145, 45, 0.85)'
-    : ((held && held.slashColor) ? held.slashColor : 'rgba(255, 255, 255, 0.55)');
+  const slashColor = isTorch ? 'rgba(255, 145, 45, 0.85)' : ((held && held.slashColor) ? held.slashColor : 'rgba(255, 255, 255, 0.55)');
 
   world.slashes.push({
     x: player.x, y: player.y, angle: player.angle, color: slashColor,
@@ -1364,35 +1349,24 @@ function performAttack() {
 
       let dmg = 10;
       if (isClub) {
-        dmg = held.power;
-        mob.stunTimer = held.stunDuration || 3.6;
-        playSfx('club');
-        addParticles(mob.x, mob.y - 10, '#ffe066', 9, true);
+        dmg = held.power; mob.stunTimer = held.stunDuration || 3.6;
+        playSfx('club'); addParticles(mob.x, mob.y - 10, '#ffe066', 9, true);
         addFloatingText(mob.x, mob.y - 34, 'KO !', '#ffe066');
       } else if (isTorch) {
-        dmg = 8;
-        mob.burnTimer = 4.2;
-        mob.burnTickTimer = 0.6;
-        playSfx('fire');
-        addParticles(mob.x, mob.y, '#ff9f43', 10, true);
+        dmg = 8; mob.burnTimer = 4.2; mob.burnTickTimer = 0.6;
+        playSfx('fire'); addParticles(mob.x, mob.y, '#ff9f43', 10, true);
         addFloatingText(mob.x, mob.y - 34, 'Enflamme !', '#ffb142', true);
       } else if (held && (held.toolType === 'sword' || held.toolType === 'dagger')) {
         dmg = held.power;
-      } else if (held && held.type === 'tool') {
-        dmg = 14;
-      }
+      } else if (held && held.type === 'tool') { dmg = 14; }
 
-      mob.hp -= dmg;
-      mob.hurtTimer = 0.14;
-      mob.aiState = 'chase';
-      mob.loseAggroTimer = 0;
+      mob.hp -= dmg; mob.hurtTimer = 0.14; mob.aiState = 'chase'; mob.loseAggroTimer = 0;
       screenShake = Math.max(screenShake, isDagger ? 0.22 : 0.42);
       if (!isTorch && !isClub) playSfx(mob.mobType === 'skeleton' ? 'bone' : 'hitMob');
 
       const kbDist = isDagger ? 11 : 22;
       const kbAngle = Math.atan2(mob.y - player.y, mob.x - player.x);
-      const nx = mob.x + Math.cos(kbAngle) * kbDist;
-      const ny = mob.y + Math.sin(kbAngle) * kbDist;
+      const nx = mob.x + Math.cos(kbAngle) * kbDist; const ny = mob.y + Math.sin(kbAngle) * kbDist;
       if (!isBlocked(world, nx, ny, mob.radius)) { mob.x = nx; mob.y = ny; }
 
       addParticles(mob.x, mob.y, mob.mobType === 'skeleton' ? '#e8e0d0' : '#e74c3c', 7);
@@ -1402,7 +1376,7 @@ function performAttack() {
     }
   }
 
-  // 2. Animaux (Moutons & Vaches)
+  // 2. Animaux
   for (let i = world.animals.length - 1; i >= 0; i--) {
     const animal = world.animals[i];
     if (Math.hypot(animal.x - hitX, animal.y - hitY) < animal.radius + 24) {
@@ -1410,35 +1384,24 @@ function performAttack() {
 
       let dmg = 10;
       if (isClub) {
-        dmg = held.power;
-        animal.stunTimer = held.stunDuration || 3.6;
-        animal.state = 'wander';
-        playSfx('club');
-        addParticles(animal.x, animal.y - 10, '#ffe066', 9, true);
+        dmg = held.power; animal.stunTimer = held.stunDuration || 3.6; animal.state = 'wander';
+        playSfx('club'); addParticles(animal.x, animal.y - 10, '#ffe066', 9, true);
         addFloatingText(animal.x, animal.y - 34, 'KO !', '#ffe066');
       } else if (isTorch) {
-        dmg = 8;
-        animal.burnTimer = 4.0;
-        animal.burnTickTimer = 0.65;
-        playSfx('fire');
-        addParticles(animal.x, animal.y, '#ff9f43', 8, true);
+        dmg = 8; animal.burnTimer = 4.0; animal.burnTickTimer = 0.65;
+        playSfx('fire'); addParticles(animal.x, animal.y, '#ff9f43', 8, true);
       } else if (held && (held.toolType === 'sword' || held.toolType === 'dagger')) {
         dmg = held.power;
-      } else if (held && held.type === 'tool') {
-        dmg = 14;
-      }
+      } else if (held && held.type === 'tool') { dmg = 14; }
 
-      animal.hp -= dmg;
-      animal.hurtTimer = 0.14;
+      animal.hp -= dmg; animal.hurtTimer = 0.14;
       screenShake = Math.max(screenShake, 0.25);
       if (!isTorch && !isClub) playSfx('animal');
 
-      // Tout le troupeau fuit (sauf l'animal mis KO par le gourdin)
-      alertHerd(animal.herdId, player.x, player.y);
+      alertHerd(animal.herdId);
 
       const kbAngle = Math.atan2(animal.y - player.y, animal.x - player.x);
-      const nx = animal.x + Math.cos(kbAngle) * 14;
-      const ny = animal.y + Math.sin(kbAngle) * 14;
+      const nx = animal.x + Math.cos(kbAngle) * 14; const ny = animal.y + Math.sin(kbAngle) * 14;
       if (!isBlocked(world, nx, ny, animal.radius)) { animal.x = nx; animal.y = ny; }
 
       addParticles(animal.x, animal.y, '#e74c3c', 6);
@@ -1457,19 +1420,12 @@ function performAttack() {
       if (hasWallBetween(world, player.x, player.y, obj.x, obj.y)) continue;
 
       if ((obj.type === 'rock' || obj.type === 'coal_rock') && (!held || held.toolType !== 'pick')) {
-        obj.shakeTimer = 0.12;
-        playSfx('denied');
-        addParticles(obj.x, obj.y, '#7f8c8d', 3);
-        addFloatingText(obj.x, obj.y - 20, 'Pioche requise', '#ff7675');
-        return;
+        obj.shakeTimer = 0.12; playSfx('denied'); addParticles(obj.x, obj.y, '#7f8c8d', 3);
+        addFloatingText(obj.x, obj.y - 20, 'Pioche requise', '#ff7675'); return;
       }
-
       if (obj.type === 'big_tree' && (!held || held.toolType !== 'axe')) {
-        obj.shakeTimer = 0.12;
-        playSfx('denied');
-        addParticles(obj.x, obj.y, '#5e391c', 3);
-        addFloatingText(obj.x, obj.y - 26, 'Hache requise', '#ff7675');
-        return;
+        obj.shakeTimer = 0.12; playSfx('denied'); addParticles(obj.x, obj.y, '#5e391c', 3);
+        addFloatingText(obj.x, obj.y - 26, 'Hache requise', '#ff7675'); return;
       }
 
       let dmg = 10;
@@ -1480,10 +1436,7 @@ function performAttack() {
         else dmg = 12;
       }
 
-      obj.hp -= dmg;
-      obj.shakeTimer = 0.18;
-      screenShake = Math.max(screenShake, 0.24);
-
+      obj.hp -= dmg; obj.shakeTimer = 0.18; screenShake = Math.max(screenShake, 0.24);
       if (obj.type === 'rock' || obj.type === 'coal_rock') playSfx('stone');
       else if (obj.type === 'bush') playSfx('bush');
       else playSfx('wood');
@@ -1495,23 +1448,14 @@ function performAttack() {
         screenShake = Math.max(screenShake, 0.5);
         addItem(obj.drop, obj.dropAmount);
         addFloatingText(obj.x, obj.y - 16, `+${obj.dropAmount} ${ITEMS[obj.drop].name}`, '#ffeaa7');
-
-        if (obj.type === 'rock' && Math.random() < 0.30) {
-          addItem('flint', 1);
-          addFloatingText(obj.x, obj.y - 34, '+1 Silex', '#a4b0be');
-        }
-        if (obj.type === 'coal_rock') {
-          addItem('stone', 1);
-          addFloatingText(obj.x, obj.y - 34, '+1 Pierre', '#95a5a6');
-        }
-
+        if (obj.type === 'rock' && Math.random() < 0.30) { addItem('flint', 1); addFloatingText(obj.x, obj.y - 34, '+1 Silex', '#a4b0be'); }
+        if (obj.type === 'coal_rock') { addItem('stone', 1); addFloatingText(obj.x, obj.y - 34, '+1 Pierre', '#95a5a6'); }
         world.objects.splice(i, 1);
         zombieFlowField = null;
       }
       return;
     }
   }
-
   playSfx(isDagger ? 'dagger' : 'slash');
 }
 
@@ -1523,10 +1467,8 @@ function getBuildPreview() {
   if (!item || item.type !== 'placeable') return null;
 
   const wm = screenToWorld(mouse.x, mouse.y);
-  const gx = Math.floor(wm.x / TILE_SIZE);
-  const gy = Math.floor(wm.y / TILE_SIZE);
-  const cx = gx * TILE_SIZE + TILE_SIZE / 2;
-  const cy = gy * TILE_SIZE + TILE_SIZE / 2;
+  const gx = Math.floor(wm.x / TILE_SIZE); const gy = Math.floor(wm.y / TILE_SIZE);
+  const cx = gx * TILE_SIZE + TILE_SIZE / 2; const cy = gy * TILE_SIZE + TILE_SIZE / 2;
   const key = `${gx},${gy}`;
 
   const inRange = Math.hypot(wm.x - player.x, wm.y - player.y) <= 145;
@@ -1547,31 +1489,42 @@ function getBuildPreview() {
     const tileFree = !world.objects.some(o => o.gx === gx && o.gy === gy);
     valid = valid && notOnPlayer && tileFree;
   }
-
   return { gx, gy, cx, cy, key, itemId, layer: item.layer, placeType: item.placeType, color: item.color, valid };
 }
 
 function dismantleUnderMouse() {
-  if (isDead || paused || invOpen || activeFurnace || activeCorpse) return;
+  if (isDead || paused || invOpen || activeFurnace || activeChest || activeCorpse) return;
   const wm = screenToWorld(mouse.x, mouse.y);
   if (Math.hypot(wm.x - player.x, wm.y - player.y) > 155) {
-    addFloatingText(player.x, player.y - 24, 'Trop loin', '#ff7675', true);
-    return;
+    addFloatingText(player.x, player.y - 24, 'Trop loin', '#ff7675', true); return;
   }
-  const gx = Math.floor(wm.x / TILE_SIZE);
-  const gy = Math.floor(wm.y / TILE_SIZE);
+  const gx = Math.floor(wm.x / TILE_SIZE); const gy = Math.floor(wm.y / TILE_SIZE);
   const key = `${gx},${gy}`;
-  const cx = gx * TILE_SIZE + TILE_SIZE / 2;
-  const cy = gy * TILE_SIZE + TILE_SIZE / 2;
+  const cx = gx * TILE_SIZE + TILE_SIZE / 2; const cy = gy * TILE_SIZE + TILE_SIZE / 2;
 
   const objIdx = world.objects.findIndex(o => o.gx === gx && o.gy === gy && PLAYER_STRUCTURES.has(o.type));
   if (objIdx !== -1) {
     const obj = world.objects[objIdx];
+    // Si c'est un coffre ou un four avec du contenu, on restitue les objets (ou dans un sac au sol si plein)
+    const leftover = [];
+    if (obj.type === 'chest' && Array.isArray(obj.items)) {
+      for (const s of obj.items) {
+        if (!s) continue;
+        const added = addItem(s.id, s.count);
+        if (added < s.count) leftover.push({ id: s.id, count: s.count - added });
+      }
+    } else if (obj.type === 'furnace') {
+      for (const s of [obj.input, obj.fuel, obj.output]) {
+        if (!s) continue;
+        const added = addItem(s.id, s.count);
+        if (added < s.count) leftover.push({ id: s.id, count: s.count - added });
+      }
+    }
+    if (leftover.length > 0) world.corpses.push(createCorpse(cx, cy, leftover));
+
     addItem(obj.drop, obj.dropAmount);
     if (obj.type === 'bed' && player.spawnBedId === obj.id) {
-      player.spawnBedId = null;
-      player.spawnX = world.spawnX;
-      player.spawnY = world.spawnY;
+      player.spawnBedId = null; player.spawnX = world.spawnX; player.spawnY = world.spawnY;
     }
     world.objects.splice(objIdx, 1);
     zombieFlowField = null;
@@ -1582,21 +1535,16 @@ function dismantleUnderMouse() {
   }
 
   if (world.roofs[key]) {
-    const rf = world.roofs[key];
-    const rType = typeof rf === 'string' ? rf : rf.type;
-    delete world.roofs[key];
-    addItem(rType, 1);
+    const rf = world.roofs[key]; const rType = typeof rf === 'string' ? rf : rf.type;
+    delete world.roofs[key]; addItem(rType, 1);
     playSfx(rType === 'stone_roof' ? 'stone' : 'wood');
     addParticles(cx, cy, ITEMS[rType].color, 7);
     addFloatingText(cx, cy - 12, `+1 ${ITEMS[rType].name}`, '#ffeaa7');
     return;
   }
-
   if (world.floors[key]) {
-    const fl = world.floors[key];
-    const fType = typeof fl === 'string' ? fl : fl.type;
-    delete world.floors[key];
-    addItem(fType, 1);
+    const fl = world.floors[key]; const fType = typeof fl === 'string' ? fl : fl.type;
+    delete world.floors[key]; addItem(fType, 1);
     playSfx(fType === 'stone_floor' ? 'stone' : 'wood');
     addParticles(cx, cy, ITEMS[fType].color, 7);
     addFloatingText(cx, cy - 12, `+1 ${ITEMS[fType].name}`, '#ffeaa7');
@@ -1613,7 +1561,7 @@ function tryFillHeldCanteen(item) {
 }
 
 function useSelectedItem(allowBedClick = false) {
-  if (isDead || paused || mode !== 'playing' || invOpen || activeFurnace || activeCorpse) return;
+  if (isDead || paused || mode !== 'playing' || invOpen || activeFurnace || activeChest || activeCorpse) return;
 
   const itemId = player.heldItemId;
   const item = itemId ? ITEMS[itemId] : null;
@@ -1624,32 +1572,24 @@ function useSelectedItem(allowBedClick = false) {
     const bed = findBedAtPoint(world, wm.x, wm.y, player.x, player.y);
     if (bed) {
       player.spawnX = bed.x; player.spawnY = bed.y; player.spawnBedId = bed.id;
-      playSfx('bed');
-      addParticles(bed.x, bed.y, '#f5c378', 10, true);
+      playSfx('bed'); addParticles(bed.x, bed.y, '#f5c378', 10, true);
       addFloatingText(bed.x, bed.y - 26, 'Spawn point ajoute au lit', '#72e69b');
-      saveCurrentSurvival();
-      return;
+      saveCurrentSurvival(); return;
     }
   }
 
-  // Remplissage gourde vide (ou gourde amelioree 1/2 pres de l'eau)
   if (item && (item.type === 'canteen_empty' || (item.fillItem && nearWater && player.thirst >= player.maxThirst))) {
-    if (nearWater) { tryFillHeldCanteen(item); }
-    else {
-      playSfx('denied');
-      addFloatingText(player.x, player.y - 24, 'Approchez de l eau', '#74c0fc');
-    }
+    if (nearWater) tryFillHeldCanteen(item);
+    else { playSfx('denied'); addFloatingText(player.x, player.y - 24, 'Approchez de l eau', '#74c0fc'); }
     return;
   }
 
-  // Boire gourde (simple ou amelioree)
   if (item && item.type === 'drink') {
     if (player.thirst >= player.maxThirst) return;
     player.thirst = Math.min(player.maxThirst, player.thirst + item.thirst);
     consumeItem(item.id, 1, player.selectedSlot);
     addItem(item.nextItem || 'canteen_empty', 1);
-    playSfx('drink');
-    addParticles(player.x, player.y, '#4ba8f5', 8);
+    playSfx('drink'); addParticles(player.x, player.y, '#4ba8f5', 8);
     addFloatingText(player.x, player.y - 24, `+${item.thirst} Soif`, '#74c0fc');
     return;
   }
@@ -1660,8 +1600,7 @@ function useSelectedItem(allowBedClick = false) {
     if (item.thirst) player.thirst = Math.min(player.maxThirst, player.thirst + item.thirst);
     player.hp = Math.min(player.maxHp, player.hp + item.heal);
     consumeItem(itemId, 1, player.selectedSlot);
-    playSfx('bush');
-    addFloatingText(player.x, player.y - 22, `+${item.hunger} Faim`, '#fab1a0');
+    playSfx('bush'); addFloatingText(player.x, player.y - 22, `+${item.hunger} Faim`, '#fab1a0');
     return;
   }
 
@@ -1688,43 +1627,38 @@ function useSelectedItem(allowBedClick = false) {
       screenShake = Math.max(screenShake, 0.2);
       zombieFlowField = null;
     } else {
-      playSfx('denied');
-      addFloatingText(player.x, player.y - 24, 'Placement impossible', '#ff7675', true);
+      playSfx('denied'); addFloatingText(player.x, player.y - 24, 'Placement impossible', '#ff7675', true);
     }
     return;
   }
 
   if (nearWater && player.thirst < player.maxThirst) {
     player.thirst = Math.min(player.maxThirst, player.thirst + 32);
-    playSfx('drink');
-    addParticles(player.x, player.y, '#4ba8f5', 10);
+    playSfx('drink'); addParticles(player.x, player.y, '#4ba8f5', 10);
     addFloatingText(player.x, player.y - 24, '+32 Soif', '#74c0fc');
   }
 }
 
 function handleInteractKey() {
   if (isDead || paused || mode !== 'playing') return;
-  if (invOpen) { closeInventory(); return; }
-  if (activeFurnace) { closeFurnaceModal(); return; }
-  if (activeCorpse) { closeCorpseModal(); return; }
+  if (invOpen || activeFurnace || activeChest || activeCorpse) { closeAllModals(); refreshInventoryUI(); return; }
 
   const near = findNearestInteractable(world, player.x, player.y, 74);
   if (near) {
     if (near.kind === 'corpse') { openCorpseModal(near.ref); return; }
     if (near.kind === 'combiner') { openInventory('combiner'); return; }
     if (near.kind === 'furnace') { openFurnaceModal(near.ref); return; }
+    if (near.kind === 'chest') { openChestModal(near.ref); return; }
     if (near.kind === 'door') {
       const door = near.ref;
       if (door.open) {
         const playerBlocking = Math.hypot(player.x - door.x, player.y - door.y) < (player.radius + door.radius + 4);
         const mobBlocking = world.mobs.some(m => Math.hypot(m.x - door.x, m.y - door.y) < (m.radius + door.radius + 2));
         if (playerBlocking || mobBlocking) {
-          addFloatingText(door.x, door.y - 22, 'Passage bloque', '#cbb9a8', true);
-          return;
+          addFloatingText(door.x, door.y - 22, 'Passage bloque', '#cbb9a8', true); return;
         }
       }
-      door.open = !door.open;
-      door.solid = !door.open;
+      door.open = !door.open; door.solid = !door.open;
       playSfx('door');
       addParticles(door.x, door.y, door.type === 'stone_door' ? '#7f8c8d' : '#8a582b', 4);
       zombieFlowField = null;
@@ -1734,19 +1668,17 @@ function handleInteractKey() {
 
   if (isNearWater(world, player.x, player.y)) {
     const item = player.heldItemId ? ITEMS[player.heldItemId] : null;
-    if (item && (item.type === 'canteen_empty' || item.fillItem)) {
-      tryFillHeldCanteen(item);
-    } else if (player.thirst < player.maxThirst) {
+    if (item && (item.type === 'canteen_empty' || item.fillItem)) tryFillHeldCanteen(item);
+    else if (player.thirst < player.maxThirst) {
       player.thirst = Math.min(player.maxThirst, player.thirst + 32);
-      playSfx('drink');
-      addParticles(player.x, player.y, '#4ba8f5', 10);
+      playSfx('drink'); addParticles(player.x, player.y, '#4ba8f5', 10);
       addFloatingText(player.x, player.y - 24, '+32 Soif', '#74c0fc');
     }
   }
 }
 
 function toggleSmartInventory() {
-  if (invOpen) { closeInventory(); }
+  if (invOpen) closeInventory();
   else {
     const nearBench = findNearestWorkbench(world, player.x, player.y, 86);
     openInventory(nearBench ? 'workbench' : 'hand');
@@ -1765,14 +1697,11 @@ function update(dt, now) {
 
   if (isDead || paused) return;
 
-  // Generation en direct des chunks autour du joueur (monde infini)
   ensureChunksAround(world, player.x, player.y, 2);
+  tickAllFurnaces(dt);
 
   autosaveTimer += dt;
-  if (autosaveTimer >= 10) {
-    autosaveTimer = 0;
-    saveCurrentSurvival();
-  }
+  if (autosaveTimer >= 10) { autosaveTimer = 0; saveCurrentSurvival(); }
 
   timeOfDay += dt / 95;
   if (timeOfDay >= 1) { timeOfDay -= 1; dayCount++; }
@@ -1781,7 +1710,7 @@ function update(dt, now) {
   dayInfo.textContent = `Jour ${dayCount} - ${phase}`;
   drawDayNightClock(clockCanvas, timeOfDay);
 
-  const uiBusy = invOpen || Boolean(activeFurnace) || Boolean(activeCorpse);
+  const uiBusy = invOpen || Boolean(activeFurnace) || Boolean(activeChest) || Boolean(activeCorpse);
 
   if (!uiBusy) {
     let dx = 0, dy = 0;
@@ -1791,8 +1720,7 @@ function update(dt, now) {
     if (keys['KeyD'] || keys['ArrowRight']) dx += 1;
 
     if (dx !== 0 || dy !== 0) {
-      const len = Math.hypot(dx, dy);
-      dx /= len; dy /= len;
+      const len = Math.hypot(dx, dy); dx /= len; dy /= len;
       const oldX = player.x; const oldY = player.y;
       const nx = player.x + dx * player.speed * dt;
       const ny = player.y + dy * player.speed * dt;
@@ -1804,8 +1732,7 @@ function update(dt, now) {
         player.stepDist += movedDist;
         const pKey = `${Math.floor(player.x / TILE_SIZE)},${Math.floor(player.y / TILE_SIZE)}`;
         if (player.stepDist >= 16 && getTileAt(world, player.x, player.y) === 1 && !world.floors[pKey]) {
-          player.stepDist = 0;
-          player.stepSide *= -1;
+          player.stepDist = 0; player.stepSide *= -1;
           const moveAng = Math.atan2(dy, dx);
           addFootprint(player.x + Math.cos(moveAng + Math.PI / 2) * 4 * player.stepSide, player.y + Math.sin(moveAng + Math.PI / 2) * 4 * player.stepSide + 6, moveAng, false);
         }
@@ -1831,11 +1758,9 @@ function update(dt, now) {
   if (underRoof) {
     activeRoofKeys = getConnectedRoofKeys(world, pgx, pgy);
     roofAlpha = Math.max(0, roofAlpha - dt * 5.5);
-
     const enc = checkEnclosedIndoors(world, activeRoofKeys);
     interiorKeys = enc.interiorKeys;
     enclosedAtNight = enc.enclosed && isNight;
-
     if (enclosedAtNight) enclosedAlpha = Math.min(1, enclosedAlpha + dt * 4.5);
     else enclosedAlpha = Math.max(0, enclosedAlpha - dt * 5.0);
   } else {
@@ -1848,15 +1773,22 @@ function update(dt, now) {
   const targetZoom = enclosedAtNight ? INDOOR_NIGHT_ZOOM : (underRoof ? INDOOR_ZOOM : BASE_ZOOM);
   camera.zoom += (targetZoom - camera.zoom) * Math.min(1, dt * 5.5);
 
-  // Faim, Soif, Vie
+  // Faim, Soif, Vie & Mise a jour des jauges verticales style ARK
   player.hunger = Math.max(0, player.hunger - dt * 0.65);
   player.thirst = Math.max(0, player.thirst - dt * 0.95);
   if (player.hunger === 0) player.hp = Math.max(0, player.hp - dt * 3.5);
   if (player.thirst === 0) player.hp = Math.max(0, player.hp - dt * 4.5);
 
-  hpBar.style.width = `${(player.hp / player.maxHp) * 100}%`;
-  hungerBar.style.width = `${(player.hunger / player.maxHunger) * 100}%`;
-  thirstBar.style.width = `${(player.thirst / player.maxThirst) * 100}%`;
+  const hpPct = (player.hp / player.maxHp) * 100;
+  const hunPct = (player.hunger / player.maxHunger) * 100;
+  const thiPct = (player.thirst / player.maxThirst) * 100;
+
+  hpBar.style.height = `${hpPct}%`;
+  hungerBar.style.height = `${hunPct}%`;
+  thirstBar.style.height = `${thiPct}%`;
+  hpValEl.textContent = Math.ceil(player.hp);
+  hungerValEl.textContent = Math.ceil(player.hunger);
+  thirstValEl.textContent = Math.ceil(player.thirst);
 
   statHp.classList.toggle('critical', player.hp <= 25);
   statHunger.classList.toggle('critical', player.hunger <= 20);
@@ -1872,46 +1804,26 @@ function update(dt, now) {
     const near = findNearestInteractable(world, player.x, player.y, 74);
     const nearWater = isNearWater(world, player.x, player.y);
 
-    if (hoverBed) {
-      contextPrompt.textContent = 'Clic Droit : Definir le point de spawn sur ce lit';
-      contextPrompt.classList.remove('hidden');
-    } else if (near && near.kind === 'corpse') {
-      contextPrompt.textContent = 'E : Fouiller le cadavre';
-      contextPrompt.classList.remove('hidden');
-    } else if (near && near.kind === 'furnace') {
-      contextPrompt.textContent = 'E : Ouvrir le Four';
-      contextPrompt.classList.remove('hidden');
-    } else if (near && near.kind === 'combiner') {
-      contextPrompt.textContent = 'E : Ouvrir le Combineur';
-      contextPrompt.classList.remove('hidden');
-    } else if (near && near.kind === 'door') {
-      contextPrompt.textContent = near.ref.open ? 'E : Fermer la porte' : 'E : Ouvrir la porte';
-      contextPrompt.classList.remove('hidden');
-    } else if (nearBench) {
-      contextPrompt.textContent = 'Tab / I : Ouvrir l Etabli';
-      contextPrompt.classList.remove('hidden');
-    } else if (nearWater) {
+    if (hoverBed) { contextPrompt.textContent = 'Clic Droit : Definir le point de spawn sur ce lit'; contextPrompt.classList.remove('hidden'); }
+    else if (near && near.kind === 'corpse') { contextPrompt.textContent = 'E : Fouiller le cadavre'; contextPrompt.classList.remove('hidden'); }
+    else if (near && near.kind === 'chest') { contextPrompt.textContent = 'E : Ouvrir le Coffre'; contextPrompt.classList.remove('hidden'); }
+    else if (near && near.kind === 'furnace') { contextPrompt.textContent = 'E : Ouvrir le Four'; contextPrompt.classList.remove('hidden'); }
+    else if (near && near.kind === 'combiner') { contextPrompt.textContent = 'E : Ouvrir le Combineur'; contextPrompt.classList.remove('hidden'); }
+    else if (near && near.kind === 'door') { contextPrompt.textContent = near.ref.open ? 'E : Fermer la porte' : 'E : Ouvrir la porte'; contextPrompt.classList.remove('hidden'); }
+    else if (nearBench) { contextPrompt.textContent = 'Tab / I : Ouvrir l Etabli'; contextPrompt.classList.remove('hidden'); }
+    else if (nearWater) {
       const canFill = heldItem && (heldItem.type === 'canteen_empty' || heldItem.fillItem);
       contextPrompt.textContent = canFill ? 'E / Clic Droit : Remplir la Gourde' : 'E : Boire de l eau';
       contextPrompt.classList.remove('hidden');
-    } else {
-      contextPrompt.classList.add('hidden');
-    }
-  } else {
-    contextPrompt.classList.add('hidden');
-  }
+    } else { contextPrompt.classList.add('hidden'); }
+  } else { contextPrompt.classList.add('hidden'); }
 
   // Mort du joueur
   if (player.hp <= 0) {
     isDead = true;
-    closeInventory();
-    closeFurnaceModal();
-    closeCorpseModal();
+    closeAllModals();
     const hasLoot = player.slots.some(Boolean);
-    if (hasLoot) {
-      world.corpses.push(createCorpse(player.x, player.y, player.slots));
-      player.slots = Array(24).fill(null);
-    }
+    if (hasLoot) { world.corpses.push(createCorpse(player.x, player.y, player.slots)); player.slots = Array(24).fill(null); }
     refreshInventoryUI();
     playSfx('hurt');
     gameoverStats.textContent = `Vous avez survecu jusqu'au Jour ${dayCount}. ${hasLoot ? 'Votre equipement repose sur votre cadavre.' : ''}`;
@@ -1920,11 +1832,11 @@ function update(dt, now) {
     return;
   }
 
-  // Objets & braises
+  // Braises
   emberTimer -= dt;
   for (const obj of world.objects) {
     if (obj.shakeTimer > 0) obj.shakeTimer = Math.max(0, obj.shakeTimer - dt);
-    if ((obj.type === 'campfire' || obj.type === 'bone_torch' || (obj.type === 'furnace' && (obj.fuelCharges || 0) > 0)) && emberTimer <= 0 && Math.random() < 0.45) {
+    if ((obj.type === 'campfire' || obj.type === 'bone_torch' || (obj.type === 'furnace' && (obj.burnRemaining || 0) > 0)) && emberTimer <= 0 && Math.random() < 0.45) {
       const oy = obj.type === 'bone_torch' ? obj.y - 22 : obj.y - 4;
       addParticles(obj.x + (Math.random() - 0.5) * 8, oy, Math.random() < 0.5 ? '#ff9f43' : '#ffd166', 1, true);
     }
@@ -1935,15 +1847,11 @@ function update(dt, now) {
   for (let i = world.projectiles.length - 1; i >= 0; i--) {
     const p = world.projectiles[i];
     p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
-
     let hit = false;
     for (const obj of world.objects) {
       if (!obj.solid) continue;
-      if (Math.hypot(p.x - obj.x, p.y - obj.y) < obj.radius + 4) {
-        addParticles(p.x, p.y, '#c49a6c', 4); hit = true; break;
-      }
+      if (Math.hypot(p.x - obj.x, p.y - obj.y) < obj.radius + 4) { addParticles(p.x, p.y, '#c49a6c', 4); hit = true; break; }
     }
-
     if (!hit && p.owner === 'player') {
       for (let mIdx = world.mobs.length - 1; mIdx >= 0; mIdx--) {
         const mob = world.mobs[mIdx];
@@ -1961,9 +1869,8 @@ function update(dt, now) {
         for (let aIdx = world.animals.length - 1; aIdx >= 0; aIdx--) {
           const animal = world.animals[aIdx];
           if (Math.hypot(p.x - animal.x, p.y - animal.y) < animal.radius + 6) {
-            animal.hp -= p.damage; animal.hurtTimer = 0.14;
-            playSfx('animal');
-            alertHerd(animal.herdId, player.x, player.y);
+            animal.hp -= p.damage; animal.hurtTimer = 0.14; playSfx('animal');
+            alertHerd(animal.herdId);
             addParticles(animal.x, animal.y, '#e74c3c', 6);
             addFloatingText(animal.x, animal.y - 20, `-${p.damage}`, '#ffd166');
             if (animal.hp <= 0) handleAnimalDeath(animal, aIdx);
@@ -1975,20 +1882,19 @@ function update(dt, now) {
       if (Math.hypot(p.x - player.x, p.y - player.y) < player.radius + 5) {
         player.hp = Math.max(0, player.hp - p.damage);
         player.hurtTimer = 0.22; screenShake = Math.max(screenShake, 0.45);
-        playSfx('hurt');
-        addParticles(player.x, player.y, '#e74c3c', 6);
+        playSfx('hurt'); addParticles(player.x, player.y, '#e74c3c', 6);
         addFloatingText(player.x, player.y - 22, `-${p.damage}`, '#ff7675');
         hit = true;
       }
     }
-
     if (hit || p.life <= 0) world.projectiles.splice(i, 1);
   }
 
-  // ==================== IA ANIMAUX (MOUTONS & VACHES) ====================
+  // ==================== IA ANIMAUX (FUITE REALISTE HORS CHAMP DE VISION) ====================
   for (let aIdx = world.animals.length - 1; aIdx >= 0; aIdx--) {
     const a = world.animals[aIdx];
-    if (Math.hypot(a.x - player.x, a.y - player.y) > 1300) continue; // Optimisation loin du joueur
+    const distToPlayer = Math.hypot(a.x - player.x, a.y - player.y);
+    if (distToPlayer > 1400) continue;
 
     if (a.hurtTimer > 0) a.hurtTimer -= dt;
     if (a.burnTimer > 0) {
@@ -2001,41 +1907,31 @@ function update(dt, now) {
       }
     }
 
-    if (a.stunTimer > 0) {
-      a.stunTimer -= dt;
-      continue; // KO par le gourdin : reste totalement immobile
-    }
+    if (a.stunTimer > 0) { a.stunTimer -= dt; continue; }
 
     if (a.state === 'flee') {
-      a.fleeTimer -= dt;
-      const distFromThreat = Math.hypot(a.x - a.fleeOriginX, a.y - a.fleeOriginY);
-      if (a.fleeTimer <= 0 || distFromThreat > 270) {
+      // Continue de fuir tant que le joueur reste dans son champ de vision (distance + ligne de vue)
+      const playerOutOfSight = distToPlayer > ANIMAL_VISION_RANGE || hasWallBetween(world, a.x, a.y, player.x, player.y);
+      if (playerOutOfSight) {
         a.state = 'wander';
-        a.wanderTimer = 1.5 + Math.random() * 2;
+        a.wanderTimer = 1.8 + Math.random() * 2.2;
       } else {
-        const awayAng = Math.atan2(a.y - a.fleeOriginY, a.x - a.fleeOriginX);
+        const awayAng = Math.atan2(a.y - player.y, a.x - player.x);
         a.angle = awayAng;
         moveMobSmart(a, awayAng, a.fleeSpeed * dt);
       }
     } else {
       a.wanderTimer -= dt;
-      if (a.wanderTimer <= 0) {
-        a.wanderAngle = Math.random() * Math.PI * 2;
-        a.wanderTimer = 2.0 + Math.random() * 3.5;
-      }
+      if (a.wanderTimer <= 0) { a.wanderAngle = Math.random() * Math.PI * 2; a.wanderTimer = 2.0 + Math.random() * 3.5; }
       const step = a.wanderSpeed * dt;
       const nx = a.x + Math.cos(a.wanderAngle) * step;
       const ny = a.y + Math.sin(a.wanderAngle) * step;
-      if (!isBlocked(world, nx, ny, a.radius)) {
-        a.x = nx; a.y = ny; a.angle = a.wanderAngle;
-      } else {
-        a.wanderAngle += Math.PI * 0.6;
-        a.wanderTimer = 1.2;
-      }
+      if (!isBlocked(world, nx, ny, a.radius)) { a.x = nx; a.y = ny; a.angle = a.wanderAngle; }
+      else { a.wanderAngle += Math.PI * 0.6; a.wanderTimer = 1.2; }
     }
   }
 
-  // ==================== SPAWN & IA MONSTRES ====================
+  // ==================== SPAWN & IA MONSTRES (PATHFINDING AMELIORE) ====================
   if (isNight) {
     spawnTimer -= dt;
     if (spawnTimer <= 0 && world.mobs.length < 10) {
@@ -2057,8 +1953,8 @@ function update(dt, now) {
   if (anyChasing) {
     pathTimer -= dt;
     if (pathTimer <= 0 || !zombieFlowField) {
-      zombieFlowField = computeZombieFlowField(world, player.x, player.y, 22);
-      pathTimer = 0.34;
+      zombieFlowField = computeZombieFlowField(world, player.x, player.y, 24);
+      pathTimer = 0.30;
     }
   }
 
@@ -2073,9 +1969,7 @@ function update(dt, now) {
     if (mob.burnTimer > 0) {
       mob.burnTimer -= dt;
       mob.burnTickTimer = (mob.burnTickTimer || 0) - dt;
-      if (Math.random() < 0.32) {
-        addParticles(mob.x + (Math.random() - 0.5) * 10, mob.y - 6, Math.random() < 0.5 ? '#ff7b29' : '#ffd166', 1, true);
-      }
+      if (Math.random() < 0.32) addParticles(mob.x + (Math.random() - 0.5) * 10, mob.y - 6, Math.random() < 0.5 ? '#ff7b29' : '#ffd166', 1, true);
       if (mob.burnTickTimer <= 0) {
         mob.burnTickTimer = 0.65; mob.hp -= 5; mob.hurtTimer = 0.1;
         addFloatingText(mob.x, mob.y - 24, '-5', '#ff9f43', true);
@@ -2089,10 +1983,7 @@ function update(dt, now) {
       continue;
     }
 
-    if (mob.stunTimer > 0) {
-      mob.stunTimer -= dt;
-      continue; // KO par le gourdin
-    }
+    if (mob.stunTimer > 0) { mob.stunTimer -= dt; continue; }
 
     const oldMx = mob.x; const oldMy = mob.y;
     const distToPlayer = Math.hypot(player.x - mob.x, player.y - mob.y);
@@ -2100,7 +1991,7 @@ function update(dt, now) {
 
     if (mob.aiState !== 'chase') {
       if (distToPlayer < VISION_RANGE && !wallBlocksSight) { mob.aiState = 'chase'; mob.loseAggroTimer = 0; }
-    } else {
+    } else if (!mob.raidCommitted) {
       if (distToPlayer > LOSE_RANGE) {
         mob.loseAggroTimer = (mob.loseAggroTimer || 0) + dt;
         if (mob.loseAggroTimer > 4.5) { mob.aiState = 'wander'; mob.loseAggroTimer = 0; mob.raidTargetId = null; }
@@ -2119,40 +2010,71 @@ function update(dt, now) {
       const flow = getFlowDirection(world, zombieFlowField, mob.x, mob.y, player.x, player.y);
       const angToPlayer = Math.atan2(player.y - mob.y, player.x - mob.x);
 
-      if (!flow.reachable && wallBlocksSight) {
-        let ally = mob.raidTargetId ? world.mobs.find(m => m.id === mob.raidTargetId && m.mobType === 'zombie') : null;
-        if (!ally) {
-          ally = findNearbyZombieForRaid(world, mob.x, mob.y, 440);
-          mob.raidTargetId = ally ? ally.id : null;
-        }
+      // Si le squelette est deja engage dans un raid vers un zombie, il TERMINE sa course meme si la porte s'ouvre !
+      if (!mob.raidCommitted && !flow.reachable && wallBlocksSight) {
+        const ally = findNearestZombieForRaid(world, mob.x, mob.y, 560);
         if (ally && ally.aiState !== 'chase') {
+          mob.raidTargetId = ally.id;
+          mob.raidCommitted = true;
+          mob.raidPath = null;
+          mob.raidPathTimer = 0;
+        }
+      }
+
+      if (mob.raidCommitted) {
+        const ally = world.mobs.find(m => m.id === mob.raidTargetId && m.mobType === 'zombie');
+        if (!ally || ally.aiState === 'chase') {
+          mob.raidCommitted = false;
+          mob.raidTargetId = null;
+          mob.raidPath = null;
+        } else {
           const dAlly = Math.hypot(ally.x - mob.x, ally.y - mob.y);
-          const angAlly = Math.atan2(ally.y - mob.y, ally.x - mob.x);
-          mob.angle = angAlly;
-          if (dAlly <= mob.radius + ally.radius + 10) {
-            ally.aiState = 'chase'; ally.loseAggroTimer = 0;
+          if (dAlly <= mob.radius + ally.radius + 14) {
+            // Il touche le zombie et l'alerte -> mission accomplie !
+            ally.aiState = 'chase';
+            ally.loseAggroTimer = 0;
             if (enclosedAlpha < 0.72) {
               addFloatingText(ally.x, ally.y - 24, '!', '#ff9f43');
               addParticles(ally.x, ally.y, '#ff9f43', 6, true);
             }
+            mob.raidCommitted = false;
             mob.raidTargetId = null;
-          } else { moveMobSmart(mob, angAlly, mob.speed * 1.05 * dt); }
-        } else {
-          const targetStruct = findSiegeTarget(world, mob.x, mob.y, player.x, player.y);
-          if (targetStruct) {
-            const dStruct = Math.hypot(targetStruct.x - mob.x, targetStruct.y - mob.y);
-            const angStruct = Math.atan2(targetStruct.y - mob.y, targetStruct.x - mob.x);
-            mob.angle = angStruct;
-            if (dStruct > 120) moveMobSmart(mob, angStruct, mob.speed * 0.85 * dt);
-            else if (dStruct < 80) moveMobSmart(mob, angStruct + Math.PI, mob.speed * 0.6 * dt);
+            mob.raidPath = null;
+          } else {
+            // Vrai pathfinding A* vers le zombie pour contourner proprement tous les murs
+            mob.raidPathTimer = (mob.raidPathTimer || 0) - dt;
+            if (mob.raidPathTimer <= 0 || !mob.raidPath || mob.raidPath.length === 0) {
+              mob.raidPath = computePathToPoint(world, mob.x, mob.y, ally.x, ally.y, 22);
+              mob.raidPathTimer = 0.45;
+            }
+            let targetX = ally.x; let targetY = ally.y;
+            if (mob.raidPath && mob.raidPath.length > 0) {
+              const wp = mob.raidPath[0];
+              if (Math.hypot(wp.x - mob.x, wp.y - mob.y) < 18) mob.raidPath.shift();
+              if (mob.raidPath.length > 0) { targetX = mob.raidPath[0].x; targetY = mob.raidPath[0].y; }
+            }
+            const moveAng = Math.atan2(targetY - mob.y, targetX - mob.x);
+            mob.angle = moveAng;
+            moveMobSmart(mob, moveAng, mob.speed * 1.08 * dt);
           }
         }
+      } else if (!flow.reachable && wallBlocksSight) {
+        // Aucun zombie libre a alerter : attendre en retrait pres de la porte pendant que les zombies cassent
+        const targetStruct = findSiegeTarget(world, mob.x, mob.y, player.x, player.y);
+        if (targetStruct) {
+          const dStruct = Math.hypot(targetStruct.x - mob.x, targetStruct.y - mob.y);
+          const angStruct = Math.atan2(targetStruct.y - mob.y, targetStruct.x - mob.x);
+          mob.angle = angStruct;
+          if (dStruct > 125) moveMobSmart(mob, angStruct, mob.speed * 0.85 * dt);
+          else if (dStruct < 80) moveMobSmart(mob, angStruct + Math.PI, mob.speed * 0.6 * dt);
+        }
       } else {
-        mob.raidTargetId = null; mob.angle = angToPlayer;
+        mob.angle = angToPlayer;
         mob.strafeTimer = (mob.strafeTimer || 1.5) - dt;
         if (mob.strafeTimer <= 0) { mob.strafeDir = (mob.strafeDir || 1) * -1; mob.strafeTimer = 1.2 + Math.random() * 1.4; }
-        if (wallBlocksSight) { moveMobSmart(mob, flow.angle, mob.speed * dt); }
-        else {
+        if (wallBlocksSight) {
+          moveMobSmart(mob, flow.angle, mob.speed * dt);
+        } else {
           if (distToPlayer < 130) moveMobSmart(mob, angToPlayer + Math.PI + (mob.strafeDir || 1) * 0.35, mob.speed * 0.95 * dt);
           else if (distToPlayer > 225) moveMobSmart(mob, flow.angle, mob.speed * 0.9 * dt);
           else moveMobSmart(mob, angToPlayer + (mob.strafeDir || 1) * (Math.PI / 2), mob.speed * 0.72 * dt);
@@ -2207,8 +2129,7 @@ function update(dt, now) {
       mob.stepDist = (mob.stepDist || 0) + mobMoved;
       const mKey = `${Math.floor(mob.x / TILE_SIZE)},${Math.floor(mob.y / TILE_SIZE)}`;
       if (mob.stepDist >= 20 && getTileAt(world, mob.x, mob.y) === 1 && !world.floors[mKey]) {
-        mob.stepDist = 0;
-        addFootprint(mob.x, mob.y + 6, mob.angle, true);
+        mob.stepDist = 0; addFootprint(mob.x, mob.y + 6, mob.angle, true);
       }
     }
   }
@@ -2275,7 +2196,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyC') { useSelectedItem(false); return; }
   if (e.code === 'KeyX') { dismantleUnderMouse(); return; }
 
-  if (!invOpen && !activeFurnace && !activeCorpse && e.code.startsWith('Digit')) {
+  if (!invOpen && !activeFurnace && !activeChest && !activeCorpse && e.code.startsWith('Digit')) {
     const idx = parseInt(e.code.replace('Digit', ''), 10) - 1;
     if (idx >= 0 && idx < 6) { player.selectedSlot = idx; refreshInventoryUI(); }
   }
@@ -2284,13 +2205,13 @@ window.addEventListener('keyup', e => { keys[e.code] = false; });
 
 canvas.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
 canvas.addEventListener('mousedown', e => {
-  if (mode !== 'playing' || paused || isDead || invOpen || activeFurnace || activeCorpse) return;
+  if (mode !== 'playing' || paused || isDead || invOpen || activeFurnace || activeChest || activeCorpse) return;
   if (e.button === 0) mouse.down = true;
   if (e.button === 2) useSelectedItem(true);
 });
 window.addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
 canvas.addEventListener('wheel', e => {
-  if (mode !== 'playing' || paused || invOpen || activeFurnace || activeCorpse) return;
+  if (mode !== 'playing' || paused || invOpen || activeFurnace || activeChest || activeCorpse) return;
   player.selectedSlot = (player.selectedSlot + (e.deltaY > 0 ? 1 : -1) + 6) % 6;
   refreshInventoryUI();
 });
@@ -2324,6 +2245,7 @@ document.getElementById('inv-close').onclick = closeInventory;
 document.getElementById('sort-bag-btn').onclick = sortBackpack;
 
 document.getElementById('furnace-close').onclick = closeFurnaceModal;
+document.getElementById('chest-close').onclick = closeChestModal;
 document.getElementById('corpse-close').onclick = closeCorpseModal;
 document.getElementById('corpse-take-all').onclick = takeAllFromCorpse;
 
@@ -2346,7 +2268,7 @@ function loop(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
   update(dt, now);
-  const preview = mode === 'playing' && !paused && !isDead && !invOpen && !activeFurnace && !activeCorpse ? getBuildPreview() : null;
+  const preview = mode === 'playing' && !paused && !isDead && !invOpen && !activeFurnace && !activeChest && !activeCorpse ? getBuildPreview() : null;
   renderGame(ctx, canvas, {
     world, player, camera, timeOfDay, now,
     shake: screenShake, preview,

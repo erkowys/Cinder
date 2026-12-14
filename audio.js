@@ -57,6 +57,7 @@ export function playSfx(name) {
     case 'place': playTone({ freq: 210, endFreq: 130, duration: 0.08, type: 'triangle', gain: 0.13 }); break;
     case 'craft': playTone({ freq: 390, endFreq: 580, duration: 0.11, type: 'triangle', gain: 0.11 }); break;
     case 'door': playTone({ freq: 240, endFreq: 170, duration: 0.12, type: 'triangle', gain: 0.1 }); break;
+    case 'chest': playTone({ freq: 280, endFreq: 195, duration: 0.11, type: 'triangle', gain: 0.11 }); break;
     case 'drink': playTone({ freq: 320, endFreq: 540, duration: 0.12, type: 'sine', gain: 0.1 }); break;
     case 'bed': playTone({ freq: 330, endFreq: 495, duration: 0.18, type: 'sine', gain: 0.11 }); break;
     case 'siege': playTone({ freq: 120, endFreq: 60, duration: 0.11, type: 'triangle', gain: 0.11 }); break;
