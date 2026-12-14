@@ -160,7 +160,7 @@ const KEYBIND_ACTIONS = [
   { id: 'rotate', label: 'Tourner une construction' },
   { id: 'quickEat', label: 'Manger rapide (depuis le sac)' },
   { id: 'quickDrink', label: 'Boire rapide (eau douce prioritaire)' },
-  { id: 'lockOn', label: 'Lock-On creature la plus proche (maintenir)' }
+  { id: 'lockOn', label: 'Lock-On creature la plus proche (toggle)' }
 ];
 
 function getPresetKeybinds(layout = 'azerty') {
@@ -187,10 +187,7 @@ let gpMoveX = 0;
 let gpMoveY = 0;
 let gpAimAngle = 0;
 let gpAttackDown = false;
-let gpLockHeld = false;
 let gpLtBuildHeld = false;
-let gpLtHoldTime = 0;
-let gpLtUsedOnPress = false;
 let lockedTarget = null;
 let lastDragBuildKey = '';
 const CONTINUOUS_BUILD_TYPES = new Set(['wood_wall', 'stone_wall', 'wood_floor', 'stone_floor', 'wood_roof', 'stone_roof']);
@@ -3422,7 +3419,7 @@ function pollGamepad(dt) {
   }
 
   if (!gp) {
-    gpMoveX = 0; gpMoveY = 0; gpAttackDown = false; gpLockHeld = false; gpLtBuildHeld = false;
+    gpMoveX = 0; gpMoveY = 0; gpAttackDown = false; gpLtBuildHeld = false;
     if (gamepadCursorEl) gamepadCursorEl.classList.add('hidden');
     return;
   }
@@ -3456,7 +3453,7 @@ function pollGamepad(dt) {
   }
 
   if (inUi) {
-    gpMoveX = 0; gpMoveY = 0; gpAttackDown = false; gpLockHeld = false; gpLtBuildHeld = false;
+    gpMoveX = 0; gpMoveY = 0; gpAttackDown = false; gpLtBuildHeld = false;
     // Stick Gauche ou Droit deplace le curseur virtuel dans tous les menus/modales
     const cx = Math.abs(rx) > Math.abs(lx) ? rx : lx;
     const cy = Math.abs(ry) > Math.abs(ly) ? ry : ly;
@@ -3515,45 +3512,28 @@ function pollGamepad(dt) {
     // RT / R2 (7) : Taper / Recolter / Tirer (maintenir)
     gpAttackDown = btnDown(7);
 
-    // LT / L2 (6) : Construction continue si mur/sol/toit en main, sinon Maintenir = Lock-On / Appui court = Poser/Utiliser
+    // LT / L2 (6) : Poser / Utiliser / Lit (+ construction continue en maintenant sur mur/sol/toit)
     const ltNow = btnDown(6);
     const heldNow = player.heldItemId ? ITEMS[player.heldItemId] : null;
     const isDragBuildable = Boolean(heldNow && heldNow.type === 'placeable' && CONTINUOUS_BUILD_TYPES.has(heldNow.placeType));
 
     if (btnEdge(6)) {
-      gpLtHoldTime = 0;
       lastDragBuildKey = '';
-      const isUtilityItem = heldNow && (heldNow.type === 'placeable' || heldNow.type === 'food' || heldNow.type === 'drink' || heldNow.type === 'canteen_empty' || heldNow.type === 'purifying_canteen' || heldNow.toolType === 'hammer');
-      if (isUtilityItem) {
-        if (isDragBuildable) {
-          const pv = getBuildPreview();
-          if (pv && pv.valid) lastDragBuildKey = pv.key;
-        }
-        useSelectedItem(true);
-        gpLtUsedOnPress = true;
-      } else {
-        gpLtUsedOnPress = false;
-      }
-    }
-    if (ltNow) {
-      gpLtHoldTime += dt;
       if (isDragBuildable) {
-        gpLtBuildHeld = true;
-        gpLockHeld = false;
-      } else {
-        gpLtBuildHeld = false;
-        gpLockHeld = true;
+        const pv = getBuildPreview();
+        if (pv && pv.valid) lastDragBuildKey = pv.key;
       }
-    } else {
-      if (gpPrevButtons[6] && !gpLtUsedOnPress && gpLtHoldTime < 0.22 && !lockedTarget) {
-        useSelectedItem(true);
-      }
-      gpLockHeld = false;
-      gpLtBuildHeld = false;
-      gpLtHoldTime = 0;
-      gpLtUsedOnPress = false;
-      if (!mouse.rightDown) lastDragBuildKey = '';
+      useSelectedItem(true);
     }
+    if (ltNow && isDragBuildable) {
+      gpLtBuildHeld = true;
+    } else {
+      gpLtBuildHeld = false;
+      if (!ltNow && !mouse.rightDown) lastDragBuildKey = '';
+    }
+
+    // R3 (11, Clic Stick Droit) : Activer / Desactiver le Lock-On
+    if (btnEdge(11)) toggleLockOn();
 
     // LB / L1 (4) & RB / R1 (5) : Changer de slot barre rapide
     if (btnEdge(4)) { player.selectedSlot = (player.selectedSlot + 5) % 6; refreshInventoryUI(); }
@@ -3574,6 +3554,45 @@ function pollGamepad(dt) {
   }
 
   gpPrevButtons = gp.buttons.map(b => Boolean(b && (b.pressed || b.value > 0.35)));
+}
+
+function findNearestLockTarget() {
+  let best = null;
+  let bestScore = Infinity;
+  for (const m of world.mobs) {
+    if (m.spawnTimer > 0 || m.hp <= 0) continue;
+    const d = Math.hypot(m.x - player.x, m.y - player.y);
+    if (d > 520) continue;
+    const blocked = hasWallBetween(world, player.x, player.y, m.x, m.y);
+    const score = d + (blocked ? 260 : 0);
+    if (score < bestScore) { bestScore = score; best = m; }
+  }
+  for (const a of world.animals) {
+    if (a.hp <= 0) continue;
+    const d = Math.hypot(a.x - player.x, a.y - player.y);
+    if (d > 520) continue;
+    const blocked = hasWallBetween(world, player.x, player.y, a.x, a.y);
+    const score = d + 90 + (blocked ? 260 : 0);
+    if (score < bestScore) { bestScore = score; best = a; }
+  }
+  return best;
+}
+
+function toggleLockOn() {
+  if (isDead || paused || mode !== 'playing' || invOpen || activeFurnace || activePurifier || activeChest || activeCorpse || bestiaryOpen) return;
+  if (lockedTarget) {
+    lockedTarget = null;
+    playSfx('place');
+    return;
+  }
+  const target = findNearestLockTarget();
+  if (target) {
+    lockedTarget = target;
+    playSfx('craft');
+  } else {
+    playSfx('denied');
+    addFloatingText(player.x, player.y - 24, 'Aucune cible proche', '#cbb9a8', true);
+  }
 }
 
 function toggleSmartInventory() {
@@ -3663,34 +3682,11 @@ function update(dt, now) {
       }
     }
 
-    // Verrouillage Lock-On universel (agressifs, neutres & passifs : zombies, squelettes, vaches, moutons...)
-    const pcLockDown = Boolean(
-      keys[keybinds.lockOn.code] ||
-      (keybinds.lockOn.code === 'ControlLeft' && keys['ControlRight'])
-    );
-    if (gpLockHeld || pcLockDown) {
-      let best = null;
-      let bestScore = Infinity;
-      for (const m of world.mobs) {
-        if (m.spawnTimer > 0 || m.hp <= 0) continue;
-        const d = Math.hypot(m.x - player.x, m.y - player.y);
-        if (d > 480) continue;
-        const blocked = hasWallBetween(world, player.x, player.y, m.x, m.y);
-        const score = d + (blocked ? 260 : 0);
-        if (score < bestScore) { bestScore = score; best = m; }
-      }
-      for (const a of world.animals) {
-        if (a.hp <= 0) continue;
-        const d = Math.hypot(a.x - player.x, a.y - player.y);
-        if (d > 480) continue;
-        const blocked = hasWallBetween(world, player.x, player.y, a.x, a.y);
-        // Legere priorite aux ennemis agressifs s'il y en a un tout proche en combat
-        const score = d + 90 + (blocked ? 260 : 0);
-        if (score < bestScore) { bestScore = score; best = a; }
-      }
-      lockedTarget = best;
-    } else {
-      lockedTarget = null;
+    // Verrouillage Lock-On en mode Toggle (reste actif jusqu'au 2e clic, mort de la cible ou trop loin)
+    if (lockedTarget) {
+      const stillAlive = lockedTarget.hp > 0 && (world.mobs.includes(lockedTarget) || world.animals.includes(lockedTarget));
+      const inRange = stillAlive && Math.hypot(lockedTarget.x - player.x, lockedTarget.y - player.y) <= 640;
+      if (!inRange) lockedTarget = null;
     }
 
     if (lockedTarget) {
@@ -4452,6 +4448,11 @@ window.addEventListener('keydown', e => {
   if (isActionCode('dismantle', e.code)) { dismantleUnderMouse(); return; }
   if (isActionCode('quickEat', e.code)) { quickEat(); return; }
   if (isActionCode('quickDrink', e.code)) { quickDrink(); return; }
+  const isLockKey = isActionCode('lockOn', e.code) || (keybinds.lockOn.code === 'ControlLeft' && e.code === 'ControlRight');
+  if (isLockKey) {
+    if (!e.repeat) toggleLockOn();
+    return;
+  }
   if (isActionCode('rotate', e.code) && !invOpen && !activeFurnace && !activePurifier && !activeChest && !activeCorpse && !bestiaryOpen) {
     const held = player.heldItemId ? ITEMS[player.heldItemId] : null;
     if (held && held.type === 'placeable') {
