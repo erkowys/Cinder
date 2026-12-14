@@ -95,16 +95,16 @@ function getTileCache() {
 }
 
 function getSunShadow(timeOfDay) {
-  // Jour : 0.0 -> 0.52 (soleil d'est en ouest -> ombre tourne et s'allonge matin/soir)
-  if (timeOfDay < 0.56) {
-    const t = Math.min(1, timeOfDay / 0.52);
+  // Jour : 0.00 -> 0.72 (6m30 jour + 42s crepuscule), Nuit : 0.72 -> 0.92, Aube : 0.92 -> 1.00
+  if (timeOfDay < 0.72) {
+    const t = Math.min(1, timeOfDay / 0.68);
     const sx = (t - 0.5) * 18;
     const sy = 5 + Math.abs(t - 0.5) * 9;
-    const alpha = 0.28 * (1 - Math.max(0, (timeOfDay - 0.44) / 0.12) * 0.7);
+    const alpha = 0.28 * (1 - Math.max(0, (timeOfDay - 0.62) / 0.10) * 0.7);
     return { sx, sy, alpha };
   }
-  if (timeOfDay > 0.88) {
-    const t = (timeOfDay - 0.88) / 0.12;
+  if (timeOfDay > 0.92) {
+    const t = (timeOfDay - 0.92) / 0.08;
     return { sx: -9, sy: 9, alpha: 0.12 + t * 0.14 };
   }
   return { sx: 2, sy: 6, alpha: 0.16 };
@@ -565,21 +565,20 @@ export function renderGame(ctx, canvas, state) {
 
   ctx.restore();
 
-  // 17. Cycle lumineux complet (Matin frais, Crepuscule/Aube dores)
+  // 17. Cycle lumineux complet (Matin frais, Crepuscule 0.65..0.72 & Aube 0.92..1.00 dores)
   if (!isMenu) {
     let golden = 0;
-    if (timeOfDay >= 0.41 && timeOfDay <= 0.59) {
-      golden = 1 - Math.abs(timeOfDay - 0.50) / 0.09;
-    } else if (timeOfDay >= 0.85 && timeOfDay <= 0.99) {
-      golden = 1 - Math.abs(timeOfDay - 0.92) / 0.07;
+    if (timeOfDay >= 0.62 && timeOfDay <= 0.75) {
+      golden = 1 - Math.abs(timeOfDay - 0.685) / 0.065;
+    } else if (timeOfDay >= 0.90 && timeOfDay <= 1.00) {
+      golden = 1 - Math.abs(timeOfDay - 0.95) / 0.05;
     }
     if (golden > 0.02) {
       const gAlpha = golden * (graphicsUltra ? 0.21 : 0.15);
       ctx.fillStyle = `rgba(255, 132, 48, ${gAlpha})`;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-    } else if (graphicsUltra && timeOfDay < 0.16) {
-      // Teinte matinale fraiche et lumineuse
-      const morn = 1 - timeOfDay / 0.16;
+    } else if (graphicsUltra && timeOfDay < 0.15) {
+      const morn = 1 - timeOfDay / 0.15;
       ctx.fillStyle = `rgba(170, 215, 255, ${morn * 0.07})`;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
@@ -1389,10 +1388,10 @@ function drawMob(ctx, mob, now) {
 }
 
 function computeDarkness(t) {
-  if (t < 0.45) return 0;
-  if (t < 0.58) return ((t - 0.45) / 0.13) * 0.84;
-  if (t < 0.88) return 0.84;
-  return (1 - (t - 0.88) / 0.12) * 0.84;
+  if (t < 0.64) return 0;
+  if (t < 0.73) return ((t - 0.64) / 0.09) * 0.84;
+  if (t < 0.92) return 0.84;
+  return (1 - (t - 0.92) / 0.08) * 0.84;
 }
 
 function punchLight(ctx, x, y, radius) {

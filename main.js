@@ -20,6 +20,7 @@ const LEGACY_V06_KEY = 'cinder_save_v06';
 const BASEPLATE_ID = 'baseplate_default';
 const ACHIEVEMENTS_DB_KEY = 'cinder_achievements_v1';
 const BESTIARY_SETTINGS_KEY = 'cinder_bestiary_settings_v1';
+const KEYBINDS_DB_KEY = 'cinder_keybinds_v1';
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
@@ -39,6 +40,17 @@ const changelogModal = document.getElementById('changelog-modal');
 const settingSoundBtn = document.getElementById('setting-sound-btn');
 const settingMinimapBtn = document.getElementById('setting-minimap-btn');
 const settingGraphicsBtn = document.getElementById('setting-graphics-btn');
+const settingBackupRemindBtn = document.getElementById('setting-backup-remind-btn');
+const settingAutoExportBtn = document.getElementById('setting-auto-export-btn');
+const controlsModal = document.getElementById('controls-modal');
+const controlsListEl = document.getElementById('controls-list');
+const tutorialBox = document.getElementById('tutorial-box');
+const tutStepLabel = document.getElementById('tut-step-label');
+const tutTitleEl = document.getElementById('tut-title');
+const tutHintEl = document.getElementById('tut-hint');
+const tutDotsEl = document.getElementById('tut-dots');
+const invToggleBtn = document.getElementById('inv-toggle');
+const pauseExportStatusEl = document.getElementById('pause-export-status');
 
 const statHp = document.getElementById('stat-hp');
 const statHunger = document.getElementById('stat-hunger');
@@ -112,6 +124,43 @@ let bestiaryOpen = false;
 let bestiaryTab = 'creatures';
 let showMinimap = true;
 let graphicsUltra = true;
+let backupReminderEnabled = true;
+let autoExportOnMenu = false;
+let lastExportAt = 0;
+let playTimeSinceExport = 0;
+let tutorialStep = 0;
+let tutorialDismissed = false;
+let lastTutorialKey = '';
+let rebindingAction = null;
+
+const KEYBIND_ACTIONS = [
+  { id: 'up', label: 'Avancer (Haut)' },
+  { id: 'down', label: 'Reculer (Bas)' },
+  { id: 'left', label: 'Aller a gauche' },
+  { id: 'right', label: 'Aller a droite' },
+  { id: 'interact', label: 'Interagir (Porte / Coffre / Four / Eau)' },
+  { id: 'inventory', label: 'Inventaire / Etabli' },
+  { id: 'use', label: 'Poser / Utiliser (alternatif Clic Droit)' },
+  { id: 'dismantle', label: 'Demonter une construction' },
+  { id: 'rotate', label: 'Tourner une construction' }
+];
+
+function getPresetKeybinds(layout = 'azerty') {
+  const isQwerty = layout === 'qwerty';
+  return {
+    up: { code: 'KeyW', label: isQwerty ? 'W' : 'Z' },
+    down: { code: 'KeyS', label: 'S' },
+    left: { code: 'KeyA', label: isQwerty ? 'A' : 'Q' },
+    right: { code: 'KeyD', label: 'D' },
+    interact: { code: 'KeyE', label: 'E' },
+    inventory: { code: 'Tab', label: 'Tab' },
+    use: { code: 'KeyC', label: 'C' },
+    dismantle: { code: 'KeyX', label: 'X' },
+    rotate: { code: 'KeyR', label: 'R' }
+  };
+}
+
+let keybinds = getPresetKeybinds('azerty');
 let bestiaryNotifsEnabled = true;
 let achievementsSortedMode = true;
 let selectedBestiaryId = null;
@@ -170,6 +219,22 @@ function loadGlobalCodexMeta() {
       if (typeof parsed.notifs === 'boolean') bestiaryNotifsEnabled = parsed.notifs;
       if (typeof parsed.sortedAch === 'boolean') achievementsSortedMode = parsed.sortedAch;
       if (typeof parsed.graphicsUltra === 'boolean') graphicsUltra = parsed.graphicsUltra;
+      if (typeof parsed.backupReminder === 'boolean') backupReminderEnabled = parsed.backupReminder;
+      if (typeof parsed.autoExport === 'boolean') autoExportOnMenu = parsed.autoExport;
+      if (typeof parsed.lastExportAt === 'number') lastExportAt = parsed.lastExportAt;
+    }
+  } catch {}
+  try {
+    const rawKeys = localStorage.getItem(KEYBINDS_DB_KEY);
+    if (rawKeys) {
+      const parsed = JSON.parse(rawKeys);
+      const def = getPresetKeybinds('azerty');
+      for (const act of KEYBIND_ACTIONS) {
+        if (parsed[act.id] && parsed[act.id].code) {
+          def[act.id] = { code: parsed[act.id].code, label: parsed[act.id].label || formatKeyCode(parsed[act.id].code) };
+        }
+      }
+      keybinds = def;
     }
   } catch {}
 }
@@ -183,9 +248,230 @@ function saveBestiarySettings() {
     localStorage.setItem(BESTIARY_SETTINGS_KEY, JSON.stringify({
       notifs: bestiaryNotifsEnabled,
       sortedAch: achievementsSortedMode,
-      graphicsUltra
+      graphicsUltra,
+      backupReminder: backupReminderEnabled,
+      autoExport: autoExportOnMenu,
+      lastExportAt
     }));
   } catch {}
+}
+
+function saveKeybinds() {
+  try { localStorage.setItem(KEYBINDS_DB_KEY, JSON.stringify(keybinds)); } catch {}
+}
+
+function formatKeyCode(code, keyStr = '') {
+  if (code === 'Space') return 'Espace';
+  if (code === 'Tab') return 'Tab';
+  if (code === 'ShiftLeft' || code === 'ShiftRight') return 'Shift';
+  if (code === 'ControlLeft' || code === 'ControlRight') return 'Ctrl';
+  if (code === 'AltLeft' || code === 'AltRight') return 'Alt';
+  if (code === 'Enter') return 'Entree';
+  if (code === 'Backspace') return 'Retour';
+  if (code === 'ArrowUp') return 'Haut';
+  if (code === 'ArrowDown') return 'Bas';
+  if (code === 'ArrowLeft') return 'Gauche';
+  if (code === 'ArrowRight') return 'Droite';
+  if (keyStr && keyStr.length === 1 && keyStr !== ' ') return keyStr.toUpperCase();
+  if (code.startsWith('Key')) return code.slice(3);
+  if (code.startsWith('Digit')) return code.slice(5);
+  return code;
+}
+
+function kbLabel(actionId) {
+  return keybinds[actionId]?.label || '?';
+}
+
+function isActionCode(actionId, code) {
+  return keybinds[actionId]?.code === code;
+}
+
+function isArrowBoundElsewhere(arrowCode) {
+  return KEYBIND_ACTIONS.some(a => keybinds[a.id].code === arrowCode);
+}
+
+function updateDynamicKeyLabels() {
+  if (invToggleBtn) invToggleBtn.textContent = `Sac (${kbLabel('inventory')})`;
+  lastTutorialKey = '';
+  updateTutorialUI(true);
+}
+
+function renderControlsModal() {
+  controlsListEl.innerHTML = '';
+  for (const act of KEYBIND_ACTIONS) {
+    const row = document.createElement('div');
+    row.className = 'keybind-row';
+
+    const lbl = document.createElement('strong');
+    lbl.textContent = act.label;
+    row.appendChild(lbl);
+
+    const btn = document.createElement('button');
+    const isListening = rebindingAction === act.id;
+    btn.className = 'keybind-btn' + (isListening ? ' listening' : '');
+    btn.textContent = isListening ? 'Appuyez...' : kbLabel(act.id);
+    btn.onclick = () => {
+      rebindingAction = isListening ? null : act.id;
+      renderControlsModal();
+    };
+    row.appendChild(btn);
+    controlsListEl.appendChild(row);
+  }
+}
+
+function openControlsModal() {
+  rebindingAction = null;
+  renderControlsModal();
+  controlsModal.classList.remove('hidden');
+}
+
+function closeControlsModal() {
+  rebindingAction = null;
+  controlsModal.classList.add('hidden');
+}
+
+function formatExportStatusText() {
+  if (!lastExportAt) return { text: 'Dernier export : Jamais exportee', warn: true };
+  const mins = Math.floor((Date.now() - lastExportAt) / 60000);
+  if (mins < 1) return { text: 'Dernier export : A l instant', warn: false };
+  if (mins < 60) return { text: `Dernier export : il y a ${mins} min`, warn: mins >= 20 };
+  const hrs = Math.floor(mins / 60);
+  return { text: `Dernier export : il y a ${hrs} h`, warn: true };
+}
+
+function updatePauseExportStatus() {
+  if (!pauseExportStatusEl) return;
+  const st = formatExportStatusText();
+  pauseExportStatusEl.textContent = st.text;
+  pauseExportStatusEl.classList.toggle('warn', st.warn);
+}
+
+function exportCurrentSurvivalFromGame() {
+  if (!currentSurvivalId) return;
+  saveCurrentSurvival(false);
+  const db = readSurvivalsDB();
+  const rec = db.survivals.find(s => s.id === currentSurvivalId);
+  if (!rec) return;
+  exportSurvivalRecord(rec);
+  lastExportAt = Date.now();
+  playTimeSinceExport = 0;
+  saveBestiarySettings();
+  updatePauseExportStatus();
+  showGameToast('Sauvegarde exportee', rec.name + ' (.json)', 'chest', false);
+}
+
+function exportFullBackup() {
+  if (mode === 'playing') saveCurrentSurvival(false);
+  const db = readSurvivalsDB();
+  const payload = {
+    cinderFullBackup: true,
+    version: GAME_VERSION,
+    exportedAt: Date.now(),
+    survivals: db.survivals.filter(s => !s.isBasePlate),
+    achievements: [...unlockedAchievements],
+    settings: {
+      notifs: bestiaryNotifsEnabled,
+      sortedAch: achievementsSortedMode,
+      graphicsUltra,
+      backupReminder: backupReminderEnabled,
+      autoExport: autoExportOnMenu
+    },
+    keybinds
+  };
+  const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `cinder-sauvegarde-complete-v${GAME_VERSION}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+  lastExportAt = Date.now();
+  playTimeSinceExport = 0;
+  saveBestiarySettings();
+  updatePauseExportStatus();
+  showGameToast('Sauvegarde complete exportee', `${payload.survivals.length} survie(s) + succes`, 'chest', false);
+}
+
+// ==================== TUTORIEL DE DEPART (5 OBJECTIFS) ====================
+function getTutorialDefinitions() {
+  const woodCount = player ? countItem('wood') : 0;
+  return [
+    {
+      title: `Recolter 4 Bois (${Math.min(4, woodCount)}/4)`,
+      hint: 'Maintiens Clic Gauche sur un arbre proche',
+      done: () => countItem('wood') >= 4 || countItem('workbench') >= 1 || world.objects.some(o => o.type === 'workbench')
+    },
+    {
+      title: 'Fabriquer et poser un Etabli',
+      hint: `Ouvre le sac (${kbLabel('inventory')}), craft l Etabli puis pose-le (Clic Droit / ${kbLabel('use')})`,
+      done: () => world.objects.some(o => o.type === 'workbench')
+    },
+    {
+      title: 'Fabriquer un outil ou une arme',
+      hint: `Ouvre le sac (${kbLabel('inventory')}) pres de l Etabli : Hache, Pioche ou Epee`,
+      done: () => player.slots.some(s => s && ITEMS[s.id]?.type === 'tool')
+    },
+    {
+      title: 'Construire un abri avant la nuit',
+      hint: `Pose un Mur, une Porte (${kbLabel('interact')}) et un Toit (${kbLabel('rotate')} pour tourner)`,
+      done: () => {
+        const hasWall = world.objects.some(o => o.type === 'wood_wall' || o.type === 'stone_wall');
+        const hasDoor = world.objects.some(o => o.type === 'wood_door' || o.type === 'stone_door');
+        const hasRoof = Object.keys(world.roofs || {}).length > 0;
+        return hasWall && hasDoor && hasRoof;
+      }
+    },
+    {
+      title: 'Survivre a la premiere nuit',
+      hint: `Tiens jusqu au Jour 2 (baies + eau avec ${kbLabel('interact')} au bord d un lac)`,
+      done: () => dayCount >= 2
+    }
+  ];
+}
+
+function updateTutorialUI(force = false) {
+  if (!tutorialBox) return;
+  if (mode !== 'playing' || isCurrentBasePlate || tutorialDismissed || tutorialStep >= 5 || !world || !player) {
+    tutorialBox.classList.add('hidden');
+    return;
+  }
+
+  const defs = getTutorialDefinitions();
+  let advanced = false;
+  while (tutorialStep < defs.length && defs[tutorialStep].done()) {
+    tutorialStep++;
+    advanced = true;
+  }
+
+  if (advanced) {
+    playSfx('craft');
+    if (tutorialStep >= defs.length) {
+      showGameToast('Tutoriel termine !', 'Bonne survie dans CINDER', 'campfire', true);
+      tutorialBox.classList.add('hidden');
+      saveCurrentSurvival();
+      return;
+    } else {
+      tutorialBox.classList.add('pulse-done');
+      setTimeout(() => tutorialBox.classList.remove('pulse-done'), 700);
+    }
+  }
+
+  const cur = defs[tutorialStep];
+  const renderKey = `${tutorialStep}|${cur.title}|${cur.hint}`;
+  if (!force && renderKey === lastTutorialKey && !tutorialBox.classList.contains('hidden')) return;
+  lastTutorialKey = renderKey;
+
+  tutStepLabel.textContent = `OBJECTIF ${tutorialStep + 1}/5`;
+  tutTitleEl.textContent = cur.title;
+  tutHintEl.textContent = cur.hint;
+
+  tutDotsEl.innerHTML = '';
+  for (let i = 0; i < 5; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'tut-dot' + (i < tutorialStep ? ' done' : i === tutorialStep ? ' current' : '');
+    tutDotsEl.appendChild(dot);
+  }
+  tutorialBox.classList.remove('hidden');
 }
 
 function hasBestiaryStation() {
@@ -767,7 +1053,7 @@ function createNewSurvivalRecord(name) {
     isBasePlate: false,
     version: GAME_VERSION,
     updatedAt: Date.now(),
-    dayCount: 1, timeOfDay: 0.08, isDead: false,
+    dayCount: 1, timeOfDay: 0.08, isDead: false, tutorialStep: 0, tutorialDismissed: false,
     player: {
       x: w.spawnX, y: w.spawnY, hp: 100, hunger: 100, thirst: 100,
       slots, selectedSlot: 0, spawnX: w.spawnX, spawnY: w.spawnY, spawnBedId: null
@@ -834,6 +1120,7 @@ function saveCurrentSurvival(showFeedback = false) {
     id: currentSurvivalId, name: currentSurvivalName, isBasePlate: isCurrentBasePlate,
     version: GAME_VERSION, updatedAt: Date.now(), dayCount, timeOfDay, isDead,
     discovered: [...discoveredSet],
+    tutorialStep, tutorialDismissed,
     player: {
       x: player.x, y: player.y, hp: player.hp, hunger: player.hunger, thirst: player.thirst,
       slots: player.slots, selectedSlot: player.selectedSlot,
@@ -912,6 +1199,9 @@ function launchSurvivalRecord(rec) {
   spawnTimer = 2; screenShake = 0; paused = false;
   invOpen = false; activeCorpse = null; activeFurnace = null; activeChest = null; bestiaryOpen = false;
   discoveredSet = new Set(Array.isArray(rec.discovered) ? rec.discovered : []);
+  tutorialStep = typeof rec.tutorialStep === 'number' ? rec.tutorialStep : (isCurrentBasePlate ? 5 : 0);
+  tutorialDismissed = Boolean(rec.tutorialDismissed) || isCurrentBasePlate;
+  playTimeSinceExport = 0;
   for (const s of player.slots) if (s) discoveredSet.add(s.id);
   pickedSlotIndex = null; chestPicked = null;
   activeRoofKeys = new Set(); roofAlpha = 1; interiorKeys = new Set(); enclosedAlpha = 0;
@@ -938,6 +1228,7 @@ function launchSurvivalRecord(rec) {
     gameoverScreen.classList.add('hidden');
   }
   refreshInventoryUI();
+  updateDynamicKeyLabels();
 }
 
 function renderSurvivalsModal() {
@@ -1028,15 +1319,59 @@ function handleImportFile(file) {
   const reader = new FileReader();
   reader.onload = () => {
     try {
-      const rec = JSON.parse(reader.result);
-      if (!rec || !rec.world || !rec.player) return;
-      rec.id = 'surv_imp_' + Date.now();
-      rec.isBasePlate = false; rec.version = GAME_VERSION;
-      rec.name = (rec.name || 'Survie importee').slice(0, 26);
+      const data = JSON.parse(reader.result);
+      if (!data) return;
+
+      if (data.cinderFullBackup && Array.isArray(data.survivals)) {
+        const db = readSurvivalsDB();
+        let importedCount = 0;
+        for (const s of data.survivals) {
+          if (!s || !s.world || !s.player) continue;
+          s.id = 'surv_imp_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+          s.isBasePlate = false;
+          s.version = GAME_VERSION;
+          s.name = (s.name || 'Survie importee').slice(0, 26);
+          db.survivals.push(s);
+          importedCount++;
+        }
+        writeSurvivalsDB(db);
+
+        if (Array.isArray(data.achievements)) {
+          for (const a of data.achievements) unlockedAchievements.add(a);
+          saveGlobalAchievements();
+        }
+        if (data.settings) {
+          if (typeof data.settings.notifs === 'boolean') bestiaryNotifsEnabled = data.settings.notifs;
+          if (typeof data.settings.sortedAch === 'boolean') achievementsSortedMode = data.settings.sortedAch;
+          if (typeof data.settings.graphicsUltra === 'boolean') graphicsUltra = data.settings.graphicsUltra;
+          if (typeof data.settings.backupReminder === 'boolean') backupReminderEnabled = data.settings.backupReminder;
+          if (typeof data.settings.autoExport === 'boolean') autoExportOnMenu = data.settings.autoExport;
+          saveBestiarySettings();
+        }
+        if (data.keybinds) {
+          const def = getPresetKeybinds('azerty');
+          for (const act of KEYBIND_ACTIONS) {
+            if (data.keybinds[act.id]?.code) def[act.id] = data.keybinds[act.id];
+          }
+          keybinds = def;
+          saveKeybinds();
+          updateDynamicKeyLabels();
+        }
+        updateSettingsUI();
+        renderSurvivalsModal();
+        showGameToast('Sauvegarde complete importee', `${importedCount} survie(s) restauree(s)`, 'chest', true);
+        return;
+      }
+
+      if (!data.world || !data.player) return;
+      data.id = 'surv_imp_' + Date.now();
+      data.isBasePlate = false; data.version = GAME_VERSION;
+      data.name = (data.name || 'Survie importee').slice(0, 26);
       const db = readSurvivalsDB();
-      db.survivals.push(rec);
+      db.survivals.push(data);
       writeSurvivalsDB(db);
       renderSurvivalsModal();
+      showGameToast('Survie importee', data.name, 'chest', false);
     } catch {}
   };
   reader.readAsText(file);
@@ -1055,8 +1390,12 @@ function initMenuPreviewWorld() {
 }
 
 function returnToMenu() {
-  if (mode === 'playing') saveCurrentSurvival();
+  if (mode === 'playing') {
+    saveCurrentSurvival();
+    if (autoExportOnMenu && !isCurrentBasePlate) exportCurrentSurvivalFromGame();
+  }
   mode = 'menu'; paused = false;
+  if (tutorialBox) tutorialBox.classList.add('hidden');
   closeAllModals();
   gameUI.classList.add('hidden');
   gameoverScreen.classList.add('hidden');
@@ -1114,11 +1453,17 @@ function respawnInWorld() {
 
 function togglePause() {
   if (mode !== 'playing' || isDead) return;
+  if (!controlsModal.classList.contains('hidden')) { closeControlsModal(); return; }
   if (invOpen || activeFurnace || activeChest || activeCorpse || bestiaryOpen) { closeAllModals(); refreshInventoryUI(); return; }
   paused = !paused;
   mouse.down = false; hideTooltip();
-  if (paused) { saveCurrentSurvival(); pauseOverlay.classList.remove('hidden'); }
-  else { pauseOverlay.classList.add('hidden'); }
+  if (paused) {
+    saveCurrentSurvival();
+    updatePauseExportStatus();
+    pauseOverlay.classList.remove('hidden');
+  } else {
+    pauseOverlay.classList.add('hidden');
+  }
 }
 
 function updateSettingsUI() {
@@ -1129,6 +1474,11 @@ function updateSettingsUI() {
   minimapWrap.classList.toggle('hidden', !showMinimap);
   settingGraphicsBtn.textContent = graphicsUltra ? 'ULTRA' : 'CLASSIQUE';
   pauseGraphicsBtn.textContent = graphicsUltra ? 'GRAPHISMES : ULTRA' : 'GRAPHISMES : CLASSIQUE';
+  if (settingBackupRemindBtn) settingBackupRemindBtn.textContent = backupReminderEnabled ? 'ACTIVE' : 'COUPE';
+  if (settingAutoExportBtn) {
+    settingAutoExportBtn.textContent = autoExportOnMenu ? 'ACTIVE' : 'COUPE';
+    settingAutoExportBtn.classList.toggle('secondary', !autoExportOnMenu);
+  }
 }
 
 // ==================== TOOLTIPS ====================
@@ -2463,21 +2813,40 @@ function update(dt, now) {
   autosaveTimer += dt;
   if (autosaveTimer >= 10) { autosaveTimer = 0; saveCurrentSurvival(); }
 
-  timeOfDay += dt / 95;
-  if (timeOfDay >= 1) { timeOfDay -= 1; dayCount++; if (dayCount >= 2) unlockAchievement('survive_night'); }
-  const isNight = timeOfDay > 0.54 && timeOfDay < 0.90;
-  const phase = timeOfDay < 0.45 ? 'Jour' : timeOfDay < 0.55 ? 'Crepuscule' : timeOfDay < 0.90 ? 'Nuit' : 'Aube';
+  if (backupReminderEnabled && !isCurrentBasePlate) {
+    playTimeSinceExport += dt;
+    if (playTimeSinceExport >= 900) {
+      playTimeSinceExport = 0;
+      showGameToast('Pensez a exporter votre survie', 'Menu Pause -> Exporter (.json)', 'chest', false);
+    }
+  }
+
+  // Cycle Jour/Nuit de 10 minutes (600 s) : Jour 6m30, Crepuscule 42s, Nuit 2m, Aube 48s
+  timeOfDay += dt / 600;
+  if (timeOfDay >= 1) {
+    timeOfDay -= 1;
+    dayCount++;
+    if (dayCount >= 2) unlockAchievement('survive_night');
+    if (backupReminderEnabled && !isCurrentBasePlate && dayCount >= 2 && dayCount % 2 === 0 && (Date.now() - lastExportAt) > 600000) {
+      playTimeSinceExport = 0;
+      showGameToast(`Jour ${dayCount} atteint !`, 'Exportez votre survie (.json) depuis Pause', 'chest', false);
+    }
+  }
+  const isNight = timeOfDay >= 0.72 && timeOfDay < 0.92;
+  const phase = timeOfDay < 0.65 ? 'Jour' : timeOfDay < 0.72 ? 'Crepuscule' : timeOfDay < 0.92 ? 'Nuit' : 'Aube';
   dayInfo.textContent = `Jour ${dayCount} - ${phase}`;
   drawDayNightClock(clockCanvas, timeOfDay);
+
+  updateTutorialUI(false);
 
   const uiBusy = invOpen || Boolean(activeFurnace) || Boolean(activeChest) || Boolean(activeCorpse) || bestiaryOpen;
 
   if (!uiBusy) {
     let dx = 0, dy = 0;
-    if (keys['KeyW'] || keys['ArrowUp']) dy -= 1;
-    if (keys['KeyS'] || keys['ArrowDown']) dy += 1;
-    if (keys['KeyA'] || keys['ArrowLeft']) dx -= 1;
-    if (keys['KeyD'] || keys['ArrowRight']) dx += 1;
+    if (keys[keybinds.up.code] || (!isArrowBoundElsewhere('ArrowUp') && keys['ArrowUp'])) dy -= 1;
+    if (keys[keybinds.down.code] || (!isArrowBoundElsewhere('ArrowDown') && keys['ArrowDown'])) dy += 1;
+    if (keys[keybinds.left.code] || (!isArrowBoundElsewhere('ArrowLeft') && keys['ArrowLeft'])) dx -= 1;
+    if (keys[keybinds.right.code] || (!isArrowBoundElsewhere('ArrowRight') && keys['ArrowRight'])) dx += 1;
 
     player.isMoving = false;
     if (dx !== 0 || dy !== 0) {
@@ -2555,8 +2924,8 @@ function update(dt, now) {
   camera.zoom += (targetZoom - camera.zoom) * Math.min(1, dt * 5.5);
 
   // Faim, Soif, Vie & Mise a jour des jauges verticales style ARK
-  player.hunger = Math.max(0, player.hunger - dt * 0.65);
-  player.thirst = Math.max(0, player.thirst - dt * 0.95);
+  player.hunger = Math.max(0, player.hunger - dt * 0.14);
+  player.thirst = Math.max(0, player.thirst - dt * 0.20);
   if (player.hunger === 0) player.hp = Math.max(0, player.hp - dt * 3.5);
   if (player.thirst === 0) player.hp = Math.max(0, player.hp - dt * 4.5);
 
@@ -2591,17 +2960,19 @@ function update(dt, now) {
       renderCostPrompt(hoverHammer.costs);
     } else {
       hideCostPrompt();
+      const kInt = kbLabel('interact');
+      const kInv = kbLabel('inventory');
       if (hoverBed) { contextPrompt.textContent = 'Clic Droit : Definir le point de spawn sur ce lit'; contextPrompt.classList.remove('hidden'); }
-      else if (near && near.kind === 'corpse') { contextPrompt.textContent = 'E : Fouiller le cadavre'; contextPrompt.classList.remove('hidden'); }
-      else if (near && near.kind === 'chest') { contextPrompt.textContent = 'E : Ouvrir le Coffre'; contextPrompt.classList.remove('hidden'); }
-      else if (near && near.kind === 'bestiary') { contextPrompt.textContent = 'E : Ouvrir le Bestiaire'; contextPrompt.classList.remove('hidden'); }
-      else if (near && near.kind === 'furnace') { contextPrompt.textContent = 'E : Ouvrir le Four'; contextPrompt.classList.remove('hidden'); }
-      else if (near && near.kind === 'combiner') { contextPrompt.textContent = 'E : Ouvrir le Combineur'; contextPrompt.classList.remove('hidden'); }
-      else if (near && near.kind === 'door') { contextPrompt.textContent = near.ref.open ? 'E : Fermer la porte' : 'E : Ouvrir la porte'; contextPrompt.classList.remove('hidden'); }
-      else if (nearBench) { contextPrompt.textContent = 'Tab / I : Ouvrir l Etabli'; contextPrompt.classList.remove('hidden'); }
+      else if (near && near.kind === 'corpse') { contextPrompt.textContent = `${kInt} : Fouiller le cadavre`; contextPrompt.classList.remove('hidden'); }
+      else if (near && near.kind === 'chest') { contextPrompt.textContent = `${kInt} : Ouvrir le Coffre`; contextPrompt.classList.remove('hidden'); }
+      else if (near && near.kind === 'bestiary') { contextPrompt.textContent = `${kInt} : Ouvrir le Bestiaire`; contextPrompt.classList.remove('hidden'); }
+      else if (near && near.kind === 'furnace') { contextPrompt.textContent = `${kInt} : Ouvrir le Four`; contextPrompt.classList.remove('hidden'); }
+      else if (near && near.kind === 'combiner') { contextPrompt.textContent = `${kInt} : Ouvrir le Combineur`; contextPrompt.classList.remove('hidden'); }
+      else if (near && near.kind === 'door') { contextPrompt.textContent = near.ref.open ? `${kInt} : Fermer la porte` : `${kInt} : Ouvrir la porte`; contextPrompt.classList.remove('hidden'); }
+      else if (nearBench) { contextPrompt.textContent = `${kInv} : Ouvrir l Etabli`; contextPrompt.classList.remove('hidden'); }
       else if (nearWater) {
         const canFill = heldItem && (heldItem.type === 'canteen_empty' || heldItem.fillItem);
-        contextPrompt.textContent = canFill ? 'E / Clic Droit : Remplir la Gourde' : 'E : Boire de l eau';
+        contextPrompt.textContent = canFill ? `${kInt} / Clic Droit : Remplir la Gourde` : `${kInt} : Boire de l eau`;
         contextPrompt.classList.remove('hidden');
       } else { contextPrompt.classList.add('hidden'); }
     }
@@ -3053,6 +3424,30 @@ function moveMobSmart(mob, moveAngle, step) {
 
 // ==================== EVENEMENTS ====================
 window.addEventListener('keydown', e => {
+  if (rebindingAction) {
+    e.preventDefault();
+    if (e.code === 'Escape') {
+      rebindingAction = null;
+      renderControlsModal();
+      return;
+    }
+    const newCode = e.code;
+    const newLabel = formatKeyCode(e.code, e.key);
+    const oldBind = { ...keybinds[rebindingAction] };
+    for (const act of KEYBIND_ACTIONS) {
+      if (act.id !== rebindingAction && keybinds[act.id].code === newCode) {
+        keybinds[act.id] = oldBind;
+      }
+    }
+    keybinds[rebindingAction] = { code: newCode, label: newLabel };
+    rebindingAction = null;
+    saveKeybinds();
+    renderControlsModal();
+    updateDynamicKeyLabels();
+    playSfx('place');
+    return;
+  }
+
   if (document.activeElement === newSurvivalNameInput) {
     if (e.code === 'Enter') createAndLaunchNewSurvival();
     return;
@@ -3062,6 +3457,7 @@ window.addEventListener('keydown', e => {
 
   if (mode !== 'playing') {
     if (e.code === 'Escape') {
+      closeControlsModal();
       survivalsModal.classList.add('hidden');
       achievementsModal.classList.add('hidden');
       settingsModal.classList.add('hidden');
@@ -3073,11 +3469,12 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Escape') { togglePause(); return; }
   if (paused || isDead) return;
 
-  if (e.code === 'Tab' || e.code === 'KeyI') { e.preventDefault(); toggleSmartInventory(); return; }
-  if (e.code === 'KeyE') { handleInteractKey(); return; }
-  if (e.code === 'KeyC') { useSelectedItem(false); return; }
-  if (e.code === 'KeyX') { dismantleUnderMouse(); return; }
-  if (e.code === 'KeyR' && !invOpen && !activeFurnace && !activeChest && !activeCorpse && !bestiaryOpen) {
+  const isInvFallbackI = e.code === 'KeyI' && keybinds.inventory.code === 'Tab' && !KEYBIND_ACTIONS.some(a => keybinds[a.id].code === 'KeyI');
+  if (isActionCode('inventory', e.code) || isInvFallbackI) { e.preventDefault(); toggleSmartInventory(); return; }
+  if (isActionCode('interact', e.code)) { handleInteractKey(); return; }
+  if (isActionCode('use', e.code)) { useSelectedItem(false); return; }
+  if (isActionCode('dismantle', e.code)) { dismantleUnderMouse(); return; }
+  if (isActionCode('rotate', e.code) && !invOpen && !activeFurnace && !activeChest && !activeCorpse && !bestiaryOpen) {
     const held = player.heldItemId ? ITEMS[player.heldItemId] : null;
     if (held && held.type === 'placeable') {
       buildRotation = (buildRotation + 1) % 4;
@@ -3123,6 +3520,7 @@ document.querySelectorAll('[data-btab]').forEach(btn => {
   btn.onclick = () => { bestiaryTab = btn.dataset.btab; renderBestiaryUI(); };
 });
 document.getElementById('btn-create-survival').onclick = createAndLaunchNewSurvival;
+document.getElementById('btn-export-all').onclick = exportFullBackup;
 document.getElementById('btn-import-survival').onclick = () => importFileInput.click();
 importFileInput.onchange = e => { handleImportFile(e.target.files?.[0]); importFileInput.value = ''; };
 
@@ -3135,6 +3533,28 @@ document.querySelectorAll('[data-close]').forEach(btn => {
 settingSoundBtn.onclick = () => { setSoundEnabled(!isSoundEnabled()); updateSettingsUI(); };
 settingMinimapBtn.onclick = () => { showMinimap = !showMinimap; updateSettingsUI(); };
 settingGraphicsBtn.onclick = () => { graphicsUltra = !graphicsUltra; saveBestiarySettings(); updateSettingsUI(); };
+document.getElementById('setting-controls-btn').onclick = openControlsModal;
+settingBackupRemindBtn.onclick = () => { backupReminderEnabled = !backupReminderEnabled; saveBestiarySettings(); updateSettingsUI(); };
+settingAutoExportBtn.onclick = () => { autoExportOnMenu = !autoExportOnMenu; saveBestiarySettings(); updateSettingsUI(); };
+
+document.getElementById('preset-azerty-btn').onclick = () => {
+  keybinds = getPresetKeybinds('azerty'); rebindingAction = null;
+  saveKeybinds(); renderControlsModal(); updateDynamicKeyLabels(); playSfx('craft');
+};
+document.getElementById('preset-qwerty-btn').onclick = () => {
+  keybinds = getPresetKeybinds('qwerty'); rebindingAction = null;
+  saveKeybinds(); renderControlsModal(); updateDynamicKeyLabels(); playSfx('craft');
+};
+document.getElementById('preset-reset-btn').onclick = () => {
+  keybinds = getPresetKeybinds('azerty'); rebindingAction = null;
+  saveKeybinds(); renderControlsModal(); updateDynamicKeyLabels(); playSfx('place');
+};
+
+document.getElementById('tut-skip-btn').onclick = () => {
+  tutorialDismissed = true;
+  tutorialBox.classList.add('hidden');
+  saveCurrentSurvival();
+};
 
 document.getElementById('inv-toggle').onclick = toggleSmartInventory;
 document.getElementById('inv-close').onclick = closeInventory;
@@ -3149,7 +3569,9 @@ document.getElementById('pause-toggle').onclick = togglePause;
 document.getElementById('pause-resume').onclick = togglePause;
 pauseSoundBtn.onclick = () => { setSoundEnabled(!isSoundEnabled()); updateSettingsUI(); };
 pauseGraphicsBtn.onclick = () => { graphicsUltra = !graphicsUltra; saveBestiarySettings(); updateSettingsUI(); };
+document.getElementById('pause-controls').onclick = openControlsModal;
 document.getElementById('pause-save').onclick = () => { saveCurrentSurvival(true); togglePause(); };
+document.getElementById('pause-export').onclick = exportCurrentSurvivalFromGame;
 document.getElementById('pause-menu').onclick = returnToMenu;
 
 document.getElementById('respawn-btn').onclick = respawnInWorld;
@@ -3160,6 +3582,7 @@ loadGlobalCodexMeta();
 readSurvivalsDB();
 initMenuPreviewWorld();
 updateSettingsUI();
+updateDynamicKeyLabels();
 
 let lastTime = performance.now();
 function loop(now) {

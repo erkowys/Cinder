@@ -629,14 +629,18 @@ export function drawDayNightClock(canvas, timeOfDay) {
   ctx.save();
   ctx.translate(w / 2, h / 2);
 
-  const isNight = timeOfDay > 0.54 && timeOfDay < 0.90;
-  ctx.fillStyle = isNight ? '#15203b' : '#2d6a9f';
+  const isNight = timeOfDay >= 0.72 && timeOfDay < 0.92;
+  ctx.fillStyle = isNight ? '#15203b' : (timeOfDay >= 0.65 && timeOfDay < 0.72 ? '#8f4b2c' : '#2d6a9f');
   ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
 
   ctx.save();
   ctx.beginPath(); ctx.arc(0, 0, r - 1, 0, Math.PI * 2); ctx.clip();
 
-  const angle = timeOfDay * Math.PI * 2 - Math.PI / 2;
+  // Mappe 0..0.72 (Jour+Crepuscule) sur la moitie haute de l'horloge et 0.72..1.0 (Nuit+Aube) sur la moitie basse
+  let clockPhase;
+  if (timeOfDay < 0.72) clockPhase = (timeOfDay / 0.72) * 0.5;
+  else clockPhase = 0.5 + ((timeOfDay - 0.72) / 0.28) * 0.5;
+  const angle = clockPhase * Math.PI * 2 - Math.PI;
   const sx = Math.cos(angle) * (r * 0.55);
   const sy = Math.sin(angle) * (r * 0.55);
 
