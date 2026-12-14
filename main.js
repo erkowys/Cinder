@@ -160,7 +160,7 @@ const KEYBIND_ACTIONS = [
   { id: 'rotate', label: 'Tourner une construction' },
   { id: 'quickEat', label: 'Manger rapide (depuis le sac)' },
   { id: 'quickDrink', label: 'Boire rapide (eau douce prioritaire)' },
-  { id: 'lockOn', label: 'Lock-On ennemi le plus proche (maintenir)' }
+  { id: 'lockOn', label: 'Lock-On creature la plus proche (maintenir)' }
 ];
 
 function getPresetKeybinds(layout = 'azerty') {
@@ -188,9 +188,12 @@ let gpMoveY = 0;
 let gpAimAngle = 0;
 let gpAttackDown = false;
 let gpLockHeld = false;
+let gpLtBuildHeld = false;
 let gpLtHoldTime = 0;
 let gpLtUsedOnPress = false;
 let lockedTarget = null;
+let lastDragBuildKey = '';
+const CONTINUOUS_BUILD_TYPES = new Set(['wood_wall', 'stone_wall', 'wood_floor', 'stone_floor', 'wood_roof', 'stone_roof']);
 let gpPrevButtons = [];
 let gpCursorX = window.innerWidth / 2;
 let gpCursorY = window.innerHeight / 2;
@@ -233,7 +236,7 @@ const INDOOR_NIGHT_ZOOM = 2.52;
 const ANIMAL_VISION_RANGE = 345;
 
 const keys = {};
-const mouse = { x: 0, y: 0, down: false };
+const mouse = { x: 0, y: 0, down: false, rightDown: false };
 
 function resize() {
   canvas.width = window.innerWidth;
@@ -3022,7 +3025,7 @@ function getBuildPreview() {
     const tileFree = !world.objects.some(o => o.gx === gx && o.gy === gy);
     valid = valid && notOnPlayer && tileFree;
   }
-  return { gx, gy, cx, cy, key, itemId, layer: item.layer, placeType: item.placeType, color: item.color, rotation: buildRotation, valid };
+  return { gx, gy, cx, cy, key, itemId, count: countItem(itemId), layer: item.layer, placeType: item.placeType, color: item.color, rotation: buildRotation, valid };
 }
 
 function dismantleUnderMouse() {
@@ -3419,7 +3422,7 @@ function pollGamepad(dt) {
   }
 
   if (!gp) {
-    gpMoveX = 0; gpMoveY = 0; gpAttackDown = false; gpLockHeld = false;
+    gpMoveX = 0; gpMoveY = 0; gpAttackDown = false; gpLockHeld = false; gpLtBuildHeld = false;
     if (gamepadCursorEl) gamepadCursorEl.classList.add('hidden');
     return;
   }
@@ -3453,7 +3456,7 @@ function pollGamepad(dt) {
   }
 
   if (inUi) {
-    gpMoveX = 0; gpMoveY = 0; gpAttackDown = false; gpLockHeld = false;
+    gpMoveX = 0; gpMoveY = 0; gpAttackDown = false; gpLockHeld = false; gpLtBuildHeld = false;
     // Stick Gauche ou Droit deplace le curseur virtuel dans tous les menus/modales
     const cx = Math.abs(rx) > Math.abs(lx) ? rx : lx;
     const cy = Math.abs(ry) > Math.abs(ly) ? ry : ly;
@@ -3512,13 +3515,20 @@ function pollGamepad(dt) {
     // RT / R2 (7) : Taper / Recolter / Tirer (maintenir)
     gpAttackDown = btnDown(7);
 
-    // LT / L2 (6) : Maintenir = Lock-On sur l'ennemi le plus proche | Appui court = Poser / Utiliser / Lit
+    // LT / L2 (6) : Construction continue si mur/sol/toit en main, sinon Maintenir = Lock-On / Appui court = Poser/Utiliser
     const ltNow = btnDown(6);
+    const heldNow = player.heldItemId ? ITEMS[player.heldItemId] : null;
+    const isDragBuildable = Boolean(heldNow && heldNow.type === 'placeable' && CONTINUOUS_BUILD_TYPES.has(heldNow.placeType));
+
     if (btnEdge(6)) {
       gpLtHoldTime = 0;
-      const held = player.heldItemId ? ITEMS[player.heldItemId] : null;
-      const isUtilityItem = held && (held.type === 'placeable' || held.type === 'food' || held.type === 'drink' || held.type === 'canteen_empty' || held.type === 'purifying_canteen' || held.toolType === 'hammer');
+      lastDragBuildKey = '';
+      const isUtilityItem = heldNow && (heldNow.type === 'placeable' || heldNow.type === 'food' || heldNow.type === 'drink' || heldNow.type === 'canteen_empty' || heldNow.type === 'purifying_canteen' || heldNow.toolType === 'hammer');
       if (isUtilityItem) {
+        if (isDragBuildable) {
+          const pv = getBuildPreview();
+          if (pv && pv.valid) lastDragBuildKey = pv.key;
+        }
         useSelectedItem(true);
         gpLtUsedOnPress = true;
       } else {
@@ -3527,14 +3537,22 @@ function pollGamepad(dt) {
     }
     if (ltNow) {
       gpLtHoldTime += dt;
-      gpLockHeld = true;
+      if (isDragBuildable) {
+        gpLtBuildHeld = true;
+        gpLockHeld = false;
+      } else {
+        gpLtBuildHeld = false;
+        gpLockHeld = true;
+      }
     } else {
       if (gpPrevButtons[6] && !gpLtUsedOnPress && gpLtHoldTime < 0.22 && !lockedTarget) {
         useSelectedItem(true);
       }
       gpLockHeld = false;
+      gpLtBuildHeld = false;
       gpLtHoldTime = 0;
       gpLtUsedOnPress = false;
+      if (!mouse.rightDown) lastDragBuildKey = '';
     }
 
     // LB / L1 (4) & RB / R1 (5) : Changer de slot barre rapide
@@ -3645,7 +3663,7 @@ function update(dt, now) {
       }
     }
 
-    // Verrouillage Lock-On (Manette : maintenir LT/L2 | PC : maintenir Ctrl)
+    // Verrouillage Lock-On universel (agressifs, neutres & passifs : zombies, squelettes, vaches, moutons...)
     const pcLockDown = Boolean(
       keys[keybinds.lockOn.code] ||
       (keybinds.lockOn.code === 'ControlLeft' && keys['ControlRight'])
@@ -3660,6 +3678,15 @@ function update(dt, now) {
         const blocked = hasWallBetween(world, player.x, player.y, m.x, m.y);
         const score = d + (blocked ? 260 : 0);
         if (score < bestScore) { bestScore = score; best = m; }
+      }
+      for (const a of world.animals) {
+        if (a.hp <= 0) continue;
+        const d = Math.hypot(a.x - player.x, a.y - player.y);
+        if (d > 480) continue;
+        const blocked = hasWallBetween(world, player.x, player.y, a.x, a.y);
+        // Legere priorite aux ennemis agressifs s'il y en a un tout proche en combat
+        const score = d + 90 + (blocked ? 260 : 0);
+        if (score < bestScore) { bestScore = score; best = a; }
       }
       lockedTarget = best;
     } else {
@@ -3676,9 +3703,23 @@ function update(dt, now) {
       const wm = screenToWorld(mouse.x, mouse.y);
       player.angle = Math.atan2(wm.y - player.y, wm.x - player.x);
     }
+
+    // QOL : Construction continue en maintenant Clic Droit (PC) ou LT/L2 (Manette) sur murs, sols et toits
+    if (mouse.rightDown || gpLtBuildHeld) {
+      const heldItem = player.heldItemId ? ITEMS[player.heldItemId] : null;
+      if (heldItem && heldItem.type === 'placeable' && CONTINUOUS_BUILD_TYPES.has(heldItem.placeType)) {
+        const pv = getBuildPreview();
+        if (pv && pv.valid && pv.key !== lastDragBuildKey) {
+          lastDragBuildKey = pv.key;
+          useSelectedItem(false);
+        }
+      }
+    }
+
     if (mouse.down || gpAttackDown) performAttack();
   } else {
     lockedTarget = null;
+    mouse.rightDown = false;
   }
 
   if (player.attackCooldown > 0) player.attackCooldown -= dt;
@@ -4247,7 +4288,7 @@ function update(dt, now) {
 
   let camTargetX = player.x;
   let camTargetY = player.y;
-  if (lockedTarget && world.mobs.includes(lockedTarget)) {
+  if (lockedTarget && (world.mobs.includes(lockedTarget) || world.animals.includes(lockedTarget))) {
     camTargetX = player.x + (lockedTarget.x - player.x) * 0.30;
     camTargetY = player.y + (lockedTarget.y - player.y) * 0.30;
   } else {
@@ -4434,9 +4475,18 @@ window.addEventListener('mousemove', e => {
 canvas.addEventListener('mousedown', e => {
   if (mode !== 'playing' || paused || isDead || invOpen || activeFurnace || activePurifier || activeChest || activeCorpse || bestiaryOpen) return;
   if (e.button === 0) mouse.down = true;
-  if (e.button === 2) useSelectedItem(true);
+  if (e.button === 2) {
+    mouse.rightDown = true;
+    const pv = getBuildPreview();
+    lastDragBuildKey = (pv && pv.valid) ? pv.key : '';
+    useSelectedItem(true);
+  }
 });
-window.addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
+window.addEventListener('mouseup', e => {
+  if (e.button === 0) mouse.down = false;
+  if (e.button === 2) { mouse.rightDown = false; lastDragBuildKey = ''; }
+});
+window.addEventListener('blur', () => { mouse.down = false; mouse.rightDown = false; lastDragBuildKey = ''; });
 canvas.addEventListener('wheel', e => {
   if (mode !== 'playing' || paused || invOpen || activeFurnace || activePurifier || activeChest || activeCorpse || bestiaryOpen) return;
   player.selectedSlot = (player.selectedSlot + (e.deltaY > 0 ? 1 : -1) + 6) % 6;

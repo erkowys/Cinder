@@ -359,14 +359,15 @@ export function renderGame(ctx, canvas, state) {
     drawProjectile(ctx, proj);
   }
 
-  // 9b. Reticule de verrouillage (Lock-On Manette LT/L2 & PC Ctrl)
+  // 9b. Reticule de verrouillage universel (Rouge = ennemi agressif | Vert/Dore = animal passif)
   if (!isMenu && lockedMob) {
+    const isPassive = Boolean(lockedMob.animalType);
     ctx.save();
     ctx.translate(lockedMob.x, lockedMob.y);
     const pulse = 1 + Math.sin(now * 0.012) * 0.08;
     const r = (lockedMob.radius + 11) * pulse;
     ctx.rotate(now * 0.0022);
-    ctx.strokeStyle = '#ff5e57';
+    ctx.strokeStyle = isPassive ? '#5ee886' : '#ff5e57';
     ctx.lineWidth = 2.4;
     for (let i = 0; i < 4; i++) {
       ctx.rotate(Math.PI / 2);
@@ -996,6 +997,26 @@ function drawPreview(ctx, preview) {
   ctx.translate(-16, -16);
   drawItemSprite(ctx, preview.itemId, 32);
   ctx.restore();
+
+  // QOL : Compteur d'elements restants sur l'apercu de construction
+  if (typeof preview.count === 'number' && preview.count > 0) {
+    ctx.save();
+    const label = `x${preview.count}`;
+    ctx.font = '900 11px "Trebuchet MS", sans-serif';
+    const tw = ctx.measureText(label).width;
+    const bx = px + TILE_SIZE - tw - 9;
+    const by = py + TILE_SIZE - 16;
+    ctx.fillStyle = 'rgba(18, 13, 9, 0.88)';
+    ctx.fillRect(bx, by, tw + 7, 14);
+    ctx.strokeStyle = preview.valid ? '#4be381' : '#ff5e57';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx, by, tw + 7, 14);
+    ctx.fillStyle = '#fff3d6';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, bx + 3.5, by + 7.5);
+    ctx.restore();
+  }
 }
 
 function drawWoodFloor(ctx, px, py) {
