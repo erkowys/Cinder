@@ -1,4 +1,4 @@
-export const GAME_VERSION = '0.10.4';
+export const GAME_VERSION = '0.11';
 export const TILE_SIZE = 48;
 export const CHUNK_SIZE = 16;
 
@@ -21,6 +21,7 @@ export const ITEMS = {
 
   // Nourriture
   berry: { id: 'berry', name: 'Baies', type: 'food', sortGroup: 2, maxStack: 32, color: '#c0392b', hunger: 20, thirst: 6, heal: 6, info: 'Recoltees sur les buissons sauvages.' },
+  apple: { id: 'apple', name: 'Pomme', type: 'food', sortGroup: 2, maxStack: 32, color: '#d63031', hunger: 26, thirst: 10, heal: 10, info: 'Fruit juteux recolte sur les Grands Arbres a Pommes.' },
   mutton_raw: { id: 'mutton_raw', name: 'Mouton Cru', type: 'food', sortGroup: 2, maxStack: 32, color: '#d66b6b', hunger: 18, heal: 4, info: 'A cuire dans un Four pour un bien meilleur apport.' },
   mutton_cooked: { id: 'mutton_cooked', name: 'Mouton Cuit', type: 'food', sortGroup: 2, maxStack: 32, color: '#9e4724', hunger: 45, heal: 20, info: 'Viande de mouton grillee au Four.' },
   beef_raw: { id: 'beef_raw', name: 'Boeuf Cru', type: 'food', sortGroup: 2, maxStack: 32, color: '#b83c3c', hunger: 22, heal: 5, info: 'A cuire dans un Four pour un gros gain de faim et vie.' },
@@ -196,6 +197,14 @@ export const CODEX_ENTITIES = [
     lore: 'Arbre massif et ancien. Exige au moins une Hache en Bois pour etre abattu.'
   },
   {
+    id: 'entity_apple_big_tree',
+    tab: 'nature',
+    name: 'Grand Arbre a Pommes',
+    sprite: 'entity_apple_big_tree',
+    stats: '155 PV | +5 Bois | 80% 1 Pomme / 20% 3 Pommes | Hache requise',
+    lore: 'Variante rare du Grand Arbre reconnue a ses pommes rouges dans le feuillage.'
+  },
+  {
     id: 'entity_rock',
     tab: 'nature',
     name: 'Rocher',
@@ -231,6 +240,7 @@ export const CODEX_BONUS_INFO = {
   // Ressources naturelles
   entity_tree: 'L arbre standard est la premiere source de bois des le debut de partie. Il se coupe a mains nues mais tombe beaucoup plus vite avec une Hache en Bois, Silex ou Pierre.',
   entity_big_tree: 'Bien plus massif et resistant qu un arbre classique, le Grand Arbre donne 5 Bois d un coup. Il est impossible de l entamer sans posseder au minimum une Hache en Bois.',
+  entity_apple_big_tree: 'Aussi rare qu un filon de charbon, ce Grand Arbre fruitier offre 5 Bois et des Pommes fraiches (80% de chance d en obtenir 1, 20% d en obtenir 3). Reperez ses points rouges en explorant les forets.',
   entity_rock: 'Les rochers exigent une Pioche pour etre mines. En plus de fournir 3 Pierres, chaque rocher brise a 30% de chance de liberer un Silex, essentiel pour les outils rapides et l Arc.',
   entity_coal_rock: 'Deux fois plus rare que les rochers classiques, le Filon de Charbon se reconnait a ses veines noires brillantes. C est le meilleur combustible du jeu pour alimenter vos Fours sur la duree.',
   entity_bush: 'Les buissons a baies poussent un peu partout et depannent bien la faim et legerement la soif. Une Dague en Silex permet de les recolter en un seul coup instantane.',
@@ -247,6 +257,7 @@ export const CODEX_BONUS_INFO = {
 
   // Nourriture
   berry: 'Les baies sont une nourriture legere ideale au Jour 1 : elles rendent un peu de faim, de soif et de vie, mais restent bien moins efficaces que la viande cuite.',
+  apple: 'La Pomme est plus nourrissante et plus rafraichissante que les baies (+26 Faim, +10 Soif, +10 Vie). Un excellent encas d exploration recolte sur les Grands Arbres a Pommes.',
   mutton_raw: 'La viande de mouton crue depanne en urgence, mais la cuire dans un Four multiplie par plus de deux son apport en faim et quintuple le soin.',
   mutton_cooked: 'La viande de mouton cuite est une nourriture tres efficace qui restaure 45 points de faim et 20 points de vie en une seule bouchee.',
   beef_raw: 'Le boeuf cru se recolte a 100% sur les vaches. Passez-le toujours au Four des que possible pour obtenir le meilleur aliment du jeu.',

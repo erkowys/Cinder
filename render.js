@@ -1,5 +1,5 @@
 import { TILE_SIZE, ITEMS } from './data.js';
-import { getTileAndDecor, getTileAtGrid } from './world.js';
+import { getTileAndDecor, getTileAtGrid, getWaterDepthAt } from './world.js';
 import { drawItemSprite } from './sprites.js';
 
 const lightCanvas = document.createElement('canvas');
@@ -161,11 +161,13 @@ export function renderGame(ctx, canvas, state) {
         const nRight = getTileAtGrid(world, x + 1, y) !== 0;
         const isShallow = nTop || nBot || nLeft || nRight;
 
-        const wave = Math.sin(now * 0.0028 + x * 0.9 + y * 0.7) * 7;
-        if (graphicsUltra && isShallow) {
-          ctx.fillStyle = `rgb(${32 + wave}, ${118 + wave}, ${156 + wave * 0.5})`;
+        const wave = Math.sin(now * 0.0028 + x * 0.9 + y * 0.7) * 6;
+        if (isShallow) {
+          // Eau claire (peu profonde, tete hors de l'eau)
+          ctx.fillStyle = `rgb(${44 + wave}, ${142 + wave}, ${176 + wave * 0.5})`;
         } else {
-          ctx.fillStyle = `rgb(${22 + wave}, ${86 + wave}, ${138 + wave * 0.5})`;
+          // Eau bleu fonce (profonde, sous l'eau -> oxygene)
+          ctx.fillStyle = `rgb(${14 + wave * 0.6}, ${56 + wave * 0.7}, ${106 + wave * 0.5})`;
         }
         ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
 
@@ -322,7 +324,7 @@ export function renderGame(ctx, canvas, state) {
       const agy = Math.floor(animal.y / TILE_SIZE);
       if (!interiorKeys || !interiorKeys.has(`${agx},${agy}`)) continue;
     }
-    drawAnimal(ctx, animal, now);
+    drawAnimal(ctx, animal, now, world);
   }
 
   // 7. Monstres (Caches dehors en maison close la nuit)
@@ -339,16 +341,16 @@ export function renderGame(ctx, canvas, state) {
         if (enclosedAlpha >= 0.72) continue;
         ctx.save();
         ctx.globalAlpha = Math.max(0, 1 - enclosedAlpha * 1.4);
-        drawMob(ctx, mob, now);
+        drawMob(ctx, mob, now, world);
         ctx.restore();
         continue;
       }
     }
-    drawMob(ctx, mob, now);
+    drawMob(ctx, mob, now, world);
   }
 
   // 8. Joueur
-  if (!isMenu) drawPlayer(ctx, player, now);
+  if (!isMenu) drawPlayer(ctx, player, now, world);
 
   // 9. Projectiles
   for (const proj of world.projectiles) {
@@ -565,6 +567,12 @@ export function renderGame(ctx, canvas, state) {
 
   ctx.restore();
 
+  // 16b. Teinte sous-marine quand le joueur nage en eau profonde
+  if (!isMenu && getWaterDepthAt(world, player.x, player.y) === 2) {
+    ctx.fillStyle = 'rgba(12, 72, 128, 0.28)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
   // 17. Cycle lumineux complet (Matin frais, Crepuscule 0.65..0.72 & Aube 0.92..1.00 dores)
   if (!isMenu) {
     let golden = 0;
@@ -768,12 +776,27 @@ function drawStunStars(ctx, now, yOffset = -22) {
   ctx.restore();
 }
 
-function drawAnimal(ctx, a, now) {
+function drawWaterRipple(ctx, radius, depth, now, seed = 0) {
+  if (depth <= 0) return;
+  const r = radius + 4 + Math.sin(now * 0.008 + seed) * 2.5;
+  ctx.strokeStyle = depth === 2 ? 'rgba(130, 225, 255, 0.55)' : 'rgba(220, 248, 255, 0.65)';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.ellipse(0, 4, r, r * 0.62, 0, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+function drawAnimal(ctx, a, now, world) {
   ctx.save();
   ctx.translate(a.x, a.y);
-
-  ctx.fillStyle = 'rgba(0,0,0,0.26)';
-  ctx.beginPath(); ctx.ellipse(0, 10, a.radius + 2, 7, 0, 0, Math.PI * 2); ctx.fill();
+  const wDepth = world ? getWaterDepthAt(world, a.x, a.y) : 0;
+  if (wDepth > 0) {
+    drawWaterRipple(ctx, a.radius, wDepth, now, a.id);
+    if (wDepth === 2) ctx.globalAlpha = 0.76;
+  } else {
+    ctx.fillStyle = 'rgba(0,0,0,0.26)';
+    ctx.beginPath(); ctx.ellipse(0, 10, a.radius + 2, 7, 0, 0, Math.PI * 2); ctx.fill();
+  }
 
   const bob = a.stunTimer > 0 ? 0 : Math.sin(now * 0.012 + a.id) * 1.1;
 
@@ -998,7 +1021,7 @@ function drawObject(ctx, obj, now, spawnBedId, sun = { sx: 5, sy: 12, alpha: 0.2
     ctx.fillStyle = '#2e7334';
     ctx.beginPath(); ctx.arc(-5 + wind, -14, 16, 0, Math.PI * 2); ctx.arc(7 + wind, -9, 13, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#439449'; ctx.beginPath(); ctx.arc(-7 + wind, -17, 9, 0, Math.PI * 2); ctx.fill();
-  } else if (obj.type === 'big_tree') {
+  } else if (obj.type === 'big_tree' || obj.type === 'apple_big_tree') {
     ctx.fillStyle = `rgba(8, 12, 10, ${Math.min(0.42, sun.alpha * 1.2)})`;
     ctx.beginPath(); ctx.ellipse(sun.sx * 1.2, 13 + sun.sy * 0.7, 35, 18, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#4d2c14'; ctx.strokeStyle = '#211005'; ctx.lineWidth = 2;
@@ -1013,6 +1036,15 @@ function drawObject(ctx, obj, now, spawnBedId, sun = { sx: 5, sy: 12, alpha: 0.2
     ctx.fill();
     ctx.fillStyle = '#367d3c';
     ctx.beginPath(); ctx.arc(-9 + wind, -22, 12, 0, Math.PI * 2); ctx.arc(6 + wind, -18, 10, 0, Math.PI * 2); ctx.fill();
+    if (obj.type === 'apple_big_tree') {
+      // Pommes rouges visibles dans le feuillage du Grand Arbre
+      for (const [ax, ay] of [[-15, -14], [14, -18], [-4, -30], [7, -6], [-10, -4], [18, -8]]) {
+        ctx.fillStyle = '#d63031'; ctx.strokeStyle = '#5e1111'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(ax + wind, ay, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffa8a8';
+        ctx.beginPath(); ctx.arc(ax - 1.3 + wind, ay - 1.3, 1.3, 0, Math.PI * 2); ctx.fill();
+      }
+    }
   } else if (obj.type === 'rock' || obj.type === 'coal_rock') {
     const isCoal = obj.type === 'coal_rock';
     ctx.fillStyle = `rgba(8, 10, 12, ${sun.alpha})`;
@@ -1237,30 +1269,36 @@ function drawObject(ctx, obj, now, spawnBedId, sun = { sx: 5, sy: 12, alpha: 0.2
   ctx.restore();
 
   if (obj.hp < obj.maxHp) {
-    const barY = obj.type === 'big_tree' ? -46 : -30;
+    const barY = (obj.type === 'big_tree' || obj.type === 'apple_big_tree') ? -46 : -30;
     ctx.fillStyle = '#140f0c'; ctx.fillRect(-17, barY, 34, 6);
     ctx.fillStyle = '#e0483e'; ctx.fillRect(-16, barY + 1, 32 * (obj.hp / obj.maxHp), 4);
   }
   ctx.restore();
 }
 
-function drawPlayer(ctx, player, now) {
+function drawPlayer(ctx, player, now, world) {
   ctx.save();
   ctx.translate(player.x, player.y);
+  const wDepth = world ? getWaterDepthAt(world, player.x, player.y) : 0;
 
   const walkPhase = (player.walkCycle || 0);
   const walkBob = player.isMoving ? Math.sin(walkPhase) * 1.6 : Math.sin(now * 0.004) * 0.55;
   const footShift = player.isMoving ? Math.sin(walkPhase) * 3.8 : 0;
 
-  ctx.fillStyle = 'rgba(0,0,0,0.32)';
-  ctx.beginPath(); ctx.ellipse(0, 12, 15, 8, 0, 0, Math.PI * 2); ctx.fill();
+  if (wDepth > 0) {
+    drawWaterRipple(ctx, 14, wDepth, now, 1);
+    if (wDepth === 2) ctx.globalAlpha = 0.72;
+  } else {
+    ctx.fillStyle = 'rgba(0,0,0,0.32)';
+    ctx.beginPath(); ctx.ellipse(0, 12, 15, 8, 0, 0, Math.PI * 2); ctx.fill();
+  }
 
   ctx.translate(0, walkBob);
   ctx.rotate(player.angle);
   const swing = player.swingTimer > 0 ? Math.sin(player.swingTimer * 30) * 0.95 : 0;
 
-  // Petits pas visibles en mouvement
-  if (player.isMoving) {
+  // Petits pas visibles en mouvement (uniquement sur terre)
+  if (player.isMoving && wDepth === 0) {
     ctx.fillStyle = '#3b2414';
     ctx.beginPath();
     ctx.ellipse(footShift, -7, 4.2, 2.8, 0, 0, Math.PI * 2);
@@ -1330,9 +1368,10 @@ function drawFireSprite(ctx, now, seed) {
   ctx.fill();
 }
 
-function drawMob(ctx, mob, now) {
+function drawMob(ctx, mob, now, world) {
   ctx.save();
   ctx.translate(mob.x, mob.y);
+  const wDepth = world ? getWaterDepthAt(world, mob.x, mob.y) : 0;
 
   const emerging = mob.spawnTimer > 0;
   let emergeProg = 1;
@@ -1344,6 +1383,9 @@ function drawMob(ctx, mob, now) {
     ctx.translate(0, (1 - emergeProg) * 14);
     ctx.scale(0.55 + emergeProg * 0.45, 0.35 + emergeProg * 0.65);
     ctx.globalAlpha = Math.min(1, emergeProg * 1.25);
+  } else if (wDepth > 0) {
+    drawWaterRipple(ctx, mob.radius, wDepth, now, mob.id || 2);
+    if (wDepth === 2) ctx.globalAlpha = 0.75;
   } else {
     ctx.fillStyle = 'rgba(0,0,0,0.32)';
     ctx.beginPath(); ctx.ellipse(0, 11, 15, 7, 0, 0, Math.PI * 2); ctx.fill();

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CINDER v0.10.4 - Survie 2D</title>
+  <title>CINDER v0.11 - Survie 2D</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -26,7 +26,7 @@
         <button id="btn-settings" class="menu-btn">PARAMETRES</button>
         <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
       </div>
-      <div class="menu-version">v0.10.4 &mdash; Room Vision &amp; AI Polish Patch</div>
+      <div class="menu-version">v0.11 &mdash; Tides &amp; Orchard Update</div>
     </div>
   </div>
 
@@ -110,6 +110,15 @@
         <button class="close-btn" data-close="changelog-modal">X</button>
       </div>
       <div class="modal-body changelog-content">
+        <div class="log-entry">
+          <div class="log-ver">v0.11 &mdash; Tides &amp; Orchard Update</div>
+          <ul>
+            <li>Nage &amp; Profondeur d'eau : traversez l'eau claire (peu profonde, -30% vitesse, tete hors de l'eau) et l'eau bleu fonce (profonde, -50% vitesse, sous l'eau avec barre d'Oxygene de 15s sous les jauges principales).</li>
+            <li>IA Eau universelle : les animaux (vaches, moutons et futurs animaux) ne foncent plus jamais dans l'eau et longent les rives pour fuir ; zombies et squelettes ne spawnent jamais dans l'eau et contournent toujours par la terre en priorite.</li>
+            <li>Nouvelle variante rare — Grand Arbre a Pommes : donne +5 Bois ainsi que 1 Pomme (80%) ou 3 Pommes (20%) a l'abattage (Hache requise).</li>
+            <li>Bestiaire plus authentique : les arbres, rochers, animaux et monstres ne se debloquent desormais que lorsque vous les cassez ou les tuez.</li>
+          </ul>
+        </div>
         <div class="log-entry">
           <div class="log-ver">v0.10.4 &mdash; Room Vision &amp; AI Polish Patch</div>
           <ul>
@@ -216,6 +225,7 @@
   <!-- HUD EN JEU (NOUVEAU HUD SURVIE STYLE ARK) -->
   <div id="game-ui" class="hidden">
     <div id="hud-top">
+      <div class="hud-left-stack">
       <div class="vitals-dock">
         <div class="vital-capsule hp-cap" id="stat-hp" title="Vie">
           <div class="vital-glass">
@@ -246,6 +256,16 @@
           <div class="vital-val" id="thirst-val">100</div>
           <div class="vital-lbl">SOIF</div>
         </div>
+      </div>
+
+      <div class="oxygen-row" id="stat-oxygen" title="Oxygene (15s sous l'eau profonde)">
+        <canvas class="vital-icon oxygen-icon" data-icon="oxygen" width="20" height="20"></canvas>
+        <div class="oxygen-track">
+          <div id="oxygen-bar" class="oxygen-fill"></div>
+          <div class="oxygen-shine"></div>
+        </div>
+        <span class="oxygen-val" id="oxygen-val">15s</span>
+      </div>
       </div>
 
       <div class="hud-meta-col">

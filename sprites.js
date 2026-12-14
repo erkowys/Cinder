@@ -350,6 +350,39 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       break;
     }
 
+    case 'apple': {
+      // Feuille verte + queue
+      ctx.strokeStyle = '#4a2b12'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, -6); ctx.quadraticCurveTo(1, -11, 3, -12); ctx.stroke();
+      ctx.fillStyle = '#388e3c'; ctx.strokeStyle = '#1b4d1e'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.ellipse(-4.5, -9, 4.5, 2.5, -0.45, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // Corps rouge vif
+      ctx.fillStyle = '#d63031'; ctx.strokeStyle = '#5e1111'; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, -6);
+      ctx.bezierCurveTo(10, -10, 12, 6, 4, 10.5);
+      ctx.quadraticCurveTo(0, 9, -4, 10.5);
+      ctx.bezierCurveTo(-12, 6, -10, -10, 0, -6);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      // Reflet
+      ctx.fillStyle = '#ff9f9f';
+      ctx.beginPath(); ctx.ellipse(-4, -1.5, 2.2, 4, -0.25, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+
+    case 'entity_apple_big_tree': {
+      ctx.fillStyle = '#5c361a'; ctx.fillRect(-4.5, 2, 9, 10);
+      ctx.fillStyle = '#19451e'; ctx.strokeStyle = '#0e2911'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(0, -3, 11.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#2f7334';
+      ctx.beginPath(); ctx.arc(-3, -6, 6.5, 0, Math.PI * 2); ctx.fill();
+      for (const [ax, ay] of [[-5, -4], [4, -6], [1, 1], [-2, -9]]) {
+        ctx.fillStyle = '#e03131'; ctx.beginPath(); ctx.arc(ax, ay, 2.3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffa8a8'; ctx.fillRect(ax - 0.9, ay - 0.9, 1, 1);
+      }
+      break;
+    }
+
     case 'berry': {
       ctx.fillStyle = '#2e7d32'; ctx.strokeStyle = '#173d19'; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.ellipse(-4, -7, 6, 3.2, -0.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -615,6 +648,15 @@ export function drawHudIcon(canvas, type) {
     ctx.bezierCurveTo(6.5, -1, 7, 7, 0, 7.5);
     ctx.bezierCurveTo(-7, 7, -6.5, -1, 0, -8);
     ctx.closePath(); ctx.fill(); ctx.stroke();
+  } else if (type === 'oxygen') {
+    // Bulles d'air pour la barre d'oxygene
+    ctx.fillStyle = 'rgba(130, 232, 255, 0.85)'; ctx.strokeStyle = '#0f3854'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(-2, 2, 5.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(5, -4, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(-5, -5.5, 2.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(-3.6, 0.4, 1.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(4.2, -5, 1, 0, Math.PI * 2); ctx.fill();
   }
 
   ctx.restore();

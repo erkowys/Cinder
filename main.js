@@ -6,6 +6,7 @@ import {
 import {
   createWorld, createBasePlateWorld, migrateLegacyTilesToChunks, ensureChunksAround,
   makeObject, createCorpse, syncNextObjId, getTileAt, getTileAtGrid,
+  getWaterDepthAt, getWaterSpeedMultiplier,
   isBlocked, isNearWater, findNearestWorkbench, findNearestInteractable,
   findBedAtPoint, hasWallBetween, getConnectedRoofKeys, checkEnclosedIndoors,
   computeZombieFlowField, getFlowDirection, computePathToPoint, findSiegeTarget,
@@ -61,6 +62,9 @@ const thirstBar = document.getElementById('thirst-bar');
 const hpValEl = document.getElementById('hp-val');
 const hungerValEl = document.getElementById('hunger-val');
 const thirstValEl = document.getElementById('thirst-val');
+const statOxygen = document.getElementById('stat-oxygen');
+const oxygenBar = document.getElementById('oxygen-bar');
+const oxygenValEl = document.getElementById('oxygen-val');
 const clockCanvas = document.getElementById('clock-canvas');
 const dayInfo = document.getElementById('day-info');
 const minimapWrap = document.getElementById('minimap-wrap');
@@ -1124,7 +1128,7 @@ function saveCurrentSurvival(showFeedback = false) {
     discovered: [...discoveredSet],
     tutorialStep, tutorialDismissed,
     player: {
-      x: player.x, y: player.y, hp: player.hp, hunger: player.hunger, thirst: player.thirst,
+      x: player.x, y: player.y, hp: player.hp, hunger: player.hunger, thirst: player.thirst, oxygen: player.oxygen,
       slots: player.slots, selectedSlot: player.selectedSlot,
       spawnX: player.spawnX, spawnY: player.spawnY, spawnBedId: player.spawnBedId
     },
@@ -1184,6 +1188,7 @@ function launchSurvivalRecord(rec) {
     hp: rec.player.hp ?? 100, maxHp: 100,
     hunger: rec.player.hunger ?? 100, maxHunger: 100,
     thirst: rec.player.thirst ?? 100, maxThirst: 100,
+    oxygen: rec.player.oxygen ?? 15, maxOxygen: 15,
     swingTimer: 0, attackCooldown: 0, hurtTimer: 0, stepDist: 0, stepSide: 1,
     slots: rec.player.slots || Array(24).fill(null),
     selectedSlot: rec.player.selectedSlot || 0,
@@ -1436,7 +1441,7 @@ function respawnInWorld() {
     else { player.spawnBedId = null; rx = world.spawnX; ry = world.spawnY; player.spawnX = rx; player.spawnY = ry; }
   }
   player.x = rx; player.y = ry;
-  player.hp = player.maxHp; player.hunger = 80; player.thirst = 80;
+  player.hp = player.maxHp; player.hunger = 80; player.thirst = 80; player.oxygen = player.maxOxygen;
   player.hurtTimer = 0; player.slots = Array(24).fill(null); player.selectedSlot = 0;
   isDead = false;
 
@@ -2523,7 +2528,7 @@ function performAttack() {
         obj.shakeTimer = 0.12; playSfx('denied'); addParticles(obj.x, obj.y, '#7f8c8d', 3);
         addFloatingText(obj.x, obj.y - 20, 'Pioche requise', '#ff7675'); return;
       }
-      if (obj.type === 'big_tree' && (!held || held.toolType !== 'axe')) {
+      if ((obj.type === 'big_tree' || obj.type === 'apple_big_tree') && (!held || held.toolType !== 'axe')) {
         obj.shakeTimer = 0.12; playSfx('denied'); addParticles(obj.x, obj.y, '#5e391c', 3);
         addFloatingText(obj.x, obj.y - 26, 'Hache requise', '#ff7675'); return;
       }
@@ -2531,7 +2536,7 @@ function performAttack() {
       let dmg = 10;
       if (held && held.type === 'tool') {
         if (held.toolType === 'dagger' && obj.type === 'bush') dmg = held.bushPower || 25;
-        else if (held.toolType === 'axe' && (obj.type === 'tree' || obj.type === 'big_tree')) dmg = held.power;
+        else if (held.toolType === 'axe' && (obj.type === 'tree' || obj.type === 'big_tree' || obj.type === 'apple_big_tree')) dmg = held.power;
         else if (held.toolType === 'pick' && (obj.type === 'rock' || obj.type === 'coal_rock')) dmg = held.power;
         else dmg = 12;
       }
@@ -2547,9 +2552,14 @@ function performAttack() {
       if (obj.hp <= 0) {
         screenShake = Math.max(screenShake, 0.5);
         discoverCodexEntry('entity_' + obj.type);
-        if (obj.type === 'big_tree') unlockAchievement('big_tree_cut');
+        if (obj.type === 'big_tree' || obj.type === 'apple_big_tree') unlockAchievement('big_tree_cut');
         addItem(obj.drop, obj.dropAmount);
         addFloatingText(obj.x, obj.y - 16, `+${obj.dropAmount} ${ITEMS[obj.drop].name}`, '#ffeaa7');
+        if (obj.type === 'apple_big_tree') {
+          const appleCount = Math.random() < 0.20 ? 3 : 1;
+          addItem('apple', appleCount);
+          addFloatingText(obj.x, obj.y - 34, `+${appleCount} Pomme${appleCount > 1 ? 's' : ''}`, '#ff7675');
+        }
         if (obj.type === 'rock' && Math.random() < 0.30) { addItem('flint', 1); addFloatingText(obj.x, obj.y - 34, '+1 Silex', '#a4b0be'); }
         if (obj.type === 'coal_rock') { addItem('stone', 1); addFloatingText(obj.x, obj.y - 34, '+1 Pierre', '#95a5a6'); }
         world.objects.splice(i, 1);
@@ -2854,8 +2864,9 @@ function update(dt, now) {
     if (dx !== 0 || dy !== 0) {
       const len = Math.hypot(dx, dy); dx /= len; dy /= len;
       const oldX = player.x; const oldY = player.y;
-      const nx = player.x + dx * player.speed * dt;
-      const ny = player.y + dy * player.speed * dt;
+      const waterMul = getWaterSpeedMultiplier(world, player.x, player.y);
+      const nx = player.x + dx * player.speed * waterMul * dt;
+      const ny = player.y + dy * player.speed * waterMul * dt;
       if (!isBlocked(world, nx, player.y, player.radius)) player.x = nx;
       if (!isBlocked(world, player.x, ny, player.radius)) player.y = ny;
 
@@ -2931,9 +2942,24 @@ function update(dt, now) {
   if (player.hunger === 0) player.hp = Math.max(0, player.hp - dt * 3.5);
   if (player.thirst === 0) player.hp = Math.max(0, player.hp - dt * 4.5);
 
+  // Oxygene en eau profonde (15 secondes sous l'eau)
+  const playerWaterDepth = getWaterDepthAt(world, player.x, player.y);
+  if (playerWaterDepth === 2) {
+    player.oxygen = Math.max(0, player.oxygen - dt);
+    if (Math.random() < dt * 3.5) {
+      addParticles(player.x + (Math.random() - 0.5) * 12, player.y - 6, '#9be8ff', 1, true);
+    }
+    if (player.oxygen <= 0) {
+      player.hp = Math.max(0, player.hp - dt * 8.0);
+    }
+  } else {
+    player.oxygen = Math.min(player.maxOxygen, player.oxygen + dt * 5.0);
+  }
+
   const hpPct = (player.hp / player.maxHp) * 100;
   const hunPct = (player.hunger / player.maxHunger) * 100;
   const thiPct = (player.thirst / player.maxThirst) * 100;
+  const oxyPct = (player.oxygen / player.maxOxygen) * 100;
 
   hpBar.style.height = `${hpPct}%`;
   hungerBar.style.height = `${hunPct}%`;
@@ -2942,10 +2968,17 @@ function update(dt, now) {
   hungerValEl.textContent = Math.ceil(player.hunger);
   thirstValEl.textContent = Math.ceil(player.thirst);
 
+  if (oxygenBar && oxygenValEl && statOxygen) {
+    oxygenBar.style.width = `${oxyPct}%`;
+    oxygenValEl.textContent = `${Math.ceil(player.oxygen)}s`;
+    statOxygen.classList.toggle('submerged', playerWaterDepth === 2);
+    statOxygen.classList.toggle('critical', player.oxygen <= 4);
+  }
+
   statHp.classList.toggle('critical', player.hp <= 25);
   statHunger.classList.toggle('critical', player.hunger <= 20);
   statThirst.classList.toggle('critical', player.thirst <= 20);
-  lowHpVignette.classList.toggle('hidden', player.hp > 25);
+  lowHpVignette.classList.toggle('hidden', player.hp > 25 && player.oxygen > 3);
 
   // Prompt contextuel
   if (!uiBusy) {
@@ -3139,7 +3172,7 @@ function update(dt, now) {
           }
         }
         const desiredAng = Math.atan2(vy, vx);
-        moveAnimalFlee(a, desiredAng, a.fleeSpeed * dt);
+        moveAnimalFlee(a, desiredAng, a.fleeSpeed * getWaterSpeedMultiplier(world, a.x, a.y) * dt);
       }
     } else {
       a.wanderTimer -= dt;
@@ -3164,13 +3197,13 @@ function update(dt, now) {
 
       const moveAng = Math.atan2(vy, vx);
       const speedMul = (herd && herd.count > 1 && distToHerd > maxSpread * 1.4) ? 1.55 : 1.0;
-      const step = a.wanderSpeed * speedMul * dt;
+      const step = a.wanderSpeed * speedMul * getWaterSpeedMultiplier(world, a.x, a.y) * dt;
       const nx = a.x + Math.cos(moveAng) * step;
       const ny = a.y + Math.sin(moveAng) * step;
-      if (!isBlocked(world, nx, ny, a.radius)) {
+      if (!isBlocked(world, nx, ny, a.radius, false)) {
         a.x = nx; a.y = ny; a.angle = moveAng;
       } else {
-        a.wanderAngle += Math.PI * 0.6;
+        a.wanderAngle += Math.PI * 0.65;
         a.wanderTimer = 1.1;
       }
     }
@@ -3246,10 +3279,10 @@ function update(dt, now) {
     if (mob.aiState !== 'chase') {
       mob.wanderTimer = (mob.wanderTimer || 0) - dt;
       if (mob.wanderTimer <= 0) { mob.wanderAngle = Math.random() * Math.PI * 2; mob.wanderTimer = 1.8 + Math.random() * 3.0; }
-      const step = (mob.wanderSpeed || 40) * dt;
+      const step = (mob.wanderSpeed || 40) * getWaterSpeedMultiplier(world, mob.x, mob.y) * dt;
       const nx = mob.x + Math.cos(mob.wanderAngle) * step;
       const ny = mob.y + Math.sin(mob.wanderAngle) * step;
-      if (!isBlocked(world, nx, ny, mob.radius)) { mob.x = nx; mob.y = ny; mob.angle = mob.wanderAngle; }
+      if (!isBlocked(world, nx, ny, mob.radius, false)) { mob.x = nx; mob.y = ny; mob.angle = mob.wanderAngle; }
       else { mob.wanderAngle += Math.PI * 0.6 + (Math.random() - 0.5) * 0.8; mob.wanderTimer = 1.2; }
     } else if (mob.mobType === 'skeleton') {
       const flow = getFlowDirection(world, zombieFlowField, mob.x, mob.y, player.x, player.y);
@@ -3394,26 +3427,7 @@ function update(dt, now) {
   camera.x += (player.x - camera.x) * Math.min(1, dt * 8);
   camera.y += (player.y - camera.y) * Math.min(1, dt * 8);
 
-  // Decouverte automatique des creatures, animaux et ressources observes a proximite
-  discoverScanTimer -= dt;
-  if (discoverScanTimer <= 0) {
-    discoverScanTimer = 0.45;
-    for (const mob of world.mobs) {
-      if (Math.hypot(mob.x - player.x, mob.y - player.y) < 230 && !hasWallBetween(world, player.x, player.y, mob.x, mob.y)) {
-        discoverCodexEntry(mob.mobType === 'skeleton' ? 'entity_skeleton' : 'entity_zombie');
-      }
-    }
-    for (const a of world.animals) {
-      if (Math.hypot(a.x - player.x, a.y - player.y) < 230 && !hasWallBetween(world, player.x, player.y, a.x, a.y)) {
-        discoverCodexEntry(a.animalType === 'sheep' ? 'entity_sheep' : 'entity_cow');
-      }
-    }
-    for (const obj of world.objects) {
-      if (obj.type === 'tree' || obj.type === 'big_tree' || obj.type === 'rock' || obj.type === 'coal_rock' || obj.type === 'bush') {
-        if (Math.hypot(obj.x - player.x, obj.y - player.y) < 170) discoverCodexEntry('entity_' + obj.type);
-      }
-    }
-  }
+  // Bestiaire v0.11 : les ressources se decouvrent uniquement en les cassant et les creatures en les tuant.
 
   if (showMinimap) {
     minimapTimer -= dt;
@@ -3422,6 +3436,7 @@ function update(dt, now) {
 }
 
 function moveMobSmart(mob, moveAngle, step) {
+  step *= getWaterSpeedMultiplier(world, mob.x, mob.y);
   const nx = mob.x + Math.cos(moveAngle) * step;
   const ny = mob.y + Math.sin(moveAngle) * step;
   let moved = false;
@@ -3437,26 +3452,63 @@ function moveMobSmart(mob, moveAngle, step) {
   }
 }
 
+// IA de fuite universelle (Vaches, Moutons & futurs animaux) :
+// Priorite absolue a la terre ferme ; longe les rives pour s'eloigner au maximum du joueur sans jamais foncer dans l'eau,
+// et n'entre dans l'eau qu'en tout dernier recours si aucune case terrestre n'est libre.
 function moveAnimalFlee(animal, desiredAngle, step) {
-  const lookAhead = Math.max(step * 4.5, 22);
-  const offsets = [0, 0.35, -0.35, 0.72, -0.72, 1.12, -1.12, 1.48, -1.48];
-  for (const off of offsets) {
-    const cand = desiredAngle + off;
-    const lx = animal.x + Math.cos(cand) * lookAhead;
-    const ly = animal.y + Math.sin(cand) * lookAhead;
-    if (!isBlocked(world, lx, ly, animal.radius)) {
-      const nx = animal.x + Math.cos(cand) * step;
-      const ny = animal.y + Math.sin(cand) * step;
-      if (!isBlocked(world, nx, ny, animal.radius)) {
-        animal.x = nx;
-        animal.y = ny;
-        animal.angle = cand;
-        return;
-      }
+  const lookNear = Math.max(step * 3.5, 20);
+  const lookFar = Math.max(step * 8.0, 52);
+  const awayX = Math.cos(desiredAngle);
+  const awayY = Math.sin(desiredAngle);
+  const prevX = Math.cos(animal.angle || desiredAngle);
+  const prevY = Math.sin(animal.angle || desiredAngle);
+
+  let bestLandAng = null;
+  let bestLandScore = -Infinity;
+
+  // 1. Evalue 16 directions sur 360 degres en TERRE FERME UNIQUEMENT
+  const numDirs = 16;
+  for (let i = 0; i < numDirs; i++) {
+    const cand = (i / numDirs) * Math.PI * 2;
+    const cx = Math.cos(cand);
+    const cy = Math.sin(cand);
+    const nx = animal.x + cx * step;
+    const ny = animal.y + cy * step;
+    if (isBlocked(world, nx, ny, animal.radius, false)) continue;
+    if (isBlocked(world, animal.x + cx * lookNear, animal.y + cy * lookNear, animal.radius, false)) continue;
+
+    // Bonus si la voie reste degagee et seche plus loin devant
+    const farClear = !isBlocked(world, animal.x + cx * lookFar, animal.y + cy * lookFar, animal.radius, false);
+    const alignAway = cx * awayX + cy * awayY;       // +1 = directement loin du joueur, -1 = vers le joueur
+    const alignPrev = cx * prevX + cy * prevY;       // evite les zigzags nerveux le long d'une rive
+    const score = alignAway * 2.2 + alignPrev * 0.55 + (farClear ? 0.9 : -0.4);
+
+    if (score > bestLandScore) {
+      bestLandScore = score;
+      bestLandAng = cand;
     }
   }
-  animal.angle = desiredAngle;
-  moveMobSmart(animal, desiredAngle, step);
+
+  if (bestLandAng !== null) {
+    animal.x += Math.cos(bestLandAng) * step;
+    animal.y += Math.sin(bestLandAng) * step;
+    animal.angle = bestLandAng;
+    return;
+  }
+
+  // 2. Dernier recours absolu : totalement encercle par l'eau/obstacles, autorise l'eau pour fuir
+  const offsets = [0, 0.4, -0.4, 0.85, -0.85, 1.35, -1.35];
+  for (const off of offsets) {
+    const cand = desiredAngle + off;
+    const nx = animal.x + Math.cos(cand) * step;
+    const ny = animal.y + Math.sin(cand) * step;
+    if (!isBlocked(world, nx, ny, animal.radius, true)) {
+      animal.x = nx;
+      animal.y = ny;
+      animal.angle = cand;
+      return;
+    }
+  }
 }
 
 // ==================== EVENEMENTS ====================

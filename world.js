@@ -94,6 +94,29 @@ export function getTileAt(world, px, py) {
   return getTileAtGrid(world, Math.floor(px / TILE_SIZE), Math.floor(py / TILE_SIZE));
 }
 
+// Profondeur d'eau : 0 = terre, 1 = eau claire (peu profonde, touche la rive), 2 = eau bleu fonce (profonde)
+export function getWaterDepthAtGrid(world, gx, gy) {
+  if (getTileAtGrid(world, gx, gy) !== 0) return 0;
+  if (
+    getTileAtGrid(world, gx, gy - 1) !== 0 ||
+    getTileAtGrid(world, gx, gy + 1) !== 0 ||
+    getTileAtGrid(world, gx - 1, gy) !== 0 ||
+    getTileAtGrid(world, gx + 1, gy) !== 0
+  ) return 1;
+  return 2;
+}
+
+export function getWaterDepthAt(world, px, py) {
+  return getWaterDepthAtGrid(world, Math.floor(px / TILE_SIZE), Math.floor(py / TILE_SIZE));
+}
+
+export function getWaterSpeedMultiplier(world, px, py) {
+  const depth = getWaterDepthAt(world, px, py);
+  if (depth === 1) return 0.70; // -30% en eau peu profonde
+  if (depth === 2) return 0.50; // -50% en eau profonde
+  return 1.0;
+}
+
 function getWorldNoises(world) {
   if (!world._noises) {
     world._noises = {
@@ -182,8 +205,8 @@ export function generateChunk(world, cx, cy) {
         const gy = cy * CHUNK_SIZE + ly;
         const distLake = Math.hypot(gx - (-16), gy - 0);
         let tile = 2;
-        if (distLake < 3.6) tile = 0;
-        else if (distLake < 5.3) tile = 1;
+        if (distLake < 4.8) tile = 0;
+        else if (distLake < 6.3) tile = 1;
         row.push(tile);
         decorRow.push(null);
       }
@@ -282,7 +305,12 @@ export function generateChunk(world, cx, cy) {
       if (roll < treeChance) {
         const bigRoll = seededRand(world.seed, gx, gy, 22);
         const bigChance = tile === 3 ? 0.28 : 0.08;
-        world.objects.push(makeObject(bigRoll < bigChance ? 'big_tree' : 'tree', gx, gy));
+        if (bigRoll < bigChance) {
+          const appleRoll = seededRand(world.seed, gx, gy, 23);
+          world.objects.push(makeObject(appleRoll < 0.14 ? 'apple_big_tree' : 'big_tree', gx, gy));
+        } else {
+          world.objects.push(makeObject('tree', gx, gy));
+        }
       } else if (roll < treeChance + rockChance) {
         world.objects.push(makeObject('rock', gx, gy));
       } else if (roll < treeChance + rockChance + coalChance) {
@@ -466,7 +494,8 @@ export function createBasePlateWorld() {
 
   // Ressources de test organisees autour de la grande villa
   for (const [gx, gy] of [[12, -5], [14, -3], [13, -1]]) world.objects.push(makeObject('tree', gx, gy));
-  for (const [gx, gy] of [[15, 2], [12, 4]]) world.objects.push(makeObject('big_tree', gx, gy));
+  world.objects.push(makeObject('big_tree', 15, 2));
+  world.objects.push(makeObject('apple_big_tree', 12, 4));
   for (const [gx, gy] of [[-5, -11], [-2, -11], [1, -11]]) world.objects.push(makeObject('rock', gx, gy));
   for (const [gx, gy] of [[4, -11], [7, -11]]) world.objects.push(makeObject('coal_rock', gx, gy));
   for (const [gx, gy] of [[-4, 11], [-2, 11], [2, 11], [4, 11]]) world.objects.push(makeObject('bush', gx, gy));
@@ -518,6 +547,7 @@ export function makeObject(type, gx, gy, rotation = 0) {
 
   if (type === 'tree') return { id: nextObjId++, type, gx, gy, x, y, hp: 60, maxHp: 60, radius: 18, solid: true, drop: 'wood', dropAmount: 3, shakeTimer: 0 };
   if (type === 'big_tree') return { id: nextObjId++, type, gx, gy, x, y, hp: 155, maxHp: 155, radius: 22, solid: true, drop: 'wood', dropAmount: 5, shakeTimer: 0 };
+  if (type === 'apple_big_tree') return { id: nextObjId++, type, gx, gy, x, y, hp: 155, maxHp: 155, radius: 22, solid: true, drop: 'wood', dropAmount: 5, shakeTimer: 0 };
   if (type === 'rock') return { id: nextObjId++, type, gx, gy, x, y, hp: 75, maxHp: 75, radius: 18, solid: true, drop: 'stone', dropAmount: 3, shakeTimer: 0 };
   if (type === 'coal_rock') return { id: nextObjId++, type, gx, gy, x, y, hp: 90, maxHp: 90, radius: 18, solid: true, drop: 'coal', dropAmount: 2, shakeTimer: 0 };
   if (type === 'bush') return { id: nextObjId++, type, gx, gy, x, y, hp: 25, maxHp: 25, radius: 14, solid: false, drop: 'berry', dropAmount: 2, shakeTimer: 0 };
@@ -705,13 +735,15 @@ export function checkEnclosedIndoors(world, startGx, startGy) {
   return { enclosed: !touchesExterior && visited.size > 0, interiorKeys };
 }
 
-export function isBlocked(world, px, py, radius) {
-  const checks = [
-    [px - radius, py - radius], [px + radius, py - radius],
-    [px - radius, py + radius], [px + radius, py + radius]
-  ];
-  for (const [cx, cy] of checks) {
-    if (getTileAt(world, cx, cy) === 0) return true;
+export function isBlocked(world, px, py, radius, allowWater = true) {
+  if (!allowWater) {
+    const checks = [
+      [px - radius, py - radius], [px + radius, py - radius],
+      [px - radius, py + radius], [px + radius, py + radius]
+    ];
+    for (const [cx, cy] of checks) {
+      if (getTileAt(world, cx, cy) === 0) return true;
+    }
   }
   for (const obj of world.objects) {
     if (!obj.solid) continue;
@@ -722,7 +754,7 @@ export function isBlocked(world, px, py, radius) {
 }
 
 // ==================== PATHFINDING AVANCE (ZOMBIES & SQUELETTES) ====================
-export function computeZombieFlowField(world, targetX, targetY, maxRadius = 24) {
+export function computeZombieFlowField(world, targetX, targetY, maxRadius = 22) {
   const tgx = Math.floor(targetX / TILE_SIZE);
   const tgy = Math.floor(targetY / TILE_SIZE);
 
@@ -734,29 +766,43 @@ export function computeZombieFlowField(world, targetX, targetY, maxRadius = 24) 
   }
 
   const distMap = new Map();
-  distMap.set(`${tgx},${tgy}`, 0);
-  const queue = [[tgx, tgy, 0]];
-  let head = 0;
-
+  const startKey = `${tgx},${tgy}`;
+  distMap.set(startKey, 0);
+  const open = [[tgx, tgy, 0]];
   const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
-  while (head < queue.length) {
-    const [cx, cy, d] = queue[head++];
-    if (d >= maxRadius) continue;
+
+  // Dijkstra pondere : la terre coute 1, l'eau coute 14 (peu profonde) / 22 (profonde)
+  // => Les ennemis contournent toujours par la terre en priorite, et ne passent par l'eau que si c'est l'unique chemin
+  let steps = 0;
+  while (open.length > 0 && steps < 2200) {
+    steps++;
+    let bestIdx = 0;
+    let bestD = open[0][2];
+    for (let i = 1; i < open.length; i++) {
+      if (open[i][2] < bestD) { bestD = open[i][2]; bestIdx = i; }
+    }
+    const [cx, cy, d] = open.splice(bestIdx, 1)[0];
+    const cKey = `${cx},${cy}`;
+    if (d > (distMap.get(cKey) ?? Infinity)) continue;
+    if (Math.abs(cx - tgx) > maxRadius || Math.abs(cy - tgy) > maxRadius) continue;
 
     for (const [dx, dy] of dirs) {
       const nx = cx + dx; const ny = cy + dy;
-      if (getTileAtGrid(world, nx, ny) === 0) continue;
+      if (Math.abs(nx - tgx) > maxRadius || Math.abs(ny - tgy) > maxRadius) continue;
       const nKey = `${nx},${ny}`;
       if (blockedTiles.has(nKey)) continue;
       if (dx !== 0 && dy !== 0) {
-        if (
-          getTileAtGrid(world, nx, cy) === 0 || getTileAtGrid(world, cx, ny) === 0 ||
-          blockedTiles.has(`${nx},${cy}`) || blockedTiles.has(`${cx},${ny}`)
-        ) continue;
+        if (blockedTiles.has(`${nx},${cy}`) || blockedTiles.has(`${cx},${ny}`)) continue;
       }
-      const nd = d + ((dx !== 0 && dy !== 0) ? 1.414 : 1);
+      const wDepth = getWaterDepthAtGrid(world, nx, ny);
+      const baseCost = (dx !== 0 && dy !== 0) ? 1.414 : 1;
+      const tilePenalty = wDepth === 2 ? 22 : (wDepth === 1 ? 14 : 0);
+      const nd = d + baseCost + tilePenalty;
       const prev = distMap.get(nKey);
-      if (prev === undefined || nd < prev) { distMap.set(nKey, nd); queue.push([nx, ny, nd]); }
+      if (prev === undefined || nd < prev) {
+        distMap.set(nKey, nd);
+        open.push([nx, ny, nd]);
+      }
     }
   }
   return { distMap, blockedTiles };
@@ -780,10 +826,7 @@ export function getFlowDirection(world, flowField, mobX, mobY, targetX, targetY)
     const d = distMap.get(`${nx},${ny}`);
     if (d === undefined) continue;
     if (dx !== 0 && dy !== 0) {
-      if (
-        getTileAtGrid(world, nx, mgy) === 0 || getTileAtGrid(world, mgx, ny) === 0 ||
-        blockedTiles.has(`${nx},${mgy}`) || blockedTiles.has(`${mgx},${ny}`)
-      ) continue;
+      if (blockedTiles.has(`${nx},${mgy}`) || blockedTiles.has(`${mgx},${ny}`)) continue;
     }
     if (d < bestDist) {
       bestDist = d;
@@ -848,16 +891,14 @@ export function computePathToPoint(world, startX, startY, goalX, goalY, maxRadiu
     for (const [dx, dy] of dirs) {
       const nx = cx + dx; const ny = cy + dy;
       if (Math.abs(nx - sgx) > maxRadius || Math.abs(ny - sgy) > maxRadius) continue;
-      if (getTileAtGrid(world, nx, ny) === 0) continue;
       const nKey = `${nx},${ny}`;
       if (blockedTiles.has(nKey) && nKey !== goalKey) continue;
       if (dx !== 0 && dy !== 0) {
-        if (
-          getTileAtGrid(world, nx, cy) === 0 || getTileAtGrid(world, cx, ny) === 0 ||
-          blockedTiles.has(`${nx},${cy}`) || blockedTiles.has(`${cx},${ny}`)
-        ) continue;
+        if (blockedTiles.has(`${nx},${cy}`) || blockedTiles.has(`${cx},${ny}`)) continue;
       }
-      const ng = cg + ((dx !== 0 && dy !== 0) ? 1.414 : 1);
+      const wDepth = getWaterDepthAtGrid(world, nx, ny);
+      const waterCost = wDepth === 2 ? 22 : (wDepth === 1 ? 14 : 0);
+      const ng = cg + ((dx !== 0 && dy !== 0) ? 1.414 : 1) + waterCost;
       const prev = gScore.get(nKey);
       if (prev === undefined || ng < prev) {
         gScore.set(nKey, ng);
@@ -913,8 +954,9 @@ export function spawnMobAroundPlayer(world, player) {
     const gy = Math.floor(y / TILE_SIZE);
     const key = `${gx},${gy}`;
     if (world.roofs[key] || world.floors[key]) continue;
+    if (getTileAtGrid(world, gx, gy) === 0) continue;
 
-    if (!isBlocked(world, x, y, 16)) {
+    if (!isBlocked(world, x, y, 16, false)) {
       const isSkeleton = Math.random() < 0.45;
       world.mobs.push({
         id: nextObjId++,
