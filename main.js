@@ -38,6 +38,7 @@ const settingsModal = document.getElementById('settings-modal');
 const changelogModal = document.getElementById('changelog-modal');
 const settingSoundBtn = document.getElementById('setting-sound-btn');
 const settingMinimapBtn = document.getElementById('setting-minimap-btn');
+const settingGraphicsBtn = document.getElementById('setting-graphics-btn');
 
 const statHp = document.getElementById('stat-hp');
 const statHunger = document.getElementById('stat-hunger');
@@ -83,6 +84,7 @@ const corpseGrid = document.getElementById('corpse-grid');
 
 const pauseOverlay = document.getElementById('pause-overlay');
 const pauseSoundBtn = document.getElementById('pause-sound');
+const pauseGraphicsBtn = document.getElementById('pause-graphics');
 
 const gameoverScreen = document.getElementById('gameover-screen');
 const gameoverStats = document.getElementById('gameover-stats');
@@ -109,6 +111,7 @@ let activeChest = null;
 let bestiaryOpen = false;
 let bestiaryTab = 'creatures';
 let showMinimap = true;
+let graphicsUltra = true;
 let bestiaryNotifsEnabled = true;
 let achievementsSortedMode = true;
 let selectedBestiaryId = null;
@@ -166,6 +169,7 @@ function loadGlobalCodexMeta() {
       const parsed = JSON.parse(rawSet);
       if (typeof parsed.notifs === 'boolean') bestiaryNotifsEnabled = parsed.notifs;
       if (typeof parsed.sortedAch === 'boolean') achievementsSortedMode = parsed.sortedAch;
+      if (typeof parsed.graphicsUltra === 'boolean') graphicsUltra = parsed.graphicsUltra;
     }
   } catch {}
 }
@@ -178,7 +182,8 @@ function saveBestiarySettings() {
   try {
     localStorage.setItem(BESTIARY_SETTINGS_KEY, JSON.stringify({
       notifs: bestiaryNotifsEnabled,
-      sortedAch: achievementsSortedMode
+      sortedAch: achievementsSortedMode,
+      graphicsUltra
     }));
   } catch {}
 }
@@ -1122,6 +1127,8 @@ function updateSettingsUI() {
   pauseSoundBtn.textContent = sOn ? 'SON : ACTIVE' : 'SON : COUPE';
   settingMinimapBtn.textContent = showMinimap ? 'ACTIVE' : 'MASQUE';
   minimapWrap.classList.toggle('hidden', !showMinimap);
+  settingGraphicsBtn.textContent = graphicsUltra ? 'ULTRA' : 'CLASSIQUE';
+  pauseGraphicsBtn.textContent = graphicsUltra ? 'GRAPHISMES : ULTRA' : 'GRAPHISMES : CLASSIQUE';
 }
 
 // ==================== TOOLTIPS ====================
@@ -2472,6 +2479,7 @@ function update(dt, now) {
     if (keys['KeyA'] || keys['ArrowLeft']) dx -= 1;
     if (keys['KeyD'] || keys['ArrowRight']) dx += 1;
 
+    player.isMoving = false;
     if (dx !== 0 || dy !== 0) {
       const len = Math.hypot(dx, dy); dx /= len; dy /= len;
       const oldX = player.x; const oldY = player.y;
@@ -2482,6 +2490,8 @@ function update(dt, now) {
 
       const movedDist = Math.hypot(player.x - oldX, player.y - oldY);
       if (movedDist > 0.1) {
+        player.isMoving = true;
+        player.walkCycle = (player.walkCycle || 0) + dt * 13;
         player.stepDist += movedDist;
         const pKey = `${Math.floor(player.x / TILE_SIZE)},${Math.floor(player.y / TILE_SIZE)}`;
         if (player.stepDist >= 16 && getTileAt(world, player.x, player.y) === 1 && !world.floors[pKey]) {
@@ -2621,6 +2631,19 @@ function update(dt, now) {
     if ((obj.type === 'campfire' || obj.type === 'bone_torch' || (obj.type === 'furnace' && (obj.burnRemaining || 0) > 0)) && emberTimer <= 0 && Math.random() < 0.45) {
       const oy = obj.type === 'bone_torch' ? obj.y - 22 : obj.y - 4;
       addParticles(obj.x + (Math.random() - 0.5) * 8, oy, Math.random() < 0.5 ? '#ff9f43' : '#ffd166', 1, true);
+      if (graphicsUltra && (obj.type === 'campfire' || obj.type === 'furnace') && Math.random() < 0.55) {
+        world.particles.push({
+          x: obj.x + (Math.random() - 0.5) * 6,
+          y: oy - 4,
+          vx: 8 + Math.random() * 8,
+          vy: -18 - Math.random() * 14,
+          size: 5 + Math.random() * 4,
+          color: '#b8b0a8',
+          smoke: true,
+          life: 1.15,
+          maxLife: 1.15
+        });
+      }
     }
   }
   if (emberTimer <= 0) emberTimer = 0.16;
@@ -3111,6 +3134,7 @@ document.querySelectorAll('[data-close]').forEach(btn => {
 
 settingSoundBtn.onclick = () => { setSoundEnabled(!isSoundEnabled()); updateSettingsUI(); };
 settingMinimapBtn.onclick = () => { showMinimap = !showMinimap; updateSettingsUI(); };
+settingGraphicsBtn.onclick = () => { graphicsUltra = !graphicsUltra; saveBestiarySettings(); updateSettingsUI(); };
 
 document.getElementById('inv-toggle').onclick = toggleSmartInventory;
 document.getElementById('inv-close').onclick = closeInventory;
@@ -3124,6 +3148,7 @@ document.getElementById('corpse-take-all').onclick = takeAllFromCorpse;
 document.getElementById('pause-toggle').onclick = togglePause;
 document.getElementById('pause-resume').onclick = togglePause;
 pauseSoundBtn.onclick = () => { setSoundEnabled(!isSoundEnabled()); updateSettingsUI(); };
+pauseGraphicsBtn.onclick = () => { graphicsUltra = !graphicsUltra; saveBestiarySettings(); updateSettingsUI(); };
 document.getElementById('pause-save').onclick = () => { saveCurrentSurvival(true); togglePause(); };
 document.getElementById('pause-menu').onclick = returnToMenu;
 
@@ -3149,7 +3174,8 @@ function loop(now) {
     activeRoofKeys, roofAlpha,
     holdingRoof: player.heldItemId === 'wood_roof' || player.heldItemId === 'stone_roof',
     interiorKeys, enclosedAlpha,
-    underRoof: Boolean(world.roofs[`${Math.floor(player.x / TILE_SIZE)},${Math.floor(player.y / TILE_SIZE)}`])
+    underRoof: Boolean(world.roofs[`${Math.floor(player.x / TILE_SIZE)},${Math.floor(player.y / TILE_SIZE)}`]),
+    graphicsUltra
   });
   requestAnimationFrame(loop);
 }

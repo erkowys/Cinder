@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CINDER v0.10.1 - Survie 2D</title>
+  <title>CINDER v0.10.2 - Survie 2D</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -26,7 +26,7 @@
         <button id="btn-settings" class="menu-btn">PARAMETRES</button>
         <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
       </div>
-      <div class="menu-version">v0.10.1 &mdash; Grounded Codex &amp; Advancement Tree</div>
+      <div class="menu-version">v0.10.2 &mdash; Visual Overhaul</div>
     </div>
   </div>
 
@@ -69,6 +69,13 @@
           </div>
           <button id="setting-minimap-btn" class="hud-btn">ACTIVE</button>
         </div>
+        <div class="setting-row">
+          <div>
+            <strong>Qualite graphique</strong>
+            <span>Ultra (textures organiques, ombres solaires, relief 2.5D) ou Classique</span>
+          </div>
+          <button id="setting-graphics-btn" class="hud-btn">ULTRA</button>
+        </div>
       </div>
     </div>
   </div>
@@ -81,6 +88,16 @@
         <button class="close-btn" data-close="changelog-modal">X</button>
       </div>
       <div class="modal-body changelog-content">
+        <div class="log-entry">
+          <div class="log-ver">v0.10.2 &mdash; Visual Overhaul</div>
+          <ul>
+            <li>Terrain &amp; Eau nouvelle generation : textures organiques pre-calculees (herbe nuancee, sous-bois, sable granule et humide, eau turquoise sur les bords et bleu profond au large, nenuphars fleuris).</li>
+            <li>Ombres solaires dynamiques &amp; relief 2.5D : les ombres des arbres, rochers et batiments tournent et s'allongent selon l'heure du jour ; sols, murs et toits enrichis avec texture et epaisseur.</li>
+            <li>Ambiance &amp; Vie naturelle : fumee legere au-dessus des feux de camp et fours allumes, feuilles/pollens portes par le vent le jour, lucioles avec halo la nuit, trainee lumineuse sur les fleches et cycle lumineux complet.</li>
+            <li>Personnages &amp; Creatures plus vivants : animation de respiration/marche plus fluide et meilleurs contrastes.</li>
+            <li>Interrupteur Graphismes : ULTRA / CLASSIQUE dans Parametres et Pause pour basculer a tout moment.</li>
+          </ul>
+        </div>
         <div class="log-entry">
           <div class="log-ver">v0.10.1 &mdash; Grounded Codex &amp; Advancement Tree</div>
           <ul>
@@ -333,6 +350,7 @@
         <div class="menu-buttons">
           <button id="pause-resume" class="menu-btn primary">REPRENDRE</button>
           <button id="pause-sound" class="menu-btn">SON : ACTIVE</button>
+          <button id="pause-graphics" class="menu-btn">GRAPHISMES : ULTRA</button>
           <button id="pause-save" class="menu-btn">SAUVEGARDER</button>
           <button id="pause-menu" class="menu-btn">MENU PRINCIPAL</button>
         </div>
