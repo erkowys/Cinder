@@ -195,6 +195,8 @@ let minimapTimer = 0;
 let furnaceUiTimer = 0;
 let purifierUiTimer = 0;
 let canteenUiTimer = 0;
+let critAlertTimer = 0;
+let lowOxyAlertTimer = 0;
 let zombieFlowField = null;
 let activeRoofKeys = new Set();
 let roofAlpha = 1;
@@ -1610,7 +1612,7 @@ function renderSlotContent(slotEl, data, iconSize = 36) {
   const item = ITEMS[data.id];
   const iconCanvas = document.createElement('canvas');
   iconCanvas.width = iconSize; iconCanvas.height = iconSize; iconCanvas.className = 'slot-sprite';
-  drawItemSprite(iconCanvas.getContext('2d'), data.id, iconSize);
+  drawItemSprite(iconCanvas.getContext('2d'), data.id, iconSize, data);
   slotEl.appendChild(iconCanvas);
 
   const name = document.createElement('div');
@@ -1623,10 +1625,18 @@ function renderSlotContent(slotEl, data, iconSize = 36) {
     slotEl.appendChild(count);
   }
 
+  // QOL #1 : Compteur de fleches directement sur le slot de l'Arc
+  if (data.id === 'bow' && player && player.slots) {
+    const arrows = countItem('arrow');
+    const ammo = document.createElement('span');
+    ammo.className = 'slot-ammo-count' + (arrows <= 0 ? ' empty' : '');
+    ammo.textContent = arrows;
+    slotEl.appendChild(ammo);
+  }
+
   if (data.id === 'purifying_canteen') {
     const fr = data.fresh || 0;
     const sa = data.salt || 0;
-    const total = fr + sa;
     const pct = sa > 0 ? Math.min(100, ((data.purifyProgress || 0) / AUTO_PURIFY_TIME) * 100) : (fr > 0 ? 100 : 0);
 
     const barWrap = document.createElement('div');
@@ -1636,11 +1646,6 @@ function renderSlotContent(slotEl, data, iconSize = 36) {
     barFill.style.width = `${pct}%`;
     barWrap.appendChild(barFill);
     slotEl.appendChild(barWrap);
-
-    const doseTag = document.createElement('span');
-    doseTag.className = 'slot-dose-tag';
-    doseTag.textContent = `${total}/2`;
-    slotEl.appendChild(doseTag);
   }
 
   slotEl.onmouseenter = e => showTooltip(data.id, e.clientX, e.clientY, data);
@@ -2075,6 +2080,60 @@ function tickPurifyingCanteens(dt) {
 }
 
 // ==================== COFFRE DE STOCKAGE (18 SLOTS) ====================
+function depositDuplicatesToChest() {
+  if (!activeChest) return;
+  const chestIds = new Set();
+  for (const s of activeChest.items) if (s) chestIds.add(s.id);
+  if (chestIds.size === 0) {
+    playSfx('denied');
+    addFloatingText(player.x, player.y - 24, 'Aucun doublon dans ce coffre', '#cbb9a8', true);
+    return;
+  }
+
+  let movedTotal = 0;
+  // Depose uniquement depuis le sac (slots 6..23) pour ne pas vider la barre rapide
+  for (let i = 6; i < 24; i++) {
+    const src = player.slots[i];
+    if (!src || !chestIds.has(src.id)) continue;
+    const maxStack = ITEMS[src.id]?.maxStack || 64;
+    let rem = src.count;
+
+    // 1. Completer les piles existantes dans le coffre
+    for (const dst of activeChest.items) {
+      if (rem <= 0) break;
+      if (dst && dst.id === src.id && dst.count < maxStack) {
+        const take = Math.min(rem, maxStack - dst.count);
+        dst.count += take;
+        rem -= take;
+        movedTotal += take;
+      }
+    }
+    // 2. Utiliser un slot libre du coffre si meme type deja present
+    for (let c = 0; c < activeChest.items.length && rem > 0; c++) {
+      if (!activeChest.items[c]) {
+        const take = Math.min(rem, maxStack);
+        activeChest.items[c] = { ...src, count: take };
+        rem -= take;
+        movedTotal += take;
+      }
+    }
+
+    if (rem <= 0) player.slots[i] = null;
+    else src.count = rem;
+  }
+
+  if (movedTotal > 0) {
+    playSfx('chest');
+    addFloatingText(player.x, player.y - 24, `${movedTotal} objet(s) range(s)`, '#72e69b');
+    renderChestUI();
+    refreshInventoryUI();
+    saveCurrentSurvival();
+  } else {
+    playSfx('denied');
+    addFloatingText(player.x, player.y - 24, 'Rien a ranger (ou coffre plein)', '#cbb9a8', true);
+  }
+}
+
 function openChestModal(chest) {
   if (paused || isDead) return;
   closeAllModals();
@@ -2636,13 +2695,45 @@ function tryHammerAction(wx, wy) {
   return true;
 }
 
-function renderCostPrompt(costs) {
-  const key = costs.map(c => `${c.id}:${countItem(c.id)}/${c.need}`).join('|');
+function findStructureHpAtPoint(wx, wy, maxRange = 145) {
+  if (Math.hypot(wx - player.x, wy - player.y) > maxRange) return null;
+  const gx = Math.floor(wx / TILE_SIZE);
+  const gy = Math.floor(wy / TILE_SIZE);
+  const key = `${gx},${gy}`;
+
+  for (const obj of world.objects) {
+    if (PLAYER_STRUCTURES.has(obj.type) && obj.gx === gx && obj.gy === gy) {
+      return { hp: Math.ceil(obj.hp), maxHp: Math.ceil(obj.maxHp) };
+    }
+  }
+  const rf = world.roofs[key];
+  if (rf && typeof rf === 'object' && rf.maxHp) return { hp: Math.ceil(rf.hp), maxHp: Math.ceil(rf.maxHp) };
+  const fl = world.floors[key];
+  if (fl && typeof fl === 'object' && fl.maxHp) return { hp: Math.ceil(fl.hp), maxHp: Math.ceil(fl.maxHp) };
+  return null;
+}
+
+function renderCostPrompt(costs, hpInfo = null) {
+  const hpKey = hpInfo ? `${hpInfo.hp}/${hpInfo.maxHp}` : '';
+  const costKey = (costs || []).map(c => `${c.id}:${countItem(c.id)}/${c.need}`).join('|');
+  const key = `${hpKey}#${costKey}`;
   if (key === lastCostPromptKey && !costPrompt.classList.contains('hidden')) return;
   lastCostPromptKey = key;
   costPrompt.innerHTML = '';
 
-  for (const c of costs) {
+  if (hpInfo) {
+    const pct = Math.max(0, Math.min(100, (hpInfo.hp / Math.max(1, hpInfo.maxHp)) * 100));
+    const col = pct > 60 ? '#5ee886' : pct > 30 ? '#ffd166' : '#ff5e57';
+    const hpWrap = document.createElement('span');
+    hpWrap.className = 'cost-hp-wrap' + (!costs || costs.length === 0 ? ' solo' : '');
+    hpWrap.innerHTML = `
+      <span class="cost-hp-text">${hpInfo.hp} / ${hpInfo.maxHp} PV</span>
+      <span class="cost-hp-bar-bg"><span class="cost-hp-bar-fill" style="width:${pct}%;background:${col};display:block;"></span></span>
+    `;
+    costPrompt.appendChild(hpWrap);
+  }
+
+  for (const c of (costs || [])) {
     const have = countItem(c.id);
     const ok = have >= c.need;
     const itemWrap = document.createElement('span');
@@ -3308,6 +3399,27 @@ function update(dt, now) {
   statThirst.classList.toggle('critical', player.thirst <= 20);
   lowHpVignette.classList.toggle('hidden', player.hp > 25 && player.oxygen > 3);
 
+  // QOL #4 : Sons d'alerte critique discrets
+  if (player.hp > 0 && (player.hp <= 25 || player.hunger <= 15 || player.thirst <= 15)) {
+    critAlertTimer -= dt;
+    if (critAlertTimer <= 0) {
+      playSfx('heartbeat');
+      critAlertTimer = player.hp <= 20 ? 1.25 : 1.85;
+    }
+  } else {
+    critAlertTimer = 0.2;
+  }
+
+  if (playerWaterDepth === 2 && player.oxygen <= 4.5 && player.hp > 0) {
+    lowOxyAlertTimer -= dt;
+    if (lowOxyAlertTimer <= 0) {
+      playSfx('lowOxygen');
+      lowOxyAlertTimer = 1.1;
+    }
+  } else {
+    lowOxyAlertTimer = 0.15;
+  }
+
   // Prompt contextuel
   if (!uiBusy) {
     const wm = screenToWorld(mouse.x, mouse.y);
@@ -3317,10 +3429,12 @@ function update(dt, now) {
     const near = findNearestInteractable(world, player.x, player.y, 74);
     const nearWater = isNearWater(world, player.x, player.y);
 
-    const hoverHammer = (heldItem && heldItem.toolType === 'hammer') ? findHammerActionAtPoint(wm.x, wm.y, 145) : null;
-    if (hoverHammer) {
+    const isHammerHeld = Boolean(heldItem && heldItem.toolType === 'hammer');
+    const hoverHammer = isHammerHeld ? findHammerActionAtPoint(wm.x, wm.y, 145) : null;
+    const hoverStructHp = isHammerHeld ? (hoverHammer ? { hp: Math.ceil(hoverHammer.target.hp), maxHp: Math.ceil(hoverHammer.target.maxHp) } : findStructureHpAtPoint(wm.x, wm.y, 145)) : null;
+    if (hoverHammer || hoverStructHp) {
       contextPrompt.classList.add('hidden');
-      renderCostPrompt(hoverHammer.costs);
+      renderCostPrompt(hoverHammer ? hoverHammer.costs : [], hoverStructHp);
     } else {
       hideCostPrompt();
       const kInt = kbLabel('interact');
@@ -3760,7 +3874,21 @@ function update(dt, now) {
 
   if (showMinimap) {
     minimapTimer -= dt;
-    if (minimapTimer <= 0) { renderMinimap(minimapCanvas, world, player); minimapTimer = 0.1; }
+    if (minimapTimer <= 0) {
+      renderMinimap(minimapCanvas, world, player);
+      if (player.spawnBedId) {
+        const bed = world.objects.find(o => o.id === player.spawnBedId);
+        if (bed) {
+          const distM = Math.round(Math.hypot(bed.x - player.x, bed.y - player.y) / TILE_SIZE);
+          minimapBiome.textContent = `Lit : ${distM}m`;
+        } else {
+          minimapBiome.textContent = world.profileName || 'CARTE';
+        }
+      } else {
+        minimapBiome.textContent = world.profileName || 'CARTE';
+      }
+      minimapTimer = 0.1;
+    }
   }
 }
 
@@ -3981,6 +4109,7 @@ document.getElementById('sort-bag-btn').onclick = sortBackpack;
 
 document.getElementById('furnace-close').onclick = closeFurnaceModal;
 document.getElementById('purifier-close').onclick = closePurifierModal;
+document.getElementById('chest-deposit-btn').onclick = depositDuplicatesToChest;
 document.getElementById('chest-close').onclick = closeChestModal;
 document.getElementById('corpse-close').onclick = closeCorpseModal;
 document.getElementById('corpse-take-all').onclick = takeAllFromCorpse;

@@ -122,5 +122,12 @@ export function playSfx(name) {
     case 'siege': playTone({ freq: 120, endFreq: 60, duration: 0.11, type: 'triangle', gain: 0.11 }); break;
     case 'emerge': playTone({ freq: 95, endFreq: 50, duration: 0.14, type: 'triangle', gain: 0.08 }); break;
     case 'denied': playTone({ freq: 140, endFreq: 110, duration: 0.09, type: 'square', gain: 0.06 }); break;
+    case 'heartbeat':
+      playTone({ freq: 68, endFreq: 46, duration: 0.11, type: 'sine', gain: 0.14 });
+      setTimeout(() => playTone({ freq: 58, endFreq: 40, duration: 0.10, type: 'sine', gain: 0.10 }), 140);
+      break;
+    case 'lowOxygen':
+      playTone({ freq: 420, endFreq: 760, duration: 0.09, type: 'sine', gain: 0.09 });
+      break;
   }
 }

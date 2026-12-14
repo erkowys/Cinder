@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CINDER v0.11.1 - Survie 2D</title>
+  <title>CINDER v0.11.2 - Survie 2D</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -26,7 +26,7 @@
         <button id="btn-settings" class="menu-btn">PARAMETRES</button>
         <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
       </div>
-      <div class="menu-version">v0.11.1 &mdash; Purifier &amp; Deep Water Patch</div>
+      <div class="menu-version">v0.11.2 &mdash; Clarity &amp; QOL Patch</div>
     </div>
   </div>
 
@@ -110,6 +110,17 @@
         <button class="close-btn" data-close="changelog-modal">X</button>
       </div>
       <div class="modal-body changelog-content">
+        <div class="log-entry">
+          <div class="log-ver">v0.11.2 &mdash; Clarity &amp; QOL Patch</div>
+          <ul>
+            <li>Sprites Eau Salee vs Eau Douce refaits : l'eau salee est desormais vert-grisatre trouble avec cristaux de sel blancs, tandis que l'eau pure brille d'un bleu vif.</li>
+            <li>Gourde Purificatrice ultra lisible : 2 vraies doses rondes affichees en temps reel sur le sprite (sombre = vide, vert-gris + sel = salee, bleu vif = pure) et barre bleue de purification agrandie.</li>
+            <li>Compteur de fleches sur l'Arc : le stock total de fleches s'affiche directement sur le slot de l'Arc (en rouge a 0).</li>
+            <li>Coffre : nouveau bouton "Ranger les doublons" pour deposer en un clic tous les objets de votre sac deja presents dans le coffre.</li>
+            <li>Marteau : affichage des PV exacts de la structure visee (ex. 310 / 440 PV) directement dans le carre jaune.</li>
+            <li>Alertes sonores critiques discretes (battement de coeur si Vie/Faim/Soif basse, bulle critique si Oxygene bas) et repere Nord (N) + distance vers votre Lit sous la minimap.</li>
+          </ul>
+        </div>
         <div class="log-entry">
           <div class="log-ver">v0.11.1 &mdash; Purifier &amp; Deep Water Patch</div>
           <ul>
@@ -441,7 +452,10 @@
       <div id="chest-window">
         <div class="panel-header">
           <span>COFFRE DE STOCKAGE</span>
-          <button id="chest-close" class="close-btn">X</button>
+          <div class="header-actions">
+            <button id="chest-deposit-btn" class="hud-btn secondary">Ranger les doublons</button>
+            <button id="chest-close" class="close-btn">X</button>
+          </div>
         </div>
         <div class="chest-columns">
           <div class="chest-col">

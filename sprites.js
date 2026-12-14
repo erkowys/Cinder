@@ -1,6 +1,6 @@
 // Sprites 100% dessines sur Canvas dans la DA de CINDER (zero emoji)
 
-export function drawItemSprite(ctx, itemId, size = 32) {
+export function drawItemSprite(ctx, itemId, size = 32, slotData = null) {
   ctx.save();
   const s = size / 32;
   ctx.scale(s, s);
@@ -593,17 +593,43 @@ export function drawItemSprite(ctx, itemId, size = 32) {
     }
 
     case 'purifying_canteen': {
+      // Gourde Purificatrice : affiche 2 vraies doses visuelles distinctes (pure = bleu vif, salee = vert-gris + sel, vide = sombre)
+      const fr = slotData ? (slotData.fresh || 0) : 1;
+      const sa = slotData ? (slotData.salt || 0) : 1;
+      const doses = [];
+      for (let k = 0; k < fr && doses.length < 2; k++) doses.push('fresh');
+      for (let k = 0; k < sa && doses.length < 2; k++) doses.push('salt');
+      while (doses.length < 2) doses.push('empty');
+
       ctx.fillStyle = '#d9b182'; ctx.strokeStyle = '#1d2d3a'; ctx.lineWidth = 1.4;
       ctx.fillRect(-3.4, -13, 6.8, 4.5); ctx.strokeRect(-3.4, -13, 6.8, 4.5);
-      ctx.fillStyle = '#7d411c';
-      roundRect(ctx, -11, -8, 22, 20, 7); ctx.fill(); ctx.stroke();
-      // Filtre metallique & cristal bleu central
+      ctx.fillStyle = '#7a3f1a';
+      roundRect(ctx, -11.5, -8, 23, 20.5, 7); ctx.fill(); ctx.stroke();
+      // Cadre filtre cyan
       ctx.strokeStyle = '#5ee3ff'; ctx.lineWidth = 1.8;
-      ctx.strokeRect(-9, -4, 18, 12);
-      ctx.fillStyle = '#29b6f6';
-      ctx.beginPath(); ctx.arc(0, 2, 4.8, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#d4f7ff';
-      ctx.beginPath(); ctx.arc(-1.4, 0.6, 1.8, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeRect(-9.5, -4, 19, 12.5);
+
+      const drawDoseOrb = (ox, oy, state) => {
+        if (state === 'fresh') {
+          ctx.fillStyle = '#1ca8ff'; ctx.strokeStyle = '#0c3b66'; ctx.lineWidth = 1.1;
+          ctx.beginPath(); ctx.arc(ox, oy, 4.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#d6f7ff';
+          ctx.beginPath(); ctx.arc(ox - 1.3, oy - 1.3, 1.4, 0, Math.PI * 2); ctx.fill();
+        } else if (state === 'salt') {
+          ctx.fillStyle = '#6f8a68'; ctx.strokeStyle = '#2d3b29'; ctx.lineWidth = 1.1;
+          ctx.beginPath(); ctx.arc(ox, oy, 4.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          // Cristaux de sel blancs bien visibles
+          ctx.fillStyle = '#f5f7f0';
+          ctx.fillRect(ox - 2.1, oy - 1.8, 1.7, 1.7);
+          ctx.fillRect(ox + 0.6, oy - 0.5, 1.6, 1.6);
+          ctx.fillRect(ox - 1.0, oy + 1.0, 1.6, 1.6);
+        } else {
+          ctx.fillStyle = '#241811'; ctx.strokeStyle = '#120b07'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.arc(ox, oy, 3.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+      };
+      drawDoseOrb(-4.4, 2.2, doses[0]);
+      drawDoseOrb(4.4, 2.2, doses[1]);
       break;
     }
 
@@ -614,14 +640,22 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       const salt = itemId === 'canteen_salt';
       ctx.fillStyle = '#c49a6c'; ctx.strokeStyle = '#332011'; ctx.lineWidth = 1.3;
       ctx.fillRect(-2.5, -12, 5, 4); ctx.strokeRect(-2.5, -12, 5, 4);
-      ctx.fillStyle = (full || salt) ? '#784826' : '#63432c';
+      ctx.fillStyle = full ? '#784826' : (salt ? '#5e4e35' : '#63432c');
       ctx.beginPath(); ctx.arc(0, 2, 9.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.strokeStyle = '#3b2210'; ctx.lineWidth = 2.2;
       ctx.beginPath(); ctx.moveTo(-6, -5); ctx.lineTo(6, 9); ctx.stroke();
-      ctx.fillStyle = full ? '#38a3f1' : (salt ? '#5c918e' : '#3a291d'); ctx.strokeStyle = '#24170e'; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.arc(0, 2, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = full ? '#1ca8ff' : (salt ? '#6f8a68' : '#2e2016');
+      ctx.strokeStyle = full ? '#0d3f6b' : (salt ? '#2b3827' : '#1a110b');
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(0, 2, 4.7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       if (full) {
-        ctx.fillStyle = '#b3e5fc'; ctx.beginPath(); ctx.arc(-1.2, 0.8, 1.3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#d4f5ff'; ctx.beginPath(); ctx.arc(-1.4, 0.5, 1.6, 0, Math.PI * 2); ctx.fill();
+      } else if (salt) {
+        // Cristaux de sel blancs pour distinguer immediatement l'eau salee
+        ctx.fillStyle = '#f5f7f0';
+        ctx.fillRect(-2.3, 0.0, 1.8, 1.8);
+        ctx.fillRect(0.8, 1.2, 1.7, 1.7);
+        ctx.fillRect(-1.1, 3.0, 1.7, 1.7);
       }
       break;
     }
@@ -633,17 +667,34 @@ export function drawItemSprite(ctx, itemId, size = 32) {
     case 'big_canteen_2': {
       const isSalt = itemId.includes('salt');
       const level = (itemId === 'big_canteen_2' || itemId === 'big_canteen_salt_2') ? 2 : (itemId === 'big_canteen_1' || itemId === 'big_canteen_salt_1') ? 1 : 0;
-      const dropCol = isSalt ? '#5c918e' : '#38a3f1';
       ctx.fillStyle = '#d9b182'; ctx.strokeStyle = '#2b1608'; ctx.lineWidth = 1.4;
       ctx.fillRect(-3.2, -13, 6.4, 4.5); ctx.strokeRect(-3.2, -13, 6.4, 4.5);
-      ctx.fillStyle = '#8c4b23';
+      ctx.fillStyle = isSalt ? '#6e522f' : '#8c4b23';
       roundRect(ctx, -10.5, -8, 21, 20, 7); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = isSalt ? '#8fa8a6' : '#d9963b'; ctx.lineWidth = 1.6;
+      ctx.strokeStyle = isSalt ? '#a6b89e' : '#d9963b'; ctx.lineWidth = 1.6;
       ctx.strokeRect(-9, -4, 18, 12);
-      ctx.fillStyle = level >= 1 ? dropCol : '#2e1d13';
-      ctx.beginPath(); ctx.arc(-3.5, 2, 3.2, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = level >= 2 ? dropCol : '#2e1d13';
-      ctx.beginPath(); ctx.arc(3.5, 2, 3.2, 0, Math.PI * 2); ctx.fill();
+
+      const drawBigOrb = (ox, filled) => {
+        if (!filled) {
+          ctx.fillStyle = '#261810';
+          ctx.beginPath(); ctx.arc(ox, 2, 3.6, 0, Math.PI * 2); ctx.fill();
+          return;
+        }
+        if (isSalt) {
+          ctx.fillStyle = '#6f8a68'; ctx.strokeStyle = '#2b3827'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.arc(ox, 2, 3.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#f5f7f0';
+          ctx.fillRect(ox - 1.9, 0.3, 1.6, 1.6);
+          ctx.fillRect(ox + 0.5, 1.8, 1.5, 1.5);
+        } else {
+          ctx.fillStyle = '#1ca8ff'; ctx.strokeStyle = '#0c3b66'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.arc(ox, 2, 3.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#d6f7ff';
+          ctx.beginPath(); ctx.arc(ox - 1.1, 0.9, 1.3, 0, Math.PI * 2); ctx.fill();
+        }
+      };
+      drawBigOrb(-4.0, level >= 1);
+      drawBigOrb(4.0, level >= 2);
       break;
     }
   }

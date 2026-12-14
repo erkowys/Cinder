@@ -1795,23 +1795,24 @@ body {
 
 .slot-purify-bar {
   position: absolute;
-  top: 2px;
+  top: 3px;
   left: 4px;
   right: 4px;
-  height: 5px;
-  background: rgba(10, 18, 28, 0.9);
-  border: 1px solid #2b648a;
-  border-radius: 3px;
+  height: 8px;
+  background: rgba(8, 16, 26, 0.94);
+  border: 1.5px solid #48a7e0;
+  border-radius: 4px;
   overflow: hidden;
   pointer-events: none;
   z-index: 4;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
 }
 
 .slot-purify-fill {
   height: 100%;
   width: 0%;
-  background: linear-gradient(90deg, #2796f0, #6be8ff);
-  box-shadow: 0 0 6px rgba(107, 232, 255, 0.8);
+  background: linear-gradient(90deg, #1a94ff, #7af0ff);
+  box-shadow: 0 0 8px rgba(122, 240, 255, 0.95);
 }
 
 .slot-dose-tag {
@@ -1824,4 +1825,63 @@ body {
   text-shadow: 1px 1px 0 #0c1218;
   pointer-events: none;
   z-index: 4;
+}
+
+/* ==================== QOL v0.11.2 (ARC, MARTEAU PV) ==================== */
+.slot-ammo-count {
+  position: absolute;
+  bottom: 13px;
+  right: 4px;
+  font-size: 11px;
+  font-weight: 900;
+  color: #ffe29e;
+  background: rgba(18, 13, 9, 0.86);
+  border: 1px solid #6b4e38;
+  border-radius: 4px;
+  padding: 0 4px;
+  line-height: 14px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.slot-ammo-count.empty {
+  color: #ff6b6b;
+  border-color: #c93b3b;
+}
+
+.cost-hp-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding-right: 10px;
+  margin-right: 2px;
+  border-right: 1.5px solid rgba(245, 204, 56, 0.45);
+}
+
+.cost-hp-wrap.solo {
+  padding-right: 0;
+  margin-right: 0;
+  border-right: none;
+}
+
+.cost-hp-text {
+  font-size: 13px;
+  font-weight: 900;
+  color: #fff2de;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+
+.cost-hp-bar-bg {
+  width: 58px;
+  height: 8px;
+  background: #140f0c;
+  border: 1px solid #594436;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.cost-hp-bar-fill {
+  height: 100%;
+  border-radius: 3px;
 }

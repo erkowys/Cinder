@@ -766,6 +766,15 @@ export function renderMinimap(minimapCanvas, world, player) {
   mctx.fillStyle = '#ffffff';
   mctx.beginPath(); mctx.arc(w / 2, h / 2, 3.5, 0, Math.PI * 2); mctx.fill();
   mctx.strokeStyle = '#140f0c'; mctx.lineWidth = 1.5; mctx.stroke();
+
+  // Repere Nord (N) en haut au centre de la minimap
+  mctx.fillStyle = 'rgba(18, 13, 10, 0.82)';
+  mctx.fillRect(w / 2 - 8, 2, 16, 13);
+  mctx.fillStyle = '#ffd166';
+  mctx.font = '900 10px sans-serif';
+  mctx.textAlign = 'center';
+  mctx.textBaseline = 'middle';
+  mctx.fillText('N', w / 2, 9);
 }
 
 function drawStunStars(ctx, now, yOffset = -22) {
