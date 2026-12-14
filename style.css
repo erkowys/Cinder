@@ -1688,3 +1688,13 @@ body {
 .pause-export-status.warn {
   color: #ffb142;
 }
+
+/* ==================== POLISH TUTORIEL (v0.10.4) ==================== */
+@keyframes tutBtnGlow {
+  0%, 100% { box-shadow: 0 0 6px rgba(245, 195, 120, 0.45); border-color: #f5a649; }
+  50% { box-shadow: 0 0 18px rgba(255, 224, 102, 0.95); border-color: #fff099; }
+}
+
+.hud-btn.tut-glow {
+  animation: tutBtnGlow 1.1s ease-in-out infinite;
+}

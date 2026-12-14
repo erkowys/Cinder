@@ -100,7 +100,8 @@ function getWorldNoises(world) {
       elev: makeNoise2D(world.seed),
       warp: makeNoise2D(world.seed + 4211),
       forest: makeNoise2D(world.seed + 13337),
-      rock: makeNoise2D(world.seed + 27191)
+      rock: makeNoise2D(world.seed + 27191),
+      coal: makeNoise2D(world.seed + 51827)
     };
   }
   return world._noises;
@@ -248,18 +249,39 @@ export function generateChunk(world, cx, cy) {
       const tile = tiles[ly][lx];
       if (tile !== 2 && tile !== 3) continue;
 
-      const fVal = noises.forest(gx * 0.10, gy * 0.10);
-      const rVal = noises.rock(gx * 0.12, gy * 0.12);
+      const fVal = noises.forest(gx * 0.075, gy * 0.075);
+      const rVal = noises.rock(gx * 0.072, gy * 0.072);
+      const cVal = noises.coal(gx * 0.085, gy * 0.085);
       const roll = seededRand(world.seed, gx, gy, 21);
 
-      const treeChance = (tile === 3 ? 0.145 : (fVal > 0.46 ? 0.065 : 0.030)) * profile.treeMul;
-      const rockChance = (rVal > 0.58 ? 0.095 : 0.022) * profile.rockMul;
-      const coalChance = rockChance * 0.50;
-      const bushChance = (tile === 3 ? 0.030 : 0.020) * profile.bushMul;
+      // Zones bien separees : forets denses, zones rocheuses, poches de charbon rares, et plaines aerees
+      let treeChance = 0;
+      let rockChance = 0;
+      let coalChance = 0;
+      let bushChance = 0;
+
+      if (tile === 3) {
+        // Zone Foret : riche en arbres et Grands Arbres, quasi aucun rocher
+        treeChance = 0.145 * profile.treeMul;
+        rockChance = 0.004 * profile.rockMul;
+        bushChance = 0.022 * profile.bushMul;
+      } else if (rVal > 0.60) {
+        // Zone Rocheuse : gisements de pierre + poches de charbon rares
+        treeChance = 0.008 * profile.treeMul;
+        rockChance = 0.115 * profile.rockMul;
+        coalChance = (cVal > 0.61 ? 0.042 : 0.007) * profile.rockMul;
+        bushChance = 0.008 * profile.bushMul;
+      } else {
+        // Plaines aerees : beaucoup d'espace propre pour construire + quelques arbres et buissons
+        treeChance = (fVal > 0.48 ? 0.038 : 0.015) * profile.treeMul;
+        rockChance = 0.009 * profile.rockMul;
+        coalChance = (cVal > 0.72 ? 0.006 : 0) * profile.rockMul;
+        bushChance = 0.018 * profile.bushMul;
+      }
 
       if (roll < treeChance) {
         const bigRoll = seededRand(world.seed, gx, gy, 22);
-        const bigChance = tile === 3 ? 0.24 : 0.12;
+        const bigChance = tile === 3 ? 0.28 : 0.08;
         world.objects.push(makeObject(bigRoll < bigChance ? 'big_tree' : 'tree', gx, gy));
       } else if (roll < treeChance + rockChance) {
         world.objects.push(makeObject('rock', gx, gy));
@@ -617,38 +639,70 @@ export function getConnectedRoofKeys(world, startGx, startGy) {
   return visited;
 }
 
-export function checkEnclosedIndoors(world, roofKeys) {
-  if (!roofKeys || roofKeys.size === 0) return { enclosed: false, interiorKeys: new Set() };
+export function checkEnclosedIndoors(world, startGx, startGy) {
+  const startKey = `${startGx},${startGy}`;
+  if (!world.roofs[startKey]) return { enclosed: false, interiorKeys: new Set() };
+
   const objByTile = new Map();
   for (const obj of world.objects) objByTile.set(`${obj.gx},${obj.gy}`, obj);
 
-  const interiorKeys = new Set(roofKeys);
+  const visited = new Set([startKey]);
+  const interiorKeys = new Set([startKey]);
+  const queue = [[startGx, startGy]];
   const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  let boundaryCount = 0; let walledCount = 0;
+  let touchesExterior = false;
 
-  for (const key of roofKeys) {
-    const [gx, gy] = key.split(',').map(Number);
-    const selfObj = objByTile.get(key);
-    if (selfObj && (selfObj.type === 'wood_door' || selfObj.type === 'stone_door') && selfObj.open) {
-      return { enclosed: false, interiorKeys };
-    }
+  while (queue.length > 0) {
+    const [cx, cy] = queue.shift();
+    const cKey = `${cx},${cy}`;
+    const cObj = objByTile.get(cKey);
+    const cIsBarrier = cObj && isWallOrClosedDoor(cObj);
+
+    // Si on est sur un mur ou une porte fermee, on ne propage pas a travers
+    if (cIsBarrier) continue;
+
     for (const [dx, dy] of dirs) {
-      const nKey = `${gx + dx},${gy + dy}`;
-      if (roofKeys.has(nKey)) continue;
+      const nx = cx + dx;
+      const ny = cy + dy;
+      const nKey = `${nx},${ny}`;
       const nObj = objByTile.get(nKey);
-      if (nObj && (nObj.type === 'wood_door' || nObj.type === 'stone_door')) {
-        if (nObj.open) return { enclosed: false, interiorKeys };
-        interiorKeys.add(nKey); boundaryCount++; walledCount++;
-      } else if (nObj && (nObj.type === 'wood_wall' || nObj.type === 'stone_wall')) {
-        interiorKeys.add(nKey); boundaryCount++; walledCount++;
-      } else if (selfObj && isWallOrClosedDoor(selfObj)) {
-        boundaryCount++; walledCount++;
-      } else {
-        boundaryCount++;
+
+      if (nObj && isWallOrClosedDoor(nObj)) {
+        // Mur ou porte fermee : ferme cette direction mais reste visible dans la piece
+        interiorKeys.add(nKey);
+        continue;
+      }
+
+      if (!world.roofs[nKey]) {
+        // Case adjacente sans toit ni mur/porte fermee => ouverture directe sur l'exterieur !
+        touchesExterior = true;
+        continue;
+      }
+
+      if (!visited.has(nKey)) {
+        visited.add(nKey);
+        interiorKeys.add(nKey);
+        queue.push([nx, ny]);
       }
     }
   }
-  return { enclosed: boundaryCount > 0 && (walledCount / boundaryCount) >= 0.75, interiorKeys };
+
+  // Ajouter aussi les coins (murs diagonaux) qui encadrent la piece pour un rendu propre sans coins noirs
+  const cornerChecks = [...visited];
+  for (const key of cornerChecks) {
+    const [gx, gy] = key.split(',').map(Number);
+    for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const cKey = `${gx + dx},${gy + dy}`;
+      const cObj = objByTile.get(cKey);
+      if (cObj && isWallOrClosedDoor(cObj)) {
+        const adj1 = interiorKeys.has(`${gx + dx},${gy}`);
+        const adj2 = interiorKeys.has(`${gx},${gy + dy}`);
+        if (adj1 && adj2) interiorKeys.add(cKey);
+      }
+    }
+  }
+
+  return { enclosed: !touchesExterior && visited.size > 0, interiorKeys };
 }
 
 export function isBlocked(world, px, py, radius) {

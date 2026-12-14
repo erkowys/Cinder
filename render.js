@@ -584,7 +584,7 @@ export function renderGame(ctx, canvas, state) {
     }
   }
 
-  // 18. Vision reduite de l'exterieur UNIQUEMENT la nuit en maison close
+  // 18. Effet scene interieure (isole la piece / maison close du reste et de l'exterieur)
   if (!isMenu && enclosedAlpha > 0.02 && interiorKeys && interiorKeys.size > 0) {
     if (indoorCanvas.width !== canvas.width || indoorCanvas.height !== canvas.height) {
       indoorCanvas.width = canvas.width;
@@ -592,7 +592,8 @@ export function renderGame(ctx, canvas, state) {
     }
     indoorCtx.globalCompositeOperation = 'source-over';
     indoorCtx.clearRect(0, 0, indoorCanvas.width, indoorCanvas.height);
-    indoorCtx.fillStyle = `rgba(6, 5, 9, ${enclosedAlpha * 0.58})`;
+    const maskStrength = (timeOfDay >= 0.72 && timeOfDay < 0.92) ? 0.88 : 0.78;
+    indoorCtx.fillStyle = `rgba(6, 5, 9, ${enclosedAlpha * maskStrength})`;
     indoorCtx.fillRect(0, 0, indoorCanvas.width, indoorCanvas.height);
 
     indoorCtx.save();

@@ -433,6 +433,7 @@ function updateTutorialUI(force = false) {
   if (!tutorialBox) return;
   if (mode !== 'playing' || isCurrentBasePlate || tutorialDismissed || tutorialStep >= 5 || !world || !player) {
     tutorialBox.classList.add('hidden');
+    if (invToggleBtn) invToggleBtn.classList.remove('tut-glow');
     return;
   }
 
@@ -472,6 +473,7 @@ function updateTutorialUI(force = false) {
     tutDotsEl.appendChild(dot);
   }
   tutorialBox.classList.remove('hidden');
+  if (invToggleBtn) invToggleBtn.classList.toggle('tut-glow', !invOpen && (tutorialStep === 1 || tutorialStep === 2));
 }
 
 function hasBestiaryStation() {
@@ -2881,45 +2883,45 @@ function update(dt, now) {
   if (player.hurtTimer > 0) player.hurtTimer -= dt;
   if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 2.8);
 
-  // Toit dynamique + Mode maison close UNIQUEMENT LA NUIT
+  // Toit dynamique + Vision piece par piece (isole la salle/maison des que les portes vers l'exterieur sont fermees)
   const pgx = Math.floor(player.x / TILE_SIZE);
   const pgy = Math.floor(player.y / TILE_SIZE);
   const underRoof = Boolean(world.roofs[`${pgx},${pgy}`]);
-  let enclosedAtNight = false;
+  let isEnclosedRoom = false;
 
   if (underRoof) {
     activeRoofKeys = getConnectedRoofKeys(world, pgx, pgy);
     roofAlpha = Math.max(0, roofAlpha - dt * 5.5);
-    const enc = checkEnclosedIndoors(world, activeRoofKeys);
+    const enc = checkEnclosedIndoors(world, pgx, pgy);
     interiorKeys = enc.interiorKeys;
-    enclosedAtNight = enc.enclosed && isNight;
-    if (enclosedAtNight) enclosedAlpha = Math.min(1, enclosedAlpha + dt * 4.5);
-    else enclosedAlpha = Math.max(0, enclosedAlpha - dt * 5.0);
+    isEnclosedRoom = enc.enclosed;
+    if (isEnclosedRoom) enclosedAlpha = Math.min(1, enclosedAlpha + dt * 5.0);
+    else enclosedAlpha = Math.max(0, enclosedAlpha - dt * 5.5);
   } else {
     roofAlpha = Math.min(1, roofAlpha + dt * 4.5);
-    enclosedAlpha = Math.max(0, enclosedAlpha - dt * 5.0);
+    enclosedAlpha = Math.max(0, enclosedAlpha - dt * 5.5);
     if (roofAlpha >= 0.99) activeRoofKeys = new Set();
     if (enclosedAlpha <= 0.01) interiorKeys = new Set();
   }
 
   let targetZoom = BASE_ZOOM;
   if (underRoof && activeRoofKeys.size > 0) {
+    const zoomKeys = (isEnclosedRoom && interiorKeys.size > 0) ? interiorKeys : activeRoofKeys;
     let minGx = Infinity, maxGx = -Infinity, minGy = Infinity, maxGy = -Infinity;
-    for (const k of activeRoofKeys) {
+    for (const k of zoomKeys) {
       const [rx, ry] = k.split(',').map(Number);
       if (rx < minGx) minGx = rx;
       if (rx > maxGx) maxGx = rx;
       if (ry < minGy) minGy = ry;
       if (ry > maxGy) maxGy = ry;
     }
-    const houseW = (maxGx - minGx + 1) * TILE_SIZE;
-    const houseH = (maxGy - minGy + 1) * TILE_SIZE;
-    // Cadrage precis sur la maison avec juste un petit bout d'exterieur
-    const fitW = canvas.width / (houseW + TILE_SIZE * 2.2);
-    const fitH = canvas.height / (houseH + TILE_SIZE * 2.2);
+    const roomW = (maxGx - minGx + 1) * TILE_SIZE;
+    const roomH = (maxGy - minGy + 1) * TILE_SIZE;
+    const fitW = canvas.width / (roomW + TILE_SIZE * 1.4);
+    const fitH = canvas.height / (roomH + TILE_SIZE * 1.4);
     const fitZoom = Math.min(fitW, fitH);
-    const dayIndoorZoom = Math.max(INDOOR_ZOOM, Math.min(2.38, fitZoom));
-    targetZoom = enclosedAtNight ? Math.min(2.58, Math.max(INDOOR_NIGHT_ZOOM, dayIndoorZoom * 1.10)) : dayIndoorZoom;
+    const dayIndoorZoom = Math.max(INDOOR_ZOOM, Math.min(2.55, fitZoom));
+    targetZoom = (isEnclosedRoom && isNight) ? Math.min(2.75, Math.max(INDOOR_NIGHT_ZOOM, dayIndoorZoom * 1.08)) : dayIndoorZoom;
   }
   camera.zoom += (targetZoom - camera.zoom) * Math.min(1, dt * 5.5);
 
@@ -3117,15 +3119,27 @@ function update(dt, now) {
         a.state = 'wander';
         a.wanderTimer = 1.8 + Math.random() * 2.2;
       } else {
-        let vx = Math.cos(Math.atan2(a.y - player.y, a.x - player.x)) + sepX;
-        let vy = Math.sin(Math.atan2(a.y - player.y, a.x - player.x)) + sepY;
-        if (herd && herd.count > 1 && distToHerd > 68) {
-          vx += ((centerX - a.x) / distToHerd) * 0.32;
-          vy += ((centerY - a.y) / distToHerd) * 0.32;
+        // Direction de fuite coherente loin du joueur (partagee par le troupeau + contournement propre)
+        const baseAwayX = (herd && herd.count > 1) ? (centerX - player.x) : (a.x - player.x);
+        const baseAwayY = (herd && herd.count > 1) ? (centerY - player.y) : (a.y - player.y);
+        const selfAwayAng = Math.atan2(a.y - player.y, a.x - player.x);
+        const herdAwayAng = Math.atan2(baseAwayY, baseAwayX);
+
+        let vx = Math.cos(selfAwayAng) * 0.65 + Math.cos(herdAwayAng) * 0.45 + sepX * 0.6;
+        let vy = Math.sin(selfAwayAng) * 0.65 + Math.sin(herdAwayAng) * 0.45 + sepY * 0.6;
+
+        // Cohesion uniquement laterale (jamais tirer une vache en arriere vers le joueur)
+        if (herd && herd.count > 1 && distToHerd > 72) {
+          const toCenterX = (centerX - a.x) / distToHerd;
+          const toCenterY = (centerY - a.y) / distToHerd;
+          const dotAway = toCenterX * Math.cos(selfAwayAng) + toCenterY * Math.sin(selfAwayAng);
+          if (dotAway >= -0.15) {
+            vx += toCenterX * 0.28;
+            vy += toCenterY * 0.28;
+          }
         }
-        const awayAng = Math.atan2(vy, vx);
-        a.angle = awayAng;
-        moveMobSmart(a, awayAng, a.fleeSpeed * dt);
+        const desiredAng = Math.atan2(vy, vx);
+        moveAnimalFlee(a, desiredAng, a.fleeSpeed * dt);
       }
     } else {
       a.wanderTimer -= dt;
@@ -3306,13 +3320,14 @@ function update(dt, now) {
         if (wallBlocksSight) {
           moveMobSmart(mob, flow.angle, mob.speed * dt);
         } else {
-          if (distToPlayer < 130) moveMobSmart(mob, angToPlayer + Math.PI + (mob.strafeDir || 1) * 0.35, mob.speed * 0.95 * dt);
-          else if (distToPlayer > 225) moveMobSmart(mob, flow.angle, mob.speed * 0.9 * dt);
-          else moveMobSmart(mob, angToPlayer + (mob.strafeDir || 1) * (Math.PI / 2), mob.speed * 0.72 * dt);
+          const firingSlow = mob.attackCooldown > 1.25 ? 0.55 : 1.0;
+          if (distToPlayer < 130) moveMobSmart(mob, angToPlayer + Math.PI + (mob.strafeDir || 1) * 0.3, mob.speed * 0.66 * firingSlow * dt);
+          else if (distToPlayer > 225) moveMobSmart(mob, flow.angle, mob.speed * 0.86 * firingSlow * dt);
+          else moveMobSmart(mob, angToPlayer + (mob.strafeDir || 1) * (Math.PI / 2), mob.speed * 0.65 * firingSlow * dt);
 
           if (mob.attackCooldown <= 0 && distToPlayer < 310) {
-            mob.attackCooldown = 1.65;
-            spawnArrow('skeleton', mob.x, mob.y, angToPlayer + (Math.random() - 0.5) * 0.1, 10, 340);
+            mob.attackCooldown = 1.75;
+            spawnArrow('skeleton', mob.x, mob.y, angToPlayer + (Math.random() - 0.5) * 0.1, 10, 330);
             playSfx('bow');
           }
         }
@@ -3420,6 +3435,28 @@ function moveMobSmart(mob, moveAngle, step) {
       if (!isBlocked(world, ax, ay, mob.radius)) { mob.x = ax; mob.y = ay; mob.angle = alt; return; }
     }
   }
+}
+
+function moveAnimalFlee(animal, desiredAngle, step) {
+  const lookAhead = Math.max(step * 4.5, 22);
+  const offsets = [0, 0.35, -0.35, 0.72, -0.72, 1.12, -1.12, 1.48, -1.48];
+  for (const off of offsets) {
+    const cand = desiredAngle + off;
+    const lx = animal.x + Math.cos(cand) * lookAhead;
+    const ly = animal.y + Math.sin(cand) * lookAhead;
+    if (!isBlocked(world, lx, ly, animal.radius)) {
+      const nx = animal.x + Math.cos(cand) * step;
+      const ny = animal.y + Math.sin(cand) * step;
+      if (!isBlocked(world, nx, ny, animal.radius)) {
+        animal.x = nx;
+        animal.y = ny;
+        animal.angle = cand;
+        return;
+      }
+    }
+  }
+  animal.angle = desiredAngle;
+  moveMobSmart(animal, desiredAngle, step);
 }
 
 // ==================== EVENEMENTS ====================
