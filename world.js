@@ -155,12 +155,12 @@ export function makeAnimal(animalType, x, y, herdId, gender = null) {
 }
 
 function spawnAnimalGroupInChunk(world, cx, cy, chunkTiles) {
-  if (world.animals.length > 95) return;
+  if (world.animals.length > 140) return;
 
   const roll = seededRand(world.seed, cx, cy, 901);
   let groupType = null;
-  if (roll < 0.22) groupType = 'sheep';
-  else if (roll < 0.36) groupType = 'cow';
+  if (roll < 0.36) groupType = 'sheep';
+  else if (roll < 0.62) groupType = 'cow';
   if (!groupType) return;
 
   const baseLx = 4 + Math.floor(seededRand(world.seed, cx, cy, 902) * (CHUNK_SIZE - 8));
@@ -464,6 +464,8 @@ export function createBasePlateWorld() {
   chestFood.items[2] = { id: 'beef_cooked', count: 12 };
   chestFood.items[3] = { id: 'berry', count: 24 };
   chestFood.items[4] = { id: 'big_canteen_2', count: 1 };
+  chestFood.items[5] = { id: 'big_canteen_salt_2', count: 1 };
+  chestFood.items[6] = { id: 'water_purifier', count: 1 };
   world.objects.push(chestFood);
 
   const chestBuild = makeObject('chest', -7, 4, 1);
@@ -483,6 +485,7 @@ export function createBasePlateWorld() {
   world.objects.push(makeObject('combiner', 7, -5));
   world.objects.push(makeObject('furnace', 7, -3));
   world.objects.push(makeObject('furnace', 7, -1));
+  world.objects.push(makeObject('water_purifier', 5, -3));
   world.objects.push(makeObject('bone_torch', 5, -1));
 
   // 4. Chambre (Aile Sud-Est)
@@ -559,6 +562,14 @@ export function makeObject(type, gx, gy, rotation = 0) {
   if (type === 'combiner') return { id: nextObjId++, type, gx, gy, x, y, hp: 90, maxHp: 90, radius: 20, solid: true, rotation, drop: 'combiner', dropAmount: 1, shakeTimer: 0 };
   if (type === 'chest') return { id: nextObjId++, type, gx, gy, x, y, hp: 95, maxHp: 95, radius: 19, solid: true, rotation, items: Array(18).fill(null), drop: 'chest', dropAmount: 1, shakeTimer: 0 };
   if (type === 'bestiary') return { id: nextObjId++, type, gx, gy, x, y, hp: 80, maxHp: 80, radius: 18, solid: true, rotation, drop: 'bestiary', dropAmount: 1, shakeTimer: 0 };
+  if (type === 'water_purifier') {
+    return {
+      id: nextObjId++, type, gx, gy, x, y, hp: 110, maxHp: 110, radius: 20, solid: true, rotation,
+      input: null, fuel: null, output: null,
+      burnRemaining: 0, burnMax: 0, purifyProgress: 0,
+      drop: 'water_purifier', dropAmount: 1, shakeTimer: 0
+    };
+  }
   if (type === 'furnace') {
     return {
       id: nextObjId++, type, gx, gy, x, y, hp: 120, maxHp: 120, radius: 20, solid: true, rotation,
@@ -613,11 +624,11 @@ export function findNearestInteractable(world, px, py, maxDist = 74) {
   }
 
   for (const obj of world.objects) {
-    if (obj.type !== 'combiner' && obj.type !== 'furnace' && obj.type !== 'chest' && obj.type !== 'bestiary' && obj.type !== 'wood_door' && obj.type !== 'stone_door') continue;
+    if (obj.type !== 'combiner' && obj.type !== 'furnace' && obj.type !== 'water_purifier' && obj.type !== 'chest' && obj.type !== 'bestiary' && obj.type !== 'wood_door' && obj.type !== 'stone_door') continue;
     const d = Math.hypot(obj.x - px, obj.y - py);
     if (d < bestDist) {
       bestDist = d;
-      const kind = obj.type === 'combiner' ? 'combiner' : obj.type === 'furnace' ? 'furnace' : obj.type === 'chest' ? 'chest' : obj.type === 'bestiary' ? 'bestiary' : 'door';
+      const kind = obj.type === 'combiner' ? 'combiner' : obj.type === 'furnace' ? 'furnace' : obj.type === 'water_purifier' ? 'water_purifier' : obj.type === 'chest' ? 'chest' : obj.type === 'bestiary' ? 'bestiary' : 'door';
       best = { kind, ref: obj };
     }
   }
@@ -771,10 +782,10 @@ export function computeZombieFlowField(world, targetX, targetY, maxRadius = 22) 
   const open = [[tgx, tgy, 0]];
   const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 
-  // Dijkstra pondere : la terre coute 1, l'eau coute 14 (peu profonde) / 22 (profonde)
-  // => Les ennemis contournent toujours par la terre en priorite, et ne passent par l'eau que si c'est l'unique chemin
+  // Dijkstra pondere : la terre coute 1, l'eau peu profonde 4.5, l'eau profonde 6.5
+  // => Contournement par la terre prioritaire, MAIS poursuite garantie dans l'eau et l'eau profonde si besoin !
   let steps = 0;
-  while (open.length > 0 && steps < 2200) {
+  while (open.length > 0 && steps < 3200) {
     steps++;
     let bestIdx = 0;
     let bestD = open[0][2];
@@ -796,7 +807,7 @@ export function computeZombieFlowField(world, targetX, targetY, maxRadius = 22) 
       }
       const wDepth = getWaterDepthAtGrid(world, nx, ny);
       const baseCost = (dx !== 0 && dy !== 0) ? 1.414 : 1;
-      const tilePenalty = wDepth === 2 ? 22 : (wDepth === 1 ? 14 : 0);
+      const tilePenalty = wDepth === 2 ? 5.5 : (wDepth === 1 ? 3.5 : 0);
       const nd = d + baseCost + tilePenalty;
       const prev = distMap.get(nKey);
       if (prev === undefined || nd < prev) {
@@ -897,7 +908,7 @@ export function computePathToPoint(world, startX, startY, goalX, goalY, maxRadiu
         if (blockedTiles.has(`${nx},${cy}`) || blockedTiles.has(`${cx},${ny}`)) continue;
       }
       const wDepth = getWaterDepthAtGrid(world, nx, ny);
-      const waterCost = wDepth === 2 ? 22 : (wDepth === 1 ? 14 : 0);
+      const waterCost = wDepth === 2 ? 5.5 : (wDepth === 1 ? 3.5 : 0);
       const ng = cg + ((dx !== 0 && dy !== 0) ? 1.414 : 1) + waterCost;
       const prev = gScore.get(nKey);
       if (prev === undefined || ng < prev) {

@@ -1,9 +1,9 @@
-export const GAME_VERSION = '0.11';
+export const GAME_VERSION = '0.11.1';
 export const TILE_SIZE = 48;
 export const CHUNK_SIZE = 16;
 
 export const PLAYER_STRUCTURES = new Set([
-  'workbench', 'combiner', 'furnace', 'chest', 'bestiary', 'bed', 'campfire', 'bone_torch',
+  'workbench', 'combiner', 'furnace', 'water_purifier', 'chest', 'bestiary', 'bed', 'campfire', 'bone_torch',
   'wood_wall', 'wood_door',
   'stone_wall', 'stone_door'
 ]);
@@ -49,16 +49,21 @@ export const ITEMS = {
 
   // Survie, Lumiere & Gourdes
   torch: { id: 'torch', name: 'Torche', type: 'light', sortGroup: 2, maxStack: 16, color: '#f59833', info: 'Eclaire loin la nuit et enflamme les ennemis si vous les frappez.' },
-  canteen_empty: { id: 'canteen_empty', name: 'Gourde Vide', type: 'canteen_empty', sortGroup: 2, maxStack: 1, color: '#9e6b40', info: 'Remplir pres de l eau (E ou Clic Droit).' },
-  canteen_full: { id: 'canteen_full', name: 'Gourde Pleine', type: 'drink', sortGroup: 2, thirst: 55, nextItem: 'canteen_empty', maxStack: 1, color: '#3498db', info: 'Clic Droit ou C pour boire n importe ou.' },
-  big_canteen_0: { id: 'big_canteen_0', name: 'Gourde Cuir 0/2', type: 'canteen_empty', fillItem: 'big_canteen_2', sortGroup: 2, maxStack: 1, color: '#784421', info: 'Gourde en Cuir (2 doses). Remplir pres de l eau.' },
-  big_canteen_1: { id: 'big_canteen_1', name: 'Gourde Cuir 1/2', type: 'drink', thirst: 55, nextItem: 'big_canteen_0', fillItem: 'big_canteen_2', sortGroup: 2, maxStack: 1, color: '#2980b9', info: 'Gourde en Cuir : reste 1 dose (remplissable pres de l eau).' },
-  big_canteen_2: { id: 'big_canteen_2', name: 'Gourde Cuir 2/2', type: 'drink', thirst: 55, nextItem: 'big_canteen_1', sortGroup: 2, maxStack: 1, color: '#38a3f1', info: 'Gourde en Cuir pleine (2 doses completes).' },
+  canteen_empty: { id: 'canteen_empty', name: 'Gourde Vide', type: 'canteen_empty', fillItem: 'canteen_salt', sortGroup: 2, maxStack: 1, color: '#9e6b40', info: 'Remplir au bord de l eau (donne de l eau salee a purifier).' },
+  canteen_salt: { id: 'canteen_salt', name: 'Gourde Salee', type: 'drink', salty: true, thirst: 45, hungerCost: 12, nextItem: 'canteen_empty', sortGroup: 2, maxStack: 1, color: '#5c8f96', info: 'Eau salee : +45 Soif mais -12 Faim. A purifier dans un Purificateur d Eau.' },
+  canteen_full: { id: 'canteen_full', name: 'Gourde Douce', type: 'drink', thirst: 55, nextItem: 'canteen_empty', sortGroup: 2, maxStack: 1, color: '#3498db', info: 'Eau douce purifiee : +55 Soif sans malus de faim.' },
+  big_canteen_0: { id: 'big_canteen_0', name: 'Gourde Cuir 0/2', type: 'canteen_empty', fillItem: 'big_canteen_salt_2', sortGroup: 2, maxStack: 1, color: '#784421', info: 'Gourde en Cuir (2 doses). Remplir pres de l eau (eau salee).' },
+  big_canteen_salt_1: { id: 'big_canteen_salt_1', name: 'Gourde Cuir Salee 1/2', type: 'drink', salty: true, thirst: 45, hungerCost: 12, nextItem: 'big_canteen_0', fillItem: 'big_canteen_salt_2', sortGroup: 2, maxStack: 1, color: '#52808a', info: '1 dose d eau salee (+45 Soif, -12 Faim). A purifier.' },
+  big_canteen_salt_2: { id: 'big_canteen_salt_2', name: 'Gourde Cuir Salee 2/2', type: 'drink', salty: true, thirst: 45, hungerCost: 12, nextItem: 'big_canteen_salt_1', sortGroup: 2, maxStack: 1, color: '#5a8e99', info: '2 doses d eau salee (+45 Soif, -12 Faim). A purifier.' },
+  big_canteen_1: { id: 'big_canteen_1', name: 'Gourde Cuir 1/2', type: 'drink', thirst: 55, nextItem: 'big_canteen_0', fillItem: 'big_canteen_salt_2', sortGroup: 2, maxStack: 1, color: '#2980b9', info: 'Gourde en Cuir : reste 1 dose d eau douce.' },
+  big_canteen_2: { id: 'big_canteen_2', name: 'Gourde Cuir 2/2', type: 'drink', thirst: 55, nextItem: 'big_canteen_1', sortGroup: 2, maxStack: 1, color: '#38a3f1', info: 'Gourde en Cuir pleine (2 doses d eau douce).' },
+  purifying_canteen: { id: 'purifying_canteen', name: 'Gourde Purificatrice', type: 'purifying_canteen', sortGroup: 2, maxStack: 1, color: '#22a6e0', info: 'Gourde en Cuir auto-purifiante (2 doses) : purifie 1 dose d eau salee toutes les 30s.' },
 
   // Constructions - Utilitaires
   workbench: { id: 'workbench', name: 'Etabli', type: 'placeable', layer: 'object', placeType: 'workbench', sortGroup: 3, maxStack: 8, color: '#9e6838', info: 'Ouvrez votre inventaire (Tab / I) a cote pour acceder aux recettes.' },
   combiner: { id: 'combiner', name: 'Combineur', type: 'placeable', layer: 'object', placeType: 'combiner', sortGroup: 3, maxStack: 4, color: '#6b5b95', info: 'Fusionne un outil/objet avec des materiaux (E a cote).' },
   furnace: { id: 'furnace', name: 'Four', type: 'placeable', layer: 'object', placeType: 'furnace', sortGroup: 3, maxStack: 4, color: '#5c646b', info: 'Cuit vos viandes en temps reel (E a cote).' },
+  water_purifier: { id: 'water_purifier', name: 'Purificateur d Eau', type: 'placeable', layer: 'object', placeType: 'water_purifier', sortGroup: 3, maxStack: 4, color: '#3c7a99', info: 'Transforme rapidement vos gourdes d eau salee en eau douce (E a cote).' },
   chest: { id: 'chest', name: 'Coffre', type: 'placeable', layer: 'object', placeType: 'chest', sortGroup: 3, maxStack: 8, color: '#8f5a2b', info: 'Stocke jusqu a 18 piles d objets (ouvrir avec E).' },
   bestiary: { id: 'bestiary', name: 'Bestiaire', type: 'placeable', layer: 'object', placeType: 'bestiary', sortGroup: 3, maxStack: 4, color: '#8c3b2b', info: 'Codex de survie (ouvrir avec E) : creatures, objets, succes et notifications.' },
   bed: { id: 'bed', name: 'Lit', type: 'placeable', layer: 'object', placeType: 'bed', sortGroup: 3, maxStack: 4, color: '#b83b32', info: 'Clic Droit (mains libres ou outil) pour definir le spawn.' },
@@ -99,6 +104,7 @@ export const RECIPES = [
   { output: 'chest', amount: 1, station: 'workbench', category: 'build', cost: { wood: 6, stone: 2 }, desc: 'Coffre (E a cote) : 18 emplacements de stockage' },
   { output: 'bestiary', amount: 1, station: 'workbench', category: 'build', cost: { wood: 6, leather: 2, bone: 1 }, desc: 'Bestiaire (E a cote) : recense toutes vos decouvertes et vos 20 succes' },
   { output: 'furnace', amount: 1, station: 'workbench', category: 'build', cost: { stone: 16, wood: 6, flint: 2 }, desc: 'Four (E a cote) : cuit vos viandes en temps reel' },
+  { output: 'water_purifier', amount: 1, station: 'workbench', category: 'build', cost: { stone: 8, wood: 4, coal: 2 }, desc: 'Purificateur d Eau (E a cote) : dessale vos gourdes en 2.5s' },
   { output: 'combiner', amount: 1, station: 'workbench', category: 'build', cost: { wood: 4, stone: 4 }, desc: 'Station de fusion (E a cote) pour ameliorer vos outils et objets' },
   { output: 'bed', amount: 1, station: 'workbench', category: 'survival', cost: { wood: 5, stone: 2, wool: 2 }, desc: 'Definit votre point de respawn (exige 2 Laines de mouton)' },
   { output: 'torch', amount: 1, station: 'workbench', category: 'survival', cost: { wood: 2, stone: 1 }, desc: 'Eclaire loin et enflamme les ennemis au contact' },
@@ -125,9 +131,33 @@ export const RECIPES = [
     category: 'survival',
     anyCanteen: true,
     cost: { leather: 4 },
-    desc: '1 Gourde (vide ou pleine) + 4 Cuirs : Gourde en Cuir (2x capacite)'
+    desc: '1 Gourde (vide, salee ou douce) + 4 Cuirs : Gourde en Cuir (2x capacite)'
+  },
+  {
+    output: 'purifying_canteen',
+    displayTitle: 'Gourde Purificatrice',
+    amount: 1,
+    station: 'combiner',
+    category: 'survival',
+    anyBigCanteen: true,
+    cost: { water_purifier: 1, flint: 5, coal: 5, stone: 10, wood: 10, leather: 10 },
+    desc: 'Gourde en Cuir + Purificateur + materiaux : purifie 1 dose d eau salee toutes les 30s automatiquement'
   }
 ];
+
+export const PURIFY_TIME_PER_ITEM = 2.5;
+export const AUTO_PURIFY_TIME = 30.0;
+
+export const PURIFIER_FUEL_VALUES = {
+  wood: PURIFY_TIME_PER_ITEM * 2,   // 2 purifications par Bois
+  coal: PURIFY_TIME_PER_ITEM * 4    // 4 purifications par Charbon
+};
+
+export const PURIFIER_MAP = {
+  canteen_salt: 'canteen_full',
+  big_canteen_salt_1: 'big_canteen_1',
+  big_canteen_salt_2: 'big_canteen_2'
+};
 
 export const COOK_TIME_PER_ITEM = 5.0; // 5 secondes par viande
 
@@ -279,7 +309,12 @@ export const CODEX_BONUS_INFO = {
 
   // Survie & Gourdes
   torch: 'Tenue en main, la Torche agrandit fortement votre halo de lumiere la nuit. Frapper un monstre avec l enflamme et lui inflige des degats de brulure continus.',
-  canteen_empty: 'Approchez-vous d un lac ou d une cote et appuyez sur E ou Clic Droit pour la remplir. Ameliorable en Gourde en Cuir au Combineur.',
+  canteen_empty: 'Approchez-vous d un lac et appuyez sur E ou Clic Droit pour puiser de l eau salee. Passez-la ensuite dans un Purificateur d Eau pour obtenir de l eau douce.',
+  canteen_salt: 'L eau puisee directement dans les lacs est salee : elle hydrate (+45 Soif) mais donne faim (-12 Faim). Purifiez-la en 2,5 secondes dans un Purificateur d Eau.',
+  big_canteen_salt_1: 'Contient 1 dose d eau salee. Utilisable en urgence mais retire 12 points de faim : preferez la passer au Purificateur d Eau.',
+  big_canteen_salt_2: 'Contient 2 doses d eau salee. Un seul passage de 2,5 secondes au Purificateur d Eau transforme les 2 doses en eau douce pure.',
+  purifying_canteen: 'Gourde ultime du Combineur : remplissez-la au lac et laissez son filtre integre purifier 1 dose d eau salee toutes les 30 secondes (suivez la barre bleue en haut du slot).',
+  water_purifier: 'Station indispensable pour boire sans perdre de faim : mettez du Bois ou du Charbon en combustible et vos gourdes salees ressortent en eau douce en 2,5 secondes.',
   canteen_full: 'Permet de boire loin des points d eau pour restaurer 55 points de soif d un coup avant de redevenir vide.',
   big_canteen_0: 'Fabriquee au Combineur avec du cuir, la Gourde en Cuir peut contenir deux doses completes d eau. Remplissez-la au bord de l eau.',
   big_canteen_1: 'Votre Gourde en Cuir contient encore une dose complete d eau. Vous pouvez la boire ou la reremplir a 2/2 pres d un lac.',

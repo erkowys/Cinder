@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CINDER v0.11 - Survie 2D</title>
+  <title>CINDER v0.11.1 - Survie 2D</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -26,7 +26,7 @@
         <button id="btn-settings" class="menu-btn">PARAMETRES</button>
         <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
       </div>
-      <div class="menu-version">v0.11 &mdash; Tides &amp; Orchard Update</div>
+      <div class="menu-version">v0.11.1 &mdash; Purifier &amp; Deep Water Patch</div>
     </div>
   </div>
 
@@ -110,6 +110,15 @@
         <button class="close-btn" data-close="changelog-modal">X</button>
       </div>
       <div class="modal-body changelog-content">
+        <div class="log-entry">
+          <div class="log-ver">v0.11.1 &mdash; Purifier &amp; Deep Water Patch</div>
+          <ul>
+            <li>Eau Salee &amp; Purificateur d'Eau (Etabli, ouvert avec E) : impossible de boire directement au lac ; remplir une gourde donne de l'eau salee (+45 Soif, -12 Faim). Le Purificateur d'Eau transforme tres vite (2,5s) vos gourdes salees en eau douce (+55 Soif, 0 malus) avec du Bois ou du Charbon.</li>
+            <li>Nouvelle fusion au Combineur — Gourde Purificatrice : fusionnez 1 Gourde en Cuir + 1 Purificateur d'Eau + 5 Silex + 5 Charbon + 10 Pierre + 10 Bois + 10 Cuirs. Purifie automatiquement 1 dose d'eau salee toutes les 30s (barre bleue en haut du slot), meme dans votre sac !</li>
+            <li>Pathfinding Eau profonde corrige : zombies et squelettes n'ont plus peur de vous poursuivre en eau profonde si c'est le seul chemin ou si vous y nagez ; vaches et moutons basculent franchement dans l'eau (meme profonde) s'ils sont coinces dans une impasse contre la rive.</li>
+            <li>Equilibrage &amp; QOL : barre d'oxygene affichee uniquement dans l'eau et sans texte 15s, animaux et monstres plus frequents, et etape de construction d'abri retiree du tutoriel.</li>
+          </ul>
+        </div>
         <div class="log-entry">
           <div class="log-ver">v0.11 &mdash; Tides &amp; Orchard Update</div>
           <ul>
@@ -258,13 +267,12 @@
         </div>
       </div>
 
-      <div class="oxygen-row" id="stat-oxygen" title="Oxygene (15s sous l'eau profonde)">
+      <div class="oxygen-row hidden" id="stat-oxygen" title="Oxygene">
         <canvas class="vital-icon oxygen-icon" data-icon="oxygen" width="20" height="20"></canvas>
         <div class="oxygen-track">
           <div id="oxygen-bar" class="oxygen-fill"></div>
           <div class="oxygen-shine"></div>
         </div>
-        <span class="oxygen-val" id="oxygen-val">15s</span>
       </div>
       </div>
 
@@ -379,6 +387,52 @@
 
         <div class="section-label" style="margin-top: 14px;">VOTRE INVENTAIRE <span class="hint-inline">(Cliquez sur une viande crue ou un combustible pour l inserer)</span></div>
         <div id="furnace-player-grid" class="inv-grid"></div>
+      </div>
+    </div>
+
+    <!-- PURIFICATEUR D EAU EN TEMPS REEL (RAPIDE : 2.5s) -->
+    <div id="purifier-overlay" class="modal-overlay hidden">
+      <div id="purifier-window">
+        <div class="panel-header">
+          <span>PURIFICATEUR D EAU &mdash; DESSALEMENT RAPIDE</span>
+          <button id="purifier-close" class="close-btn">X</button>
+        </div>
+
+        <div class="furnace-stage purifier-stage">
+          <div class="furnace-left-slots">
+            <div class="f-slot-wrap">
+              <div class="f-slot-label">EAU SALEE</div>
+              <div id="purifier-input-slot" class="slot furnace-slot"></div>
+            </div>
+
+            <div class="furnace-flame-wrap">
+              <div class="flame-bar-bg">
+                <div id="purifier-flame-fill" class="flame-bar-fill"></div>
+              </div>
+              <span id="purifier-status-txt" class="furnace-status-txt">Eteint</span>
+            </div>
+
+            <div class="f-slot-wrap">
+              <div class="f-slot-label">COMBUSTIBLE</div>
+              <div id="purifier-fuel-slot" class="slot furnace-slot"></div>
+            </div>
+          </div>
+
+          <div class="furnace-progress-wrap">
+            <div class="cook-arrow-bg">
+              <div id="purifier-prog-fill" class="cook-arrow-fill purifier-fill"></div>
+            </div>
+            <div class="cook-hint">2.5s / gourde</div>
+          </div>
+
+          <div class="f-slot-wrap">
+            <div class="f-slot-label">EAU DOUCE</div>
+            <div id="purifier-output-slot" class="slot furnace-slot output-slot purifier-out"></div>
+          </div>
+        </div>
+
+        <div class="section-label" style="margin-top: 14px;">VOTRE INVENTAIRE <span class="hint-inline">(Cliquez sur une gourde salee ou du Bois / Charbon pour l inserer)</span></div>
+        <div id="purifier-player-grid" class="inv-grid"></div>
       </div>
     </div>
 

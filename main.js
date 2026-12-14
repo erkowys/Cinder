@@ -1,6 +1,7 @@
 import {
   GAME_VERSION, TILE_SIZE, ITEMS, RECIPES,
   PLAYER_STRUCTURES, COOK_TIME_PER_ITEM, FURNACE_FUEL_VALUES, FURNACE_COOK_MAP,
+  PURIFY_TIME_PER_ITEM, AUTO_PURIFY_TIME, PURIFIER_FUEL_VALUES, PURIFIER_MAP,
   CODEX_ENTITIES, CODEX_BONUS_INFO, ACHIEVEMENT_BRANCHES, ACHIEVEMENTS
 } from './data.js';
 import {
@@ -64,7 +65,6 @@ const hungerValEl = document.getElementById('hunger-val');
 const thirstValEl = document.getElementById('thirst-val');
 const statOxygen = document.getElementById('stat-oxygen');
 const oxygenBar = document.getElementById('oxygen-bar');
-const oxygenValEl = document.getElementById('oxygen-val');
 const clockCanvas = document.getElementById('clock-canvas');
 const dayInfo = document.getElementById('day-info');
 const minimapWrap = document.getElementById('minimap-wrap');
@@ -90,6 +90,15 @@ const furnaceFlameFillEl = document.getElementById('furnace-flame-fill');
 const furnaceCookFillEl = document.getElementById('furnace-cook-fill');
 const furnaceStatusTxtEl = document.getElementById('furnace-status-txt');
 const furnacePlayerGridEl = document.getElementById('furnace-player-grid');
+
+const purifierOverlay = document.getElementById('purifier-overlay');
+const purifierInputSlotEl = document.getElementById('purifier-input-slot');
+const purifierFuelSlotEl = document.getElementById('purifier-fuel-slot');
+const purifierOutputSlotEl = document.getElementById('purifier-output-slot');
+const purifierFlameFillEl = document.getElementById('purifier-flame-fill');
+const purifierProgFillEl = document.getElementById('purifier-prog-fill');
+const purifierStatusTxtEl = document.getElementById('purifier-status-txt');
+const purifierPlayerGridEl = document.getElementById('purifier-player-grid');
 
 const chestOverlay = document.getElementById('chest-overlay');
 const chestGridEl = document.getElementById('chest-grid');
@@ -123,6 +132,7 @@ let pickedSlotIndex = null;
 let chestPicked = null; // { zone: 'chest' | 'player', index: number }
 let activeCorpse = null;
 let activeFurnace = null;
+let activePurifier = null;
 let activeChest = null;
 let bestiaryOpen = false;
 let bestiaryTab = 'creatures';
@@ -183,6 +193,8 @@ let pathTimer = 0;
 let autosaveTimer = 0;
 let minimapTimer = 0;
 let furnaceUiTimer = 0;
+let purifierUiTimer = 0;
+let canteenUiTimer = 0;
 let zombieFlowField = null;
 let activeRoofKeys = new Set();
 let roofAlpha = 1;
@@ -416,18 +428,8 @@ function getTutorialDefinitions() {
       done: () => player.slots.some(s => s && ITEMS[s.id]?.type === 'tool')
     },
     {
-      title: 'Construire un abri avant la nuit',
-      hint: `Pose un Mur, une Porte (${kbLabel('interact')}) et un Toit (${kbLabel('rotate')} pour tourner)`,
-      done: () => {
-        const hasWall = world.objects.some(o => o.type === 'wood_wall' || o.type === 'stone_wall');
-        const hasDoor = world.objects.some(o => o.type === 'wood_door' || o.type === 'stone_door');
-        const hasRoof = Object.keys(world.roofs || {}).length > 0;
-        return hasWall && hasDoor && hasRoof;
-      }
-    },
-    {
       title: 'Survivre a la premiere nuit',
-      hint: `Tiens jusqu au Jour 2 (baies + eau avec ${kbLabel('interact')} au bord d un lac)`,
+      hint: 'Tiens jusqu au Jour 2 (pense aux baies et a une Gourde pour l eau)',
       done: () => dayCount >= 2
     }
   ];
@@ -435,13 +437,13 @@ function getTutorialDefinitions() {
 
 function updateTutorialUI(force = false) {
   if (!tutorialBox) return;
-  if (mode !== 'playing' || isCurrentBasePlate || tutorialDismissed || tutorialStep >= 5 || !world || !player) {
+  const defs = getTutorialDefinitions();
+  if (mode !== 'playing' || isCurrentBasePlate || tutorialDismissed || tutorialStep >= defs.length || !world || !player) {
     tutorialBox.classList.add('hidden');
     if (invToggleBtn) invToggleBtn.classList.remove('tut-glow');
     return;
   }
 
-  const defs = getTutorialDefinitions();
   let advanced = false;
   while (tutorialStep < defs.length && defs[tutorialStep].done()) {
     tutorialStep++;
@@ -453,6 +455,7 @@ function updateTutorialUI(force = false) {
     if (tutorialStep >= defs.length) {
       showGameToast('Tutoriel termine !', 'Bonne survie dans CINDER', 'campfire', true);
       tutorialBox.classList.add('hidden');
+      if (invToggleBtn) invToggleBtn.classList.remove('tut-glow');
       saveCurrentSurvival();
       return;
     } else {
@@ -466,12 +469,12 @@ function updateTutorialUI(force = false) {
   if (!force && renderKey === lastTutorialKey && !tutorialBox.classList.contains('hidden')) return;
   lastTutorialKey = renderKey;
 
-  tutStepLabel.textContent = `OBJECTIF ${tutorialStep + 1}/5`;
+  tutStepLabel.textContent = `OBJECTIF ${tutorialStep + 1}/${defs.length}`;
   tutTitleEl.textContent = cur.title;
   tutHintEl.textContent = cur.hint;
 
   tutDotsEl.innerHTML = '';
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < defs.length; i++) {
     const dot = document.createElement('div');
     dot.className = 'tut-dot' + (i < tutorialStep ? ' done' : i === tutorialStep ? ' current' : '');
     tutDotsEl.appendChild(dot);
@@ -1165,6 +1168,14 @@ function launchSurvivalRecord(rec) {
     if (obj.type === 'chest' && !Array.isArray(obj.items)) {
       obj.items = Array(18).fill(null);
     }
+    if (obj.type === 'water_purifier') {
+      if (obj.input === undefined) obj.input = null;
+      if (obj.fuel === undefined) obj.fuel = null;
+      if (obj.output === undefined) obj.output = null;
+      if (obj.burnRemaining === undefined) obj.burnRemaining = 0;
+      if (obj.burnMax === undefined) obj.burnMax = PURIFY_TIME_PER_ITEM;
+      if (obj.purifyProgress === undefined) obj.purifyProgress = 0;
+    }
   }
 
   const upgradedMobs = (migratedWorld.mobs || []).map(m => ({
@@ -1204,7 +1215,7 @@ function launchSurvivalRecord(rec) {
   timeOfDay = rec.timeOfDay ?? 0.08;
   isDead = Boolean(rec.isDead);
   spawnTimer = 2; screenShake = 0; paused = false;
-  invOpen = false; activeCorpse = null; activeFurnace = null; activeChest = null; bestiaryOpen = false;
+  invOpen = false; activeCorpse = null; activeFurnace = null; activePurifier = null; activeChest = null; bestiaryOpen = false;
   discoveredSet = new Set(Array.isArray(rec.discovered) ? rec.discovered : []);
   tutorialStep = typeof rec.tutorialStep === 'number' ? rec.tutorialStep : (isCurrentBasePlate ? 5 : 0);
   tutorialDismissed = Boolean(rec.tutorialDismissed) || isCurrentBasePlate;
@@ -1223,6 +1234,7 @@ function launchSurvivalRecord(rec) {
   pauseOverlay.classList.add('hidden');
   invOverlay.classList.add('hidden');
   furnaceOverlay.classList.add('hidden');
+  purifierOverlay.classList.add('hidden');
   chestOverlay.classList.add('hidden');
   corpseOverlay.classList.add('hidden');
   lowHpVignette.classList.add('hidden');
@@ -1412,11 +1424,12 @@ function returnToMenu() {
 }
 
 function closeAllModals() {
-  invOpen = false; activeCorpse = null; activeFurnace = null; activeChest = null; bestiaryOpen = false;
+  invOpen = false; activeCorpse = null; activeFurnace = null; activePurifier = null; activeChest = null; bestiaryOpen = false;
   pickedSlotIndex = null; chestPicked = null;
   hideTooltip();
   invOverlay.classList.add('hidden');
   furnaceOverlay.classList.add('hidden');
+  purifierOverlay.classList.add('hidden');
   chestOverlay.classList.add('hidden');
   corpseOverlay.classList.add('hidden');
   bestiaryOverlay.classList.add('hidden');
@@ -1461,7 +1474,7 @@ function respawnInWorld() {
 function togglePause() {
   if (mode !== 'playing' || isDead) return;
   if (!controlsModal.classList.contains('hidden')) { closeControlsModal(); return; }
-  if (invOpen || activeFurnace || activeChest || activeCorpse || bestiaryOpen) { closeAllModals(); refreshInventoryUI(); return; }
+  if (invOpen || activeFurnace || activePurifier || activeChest || activeCorpse || bestiaryOpen) { closeAllModals(); refreshInventoryUI(); return; }
   paused = !paused;
   mouse.down = false; hideTooltip();
   if (paused) {
@@ -1489,7 +1502,7 @@ function updateSettingsUI() {
 }
 
 // ==================== TOOLTIPS ====================
-function showTooltip(itemId, x, y) {
+function showTooltip(itemId, x, y, slotData = null) {
   const item = ITEMS[itemId];
   if (!item) return;
   let statsHtml = '';
@@ -1499,7 +1512,12 @@ function showTooltip(itemId, x, y) {
   } else if (item.type === 'food') {
     statsHtml += `<div class="tt-stat">+${item.hunger} Faim &bull; +${item.heal} Vie${item.thirst ? ` &bull; +${item.thirst} Soif` : ''}</div>`;
   } else if (item.type === 'drink') {
-    statsHtml += `<div class="tt-stat">+${item.thirst} Soif</div>`;
+    statsHtml += `<div class="tt-stat">+${item.thirst} Soif${item.hungerCost ? ` &bull; -${item.hungerCost} Faim (Eau salee)` : ' (Eau douce)'}</div>`;
+  } else if (item.type === 'purifying_canteen') {
+    const fr = slotData?.fresh || 0;
+    const sa = slotData?.salt || 0;
+    const rem = sa > 0 ? Math.max(1, Math.ceil(AUTO_PURIFY_TIME - (slotData?.purifyProgress || 0))) : 0;
+    statsHtml += `<div class="tt-stat">Douce : ${fr}/2 &bull; Salee : ${sa}/2${sa > 0 ? ` &bull; Prochaine dose : ${rem}s` : ''}</div>`;
   } else if (item.hp) {
     statsHtml += `<div class="tt-stat">Resistance : ${item.hp} PV</div>`;
   }
@@ -1604,8 +1622,29 @@ function renderSlotContent(slotEl, data, iconSize = 36) {
     count.className = 'slot-count'; count.textContent = data.count;
     slotEl.appendChild(count);
   }
-  slotEl.onmouseenter = e => showTooltip(data.id, e.clientX, e.clientY);
-  slotEl.onmousemove = e => showTooltip(data.id, e.clientX, e.clientY);
+
+  if (data.id === 'purifying_canteen') {
+    const fr = data.fresh || 0;
+    const sa = data.salt || 0;
+    const total = fr + sa;
+    const pct = sa > 0 ? Math.min(100, ((data.purifyProgress || 0) / AUTO_PURIFY_TIME) * 100) : (fr > 0 ? 100 : 0);
+
+    const barWrap = document.createElement('div');
+    barWrap.className = 'slot-purify-bar';
+    const barFill = document.createElement('div');
+    barFill.className = 'slot-purify-fill';
+    barFill.style.width = `${pct}%`;
+    barWrap.appendChild(barFill);
+    slotEl.appendChild(barWrap);
+
+    const doseTag = document.createElement('span');
+    doseTag.className = 'slot-dose-tag';
+    doseTag.textContent = `${total}/2`;
+    slotEl.appendChild(doseTag);
+  }
+
+  slotEl.onmouseenter = e => showTooltip(data.id, e.clientX, e.clientY, data);
+  slotEl.onmousemove = e => showTooltip(data.id, e.clientX, e.clientY, data);
   slotEl.onmouseleave = hideTooltip;
 }
 
@@ -1835,6 +1874,206 @@ function tickAllFurnaces(dt) {
   }
 }
 
+// ==================== PURIFICATEUR D EAU (2.5s) & GOURDE PURIFICATRICE (30s/DOSE) ====================
+function openPurifierModal(purifier) {
+  if (paused || isDead) return;
+  closeAllModals();
+  activePurifier = purifier;
+  mouse.down = false;
+  purifierOverlay.classList.remove('hidden');
+  renderPurifierUI();
+}
+
+function closePurifierModal() {
+  activePurifier = null; hideTooltip();
+  purifierOverlay.classList.add('hidden');
+  refreshInventoryUI();
+}
+
+function updatePurifierProgressBars() {
+  if (!activePurifier) return;
+  const p = activePurifier;
+  const flamePct = p.burnMax > 0 ? Math.min(100, (p.burnRemaining / p.burnMax) * 100) : 0;
+  const progPct = Math.min(100, ((p.purifyProgress || 0) / PURIFY_TIME_PER_ITEM) * 100);
+  purifierFlameFillEl.style.width = `${flamePct}%`;
+  purifierProgFillEl.style.width = `${progPct}%`;
+  purifierStatusTxtEl.textContent = p.burnRemaining > 0 ? `Actif (${Math.ceil(p.burnRemaining)}s)` : 'Eteint';
+}
+
+function renderPurifierUI() {
+  if (!activePurifier) return;
+  const p = activePurifier;
+
+  renderSlotContent(purifierInputSlotEl, p.input, 38);
+  renderSlotContent(purifierFuelSlotEl, p.fuel, 38);
+  renderSlotContent(purifierOutputSlotEl, p.output, 38);
+  updatePurifierProgressBars();
+
+  purifierInputSlotEl.onclick = () => {
+    if (!p.input) return;
+    const added = addItem(p.input.id, p.input.count);
+    if (added > 0) {
+      p.input.count -= added;
+      if (p.input.count <= 0) { p.input = null; p.purifyProgress = 0; }
+      playSfx('place'); renderPurifierUI(); saveCurrentSurvival();
+    }
+  };
+  purifierFuelSlotEl.onclick = () => {
+    if (!p.fuel) return;
+    const added = addItem(p.fuel.id, p.fuel.count);
+    if (added > 0) {
+      p.fuel.count -= added;
+      if (p.fuel.count <= 0) p.fuel = null;
+      playSfx('place'); renderPurifierUI(); saveCurrentSurvival();
+    }
+  };
+  purifierOutputSlotEl.onclick = () => {
+    if (!p.output) return;
+    const added = addItem(p.output.id, p.output.count);
+    if (added > 0) {
+      p.output.count -= added;
+      if (p.output.count <= 0) p.output = null;
+      playSfx('craft'); renderPurifierUI(); saveCurrentSurvival();
+    }
+  };
+
+  purifierPlayerGridEl.innerHTML = '';
+  for (let i = 0; i < 24; i++) {
+    const slot = document.createElement('div');
+    slot.className = 'slot';
+    const data = player.slots[i];
+    if (data) {
+      renderSlotContent(slot, data, 34);
+      const isSaltCanteen = Boolean(PURIFIER_MAP[data.id]);
+      const isFuel = Boolean(PURIFIER_FUEL_VALUES[data.id]);
+      if (!isSaltCanteen && !isFuel) slot.style.opacity = '0.42';
+
+      slot.onclick = e => {
+        if (isSaltCanteen) {
+          if (!p.input) {
+            p.input = { id: data.id, count: 1 };
+            consumeItem(data.id, 1, i);
+            playSfx('place'); renderPurifierUI(); saveCurrentSurvival();
+          }
+        } else if (isFuel) {
+          const amount = e.shiftKey ? data.count : 1;
+          if (!p.fuel) {
+            p.fuel = { id: data.id, count: amount };
+            consumeItem(data.id, amount, i);
+            playSfx('fire'); renderPurifierUI(); saveCurrentSurvival();
+          } else if (p.fuel.id === data.id) {
+            const maxStack = ITEMS[data.id].maxStack || 64;
+            const take = Math.min(amount, maxStack - p.fuel.count);
+            if (take > 0) {
+              p.fuel.count += take;
+              consumeItem(data.id, take, i);
+              playSfx('fire'); renderPurifierUI(); saveCurrentSurvival();
+            }
+          }
+        }
+      };
+    }
+    purifierPlayerGridEl.appendChild(slot);
+  }
+}
+
+function tickAllPurifiers(dt) {
+  let uiDirty = false;
+  for (const obj of world.objects) {
+    if (obj.type !== 'water_purifier') continue;
+
+    const canPurify = obj.input && PURIFIER_MAP[obj.input.id];
+    const targetOutId = canPurify ? PURIFIER_MAP[obj.input.id] : null;
+    const outputHasSpace = Boolean(targetOutId) && !obj.output;
+
+    if (obj.burnRemaining > 0) {
+      obj.burnRemaining = Math.max(0, obj.burnRemaining - dt);
+    }
+
+    if (obj.burnRemaining <= 0 && canPurify && outputHasSpace && obj.fuel && PURIFIER_FUEL_VALUES[obj.fuel.id]) {
+      const fuelTime = PURIFIER_FUEL_VALUES[obj.fuel.id];
+      obj.burnRemaining = fuelTime;
+      obj.burnMax = fuelTime;
+      obj.fuel.count -= 1;
+      if (obj.fuel.count <= 0) obj.fuel = null;
+      if (activePurifier === obj) uiDirty = true;
+    }
+
+    if (obj.burnRemaining > 0 && canPurify && outputHasSpace) {
+      obj.purifyProgress = (obj.purifyProgress || 0) + dt;
+      if (obj.purifyProgress >= PURIFY_TIME_PER_ITEM) {
+        obj.purifyProgress = 0;
+        obj.input.count -= 1;
+        if (obj.input.count <= 0) obj.input = null;
+        obj.output = { id: targetOutId, count: 1 };
+        discoverCodexEntry(targetOutId);
+        if (Math.hypot(obj.x - player.x, obj.y - player.y) < 350) playSfx('fill');
+        addParticles(obj.x, obj.y - 6, '#5ee3ff', 8, true);
+        if (activePurifier === obj) uiDirty = true;
+      }
+    } else if (!canPurify || !outputHasSpace) {
+      obj.purifyProgress = 0;
+    }
+  }
+
+  if (activePurifier) {
+    if (uiDirty) renderPurifierUI();
+    else {
+      purifierUiTimer -= dt;
+      if (purifierUiTimer <= 0) { updatePurifierProgressBars(); purifierUiTimer = 0.08; }
+    }
+  }
+}
+
+function tickPurifyingCanteens(dt) {
+  let completedDose = false;
+  let anyActive = false;
+
+  for (let i = 0; i < player.slots.length; i++) {
+    const s = player.slots[i];
+    if (!s || s.id !== 'purifying_canteen') continue;
+    if (s.fresh === undefined) s.fresh = 0;
+    if (s.salt === undefined) s.salt = 0;
+    if (s.purifyProgress === undefined) s.purifyProgress = 0;
+
+    if (s.salt > 0) {
+      anyActive = true;
+      s.purifyProgress += dt;
+      if (s.purifyProgress >= AUTO_PURIFY_TIME) {
+        s.purifyProgress -= AUTO_PURIFY_TIME;
+        s.salt = Math.max(0, s.salt - 1);
+        s.fresh = Math.min(2, s.fresh + 1);
+        if (s.salt === 0) s.purifyProgress = 0;
+        completedDose = true;
+        playSfx('fill');
+        addFloatingText(player.x, player.y - 26, '1 dose purifiee !', '#5ee3ff', true);
+      }
+    } else {
+      s.purifyProgress = 0;
+    }
+  }
+
+  if (completedDose) {
+    refreshInventoryUI();
+    saveCurrentSurvival();
+  } else if (anyActive) {
+    canteenUiTimer -= dt;
+    if (canteenUiTimer <= 0) {
+      canteenUiTimer = 0.15;
+      document.querySelectorAll('.slot[data-slot-index]').forEach(el => {
+        const idx = Number(el.dataset.slotIndex);
+        const s = player.slots[idx];
+        if (!s || s.id !== 'purifying_canteen') return;
+        const fill = el.querySelector('.slot-purify-fill');
+        if (fill) {
+          const pct = s.salt > 0 ? Math.min(100, (s.purifyProgress / AUTO_PURIFY_TIME) * 100) : (s.fresh > 0 ? 100 : 0);
+          fill.style.width = `${pct}%`;
+        }
+      });
+    }
+  }
+}
+
 // ==================== COFFRE DE STOCKAGE (18 SLOTS) ====================
 function openChestModal(chest) {
   if (paused || isDead) return;
@@ -2051,6 +2290,7 @@ function handleSlotClick(index, isShift) {
 function buildSlotElement(index, isHudHotbar = false) {
   const slot = document.createElement('div');
   slot.className = 'slot';
+  slot.dataset.slotIndex = String(index);
   if (isHudHotbar && index === player.selectedSlot) slot.classList.add('active');
   if (!isHudHotbar && index === pickedSlotIndex) slot.classList.add('picked');
 
@@ -2096,11 +2336,14 @@ function refreshInventoryUI() {
     return 0;
   });
 
+  const BIG_CANTEEN_IDS = ['big_canteen_0', 'big_canteen_salt_1', 'big_canteen_salt_2', 'big_canteen_1', 'big_canteen_2'];
   for (const r of visibleRecipes) {
     const outItem = ITEMS[r.output];
-    const haveCanteenTotal = countItem('canteen_empty') + countItem('canteen_full');
+    const haveCanteenTotal = countItem('canteen_empty') + countItem('canteen_salt') + countItem('canteen_full');
+    const haveBigCanteenTotal = BIG_CANTEEN_IDS.reduce((acc, id) => acc + countItem(id), 0);
     const canCraftCanteen = !r.anyCanteen || haveCanteenTotal >= 1;
-    const canCraft = canCraftCanteen && Object.entries(r.cost).every(([k, v]) => countItem(k) >= v);
+    const canCraftBigCanteen = !r.anyBigCanteen || haveBigCanteenTotal >= 1;
+    const canCraft = canCraftCanteen && canCraftBigCanteen && Object.entries(r.cost).every(([k, v]) => countItem(k) >= v);
 
     const card = document.createElement('div');
     card.className = 'recipe-card ' + (canCraft ? 'craftable' : 'locked');
@@ -2131,6 +2374,18 @@ function refreshInventoryUI() {
       pill.appendChild(txt);
       costsWrap.appendChild(pill);
     }
+    if (r.anyBigCanteen) {
+      const pill = document.createElement('span');
+      pill.className = 'cost-pill ' + (haveBigCanteenTotal >= 1 ? 'ok' : 'miss');
+      const mini = document.createElement('canvas');
+      mini.width = 16; mini.height = 16;
+      drawItemSprite(mini.getContext('2d'), 'big_canteen_0', 16);
+      pill.appendChild(mini);
+      const txt = document.createElement('span');
+      txt.textContent = `${haveBigCanteenTotal}/1`;
+      pill.appendChild(txt);
+      costsWrap.appendChild(pill);
+    }
 
     for (const [matId, needed] of Object.entries(r.cost)) {
       const have = countItem(matId);
@@ -2156,17 +2411,36 @@ function refreshInventoryUI() {
     if (canCraft) {
       card.onclick = () => {
         let outId = r.output;
+        let carryFresh = 0;
+        let carrySalt = 0;
         if (r.anyCanteen) {
           if (countItem('canteen_full') >= 1) {
-            consumeItem('canteen_full', 1);
-            outId = 'big_canteen_1';
+            consumeItem('canteen_full', 1); outId = 'big_canteen_1';
+          } else if (countItem('canteen_salt') >= 1) {
+            consumeItem('canteen_salt', 1); outId = 'big_canteen_salt_1';
           } else {
-            consumeItem('canteen_empty', 1);
-            outId = 'big_canteen_0';
+            consumeItem('canteen_empty', 1); outId = 'big_canteen_0';
+          }
+        }
+        if (r.anyBigCanteen) {
+          for (const bid of BIG_CANTEEN_IDS) {
+            if (countItem(bid) >= 1) {
+              consumeItem(bid, 1);
+              if (bid === 'big_canteen_2') carryFresh = 2;
+              else if (bid === 'big_canteen_1') carryFresh = 1;
+              else if (bid === 'big_canteen_salt_2') carrySalt = 2;
+              else if (bid === 'big_canteen_salt_1') carrySalt = 1;
+              break;
+            }
           }
         }
         for (const [k, v] of Object.entries(r.cost)) consumeItem(k, v);
         addItem(outId, r.amount);
+        if (outId === 'purifying_canteen') {
+          const slot = player.slots.find(s => s && s.id === 'purifying_canteen' && s.fresh === undefined);
+          if (slot) { slot.fresh = carryFresh; slot.salt = carrySalt; slot.purifyProgress = 0; }
+          refreshInventoryUI();
+        }
         playSfx('craft');
         addFloatingText(player.x, player.y - 26, `+${r.amount} ${baseName}`, '#f5c378');
         saveCurrentSurvival();
@@ -2397,7 +2671,7 @@ function hideCostPrompt() {
 }
 
 function performAttack() {
-  if (isDead || paused || invOpen || activeFurnace || activeChest || activeCorpse || bestiaryOpen || player.attackCooldown > 0) return;
+  if (isDead || paused || invOpen || activeFurnace || activePurifier || activeChest || activeCorpse || bestiaryOpen || player.attackCooldown > 0) return;
 
   const held = player.heldItemId ? ITEMS[player.heldItemId] : null;
   const cd = (held && held.cooldown) ? held.cooldown : 0.28;
@@ -2605,7 +2879,7 @@ function getBuildPreview() {
 }
 
 function dismantleUnderMouse() {
-  if (isDead || paused || invOpen || activeFurnace || activeChest || activeCorpse || bestiaryOpen) return;
+  if (isDead || paused || invOpen || activeFurnace || activePurifier || activeChest || activeCorpse || bestiaryOpen) return;
   const wm = screenToWorld(mouse.x, mouse.y);
   if (Math.hypot(wm.x - player.x, wm.y - player.y) > 155) {
     addFloatingText(player.x, player.y - 24, 'Trop loin', '#ff7675', true); return;
@@ -2625,7 +2899,7 @@ function dismantleUnderMouse() {
         const added = addItem(s.id, s.count);
         if (added < s.count) leftover.push({ id: s.id, count: s.count - added });
       }
-    } else if (obj.type === 'furnace') {
+    } else if (obj.type === 'furnace' || obj.type === 'water_purifier') {
       for (const s of [obj.input, obj.fuel, obj.output]) {
         if (!s) continue;
         const added = addItem(s.id, s.count);
@@ -2665,16 +2939,34 @@ function dismantleUnderMouse() {
 }
 
 function tryFillHeldCanteen(item) {
-  const target = item.fillItem || 'canteen_full';
+  const slot = player.slots[player.selectedSlot];
+  if (item.type === 'purifying_canteen' && slot) {
+    if (slot.fresh === undefined) slot.fresh = 0;
+    if (slot.salt === undefined) slot.salt = 0;
+    if (slot.purifyProgress === undefined) slot.purifyProgress = 0;
+    const total = slot.fresh + slot.salt;
+    if (total >= 2) {
+      addFloatingText(player.x, player.y - 24, 'Gourde deja pleine', '#74c0fc', true);
+      return;
+    }
+    slot.salt = 2 - slot.fresh;
+    playSfx('fill');
+    addParticles(player.x, player.y, '#5ee3ff', 10);
+    addFloatingText(player.x, player.y - 24, 'Remplie (purification 30s/dose)', '#74c0fc');
+    refreshInventoryUI();
+    return;
+  }
+
+  const target = item.fillItem || 'canteen_salt';
   consumeItem(item.id, 1, player.selectedSlot);
   addItem(target, 1);
   playSfx('fill');
-  addParticles(player.x, player.y, '#4ba8f5', 10);
-  addFloatingText(player.x, player.y - 24, 'Gourde remplie', '#74c0fc');
+  addParticles(player.x, player.y, '#5c918e', 10);
+  addFloatingText(player.x, player.y - 24, 'Eau salee puisee', '#7fd1c8');
 }
 
 function useSelectedItem(allowBedClick = false) {
-  if (isDead || paused || mode !== 'playing' || invOpen || activeFurnace || activeChest || activeCorpse || bestiaryOpen) return;
+  if (isDead || paused || mode !== 'playing' || invOpen || activeFurnace || activePurifier || activeChest || activeCorpse || bestiaryOpen) return;
 
   const itemId = player.heldItemId;
   const item = itemId ? ITEMS[itemId] : null;
@@ -2696,6 +2988,37 @@ function useSelectedItem(allowBedClick = false) {
     }
   }
 
+  if (item && item.type === 'purifying_canteen') {
+    const slot = player.slots[player.selectedSlot];
+    const fr = slot?.fresh || 0;
+    const sa = slot?.salt || 0;
+    const total = fr + sa;
+    if (nearWater && (total === 0 || (total < 2 && player.thirst >= player.maxThirst))) {
+      tryFillHeldCanteen(item);
+      return;
+    }
+    if (total === 0) {
+      playSfx('denied'); addFloatingText(player.x, player.y - 24, 'Approchez de l eau', '#74c0fc');
+      return;
+    }
+    if (player.thirst >= player.maxThirst) return;
+    if (fr > 0) {
+      slot.fresh -= 1;
+      player.thirst = Math.min(player.maxThirst, player.thirst + 55);
+      playSfx('drink'); addParticles(player.x, player.y, '#4ba8f5', 8);
+      addFloatingText(player.x, player.y - 24, '+55 Soif (Eau douce)', '#74c0fc');
+    } else {
+      slot.salt -= 1;
+      if (slot.salt === 0) slot.purifyProgress = 0;
+      player.thirst = Math.min(player.maxThirst, player.thirst + 45);
+      player.hunger = Math.max(0, player.hunger - 12);
+      playSfx('drink'); addParticles(player.x, player.y, '#5c918e', 8);
+      addFloatingText(player.x, player.y - 24, '+45 Soif  -12 Faim (Salee)', '#ffb142');
+    }
+    refreshInventoryUI();
+    return;
+  }
+
   if (item && (item.type === 'canteen_empty' || (item.fillItem && nearWater && player.thirst >= player.maxThirst))) {
     if (nearWater) tryFillHeldCanteen(item);
     else { playSfx('denied'); addFloatingText(player.x, player.y - 24, 'Approchez de l eau', '#74c0fc'); }
@@ -2705,10 +3028,12 @@ function useSelectedItem(allowBedClick = false) {
   if (item && item.type === 'drink') {
     if (player.thirst >= player.maxThirst) return;
     player.thirst = Math.min(player.maxThirst, player.thirst + item.thirst);
+    if (item.hungerCost) player.hunger = Math.max(0, player.hunger - item.hungerCost);
     consumeItem(item.id, 1, player.selectedSlot);
     addItem(item.nextItem || 'canteen_empty', 1);
-    playSfx('drink'); addParticles(player.x, player.y, '#4ba8f5', 8);
-    addFloatingText(player.x, player.y - 24, `+${item.thirst} Soif`, '#74c0fc');
+    playSfx('drink'); addParticles(player.x, player.y, item.salty ? '#5c918e' : '#4ba8f5', 8);
+    if (item.salty) addFloatingText(player.x, player.y - 24, `+${item.thirst} Soif  -${item.hungerCost} Faim (Salee)`, '#ffb142');
+    else addFloatingText(player.x, player.y - 24, `+${item.thirst} Soif`, '#74c0fc');
     return;
   }
 
@@ -2753,22 +3078,22 @@ function useSelectedItem(allowBedClick = false) {
     return;
   }
 
-  if (nearWater && player.thirst < player.maxThirst) {
-    player.thirst = Math.min(player.maxThirst, player.thirst + 32);
-    playSfx('drink'); addParticles(player.x, player.y, '#4ba8f5', 10);
-    addFloatingText(player.x, player.y - 24, '+32 Soif', '#74c0fc');
+  if (nearWater) {
+    playSfx('denied');
+    addFloatingText(player.x, player.y - 24, 'Gourde requise pour puiser l eau', '#ffb142', true);
   }
 }
 
 function handleInteractKey() {
   if (isDead || paused || mode !== 'playing') return;
-  if (invOpen || activeFurnace || activeChest || activeCorpse || bestiaryOpen) { closeAllModals(); refreshInventoryUI(); return; }
+  if (invOpen || activeFurnace || activePurifier || activeChest || activeCorpse || bestiaryOpen) { closeAllModals(); refreshInventoryUI(); return; }
 
   const near = findNearestInteractable(world, player.x, player.y, 74);
   if (near) {
     if (near.kind === 'corpse') { openCorpseModal(near.ref); return; }
     if (near.kind === 'combiner') { openInventory('combiner'); return; }
     if (near.kind === 'furnace') { openFurnaceModal(near.ref); return; }
+    if (near.kind === 'water_purifier') { openPurifierModal(near.ref); return; }
     if (near.kind === 'chest') { openChestModal(near.ref); return; }
     if (near.kind === 'bestiary') { openBestiaryModal(); return; }
     if (near.kind === 'door') {
@@ -2790,11 +3115,11 @@ function handleInteractKey() {
 
   if (isNearWater(world, player.x, player.y)) {
     const item = player.heldItemId ? ITEMS[player.heldItemId] : null;
-    if (item && (item.type === 'canteen_empty' || item.fillItem)) tryFillHeldCanteen(item);
-    else if (player.thirst < player.maxThirst) {
-      player.thirst = Math.min(player.maxThirst, player.thirst + 32);
-      playSfx('drink'); addParticles(player.x, player.y, '#4ba8f5', 10);
-      addFloatingText(player.x, player.y - 24, '+32 Soif', '#74c0fc');
+    if (item && (item.type === 'canteen_empty' || item.type === 'purifying_canteen' || item.fillItem)) {
+      tryFillHeldCanteen(item);
+    } else {
+      playSfx('denied');
+      addFloatingText(player.x, player.y - 24, 'Gourde requise pour puiser l eau', '#ffb142', true);
     }
   }
 }
@@ -2821,6 +3146,8 @@ function update(dt, now) {
 
   ensureChunksAround(world, player.x, player.y, 2);
   tickAllFurnaces(dt);
+  tickAllPurifiers(dt);
+  tickPurifyingCanteens(dt);
 
   autosaveTimer += dt;
   if (autosaveTimer >= 10) { autosaveTimer = 0; saveCurrentSurvival(); }
@@ -2851,7 +3178,7 @@ function update(dt, now) {
 
   updateTutorialUI(false);
 
-  const uiBusy = invOpen || Boolean(activeFurnace) || Boolean(activeChest) || Boolean(activeCorpse) || bestiaryOpen;
+  const uiBusy = invOpen || Boolean(activeFurnace) || Boolean(activePurifier) || Boolean(activeChest) || Boolean(activeCorpse) || bestiaryOpen;
 
   if (!uiBusy) {
     let dx = 0, dy = 0;
@@ -2968,9 +3295,10 @@ function update(dt, now) {
   hungerValEl.textContent = Math.ceil(player.hunger);
   thirstValEl.textContent = Math.ceil(player.thirst);
 
-  if (oxygenBar && oxygenValEl && statOxygen) {
+  if (oxygenBar && statOxygen) {
+    const showOxygen = playerWaterDepth > 0 || player.oxygen < player.maxOxygen - 0.05;
+    statOxygen.classList.toggle('hidden', !showOxygen);
     oxygenBar.style.width = `${oxyPct}%`;
-    oxygenValEl.textContent = `${Math.ceil(player.oxygen)}s`;
     statOxygen.classList.toggle('submerged', playerWaterDepth === 2);
     statOxygen.classList.toggle('critical', player.oxygen <= 4);
   }
@@ -3002,12 +3330,13 @@ function update(dt, now) {
       else if (near && near.kind === 'chest') { contextPrompt.textContent = `${kInt} : Ouvrir le Coffre`; contextPrompt.classList.remove('hidden'); }
       else if (near && near.kind === 'bestiary') { contextPrompt.textContent = `${kInt} : Ouvrir le Bestiaire`; contextPrompt.classList.remove('hidden'); }
       else if (near && near.kind === 'furnace') { contextPrompt.textContent = `${kInt} : Ouvrir le Four`; contextPrompt.classList.remove('hidden'); }
+      else if (near && near.kind === 'water_purifier') { contextPrompt.textContent = `${kInt} : Ouvrir le Purificateur d Eau`; contextPrompt.classList.remove('hidden'); }
       else if (near && near.kind === 'combiner') { contextPrompt.textContent = `${kInt} : Ouvrir le Combineur`; contextPrompt.classList.remove('hidden'); }
       else if (near && near.kind === 'door') { contextPrompt.textContent = near.ref.open ? `${kInt} : Fermer la porte` : `${kInt} : Ouvrir la porte`; contextPrompt.classList.remove('hidden'); }
       else if (nearBench) { contextPrompt.textContent = `${kInv} : Ouvrir l Etabli`; contextPrompt.classList.remove('hidden'); }
       else if (nearWater) {
-        const canFill = heldItem && (heldItem.type === 'canteen_empty' || heldItem.fillItem);
-        contextPrompt.textContent = canFill ? `${kInt} / Clic Droit : Remplir la Gourde` : `${kInt} : Boire de l eau`;
+        const canFill = heldItem && (heldItem.type === 'canteen_empty' || heldItem.type === 'purifying_canteen' || heldItem.fillItem);
+        contextPrompt.textContent = canFill ? `${kInt} / Clic Droit : Puiser de l eau salee` : 'Gourde requise pour puiser l eau';
         contextPrompt.classList.remove('hidden');
       } else { contextPrompt.classList.add('hidden'); }
     }
@@ -3212,13 +3541,13 @@ function update(dt, now) {
   // ==================== SPAWN & IA MONSTRES (PATHFINDING AMELIORE) ====================
   if (isNight) {
     spawnTimer -= dt;
-    if (spawnTimer <= 0 && world.mobs.length < 10) {
+    if (spawnTimer <= 0 && world.mobs.length < 14) {
       const spawned = spawnMobAroundPlayer(world, player);
       if (spawned) {
         addParticles(spawned.x, spawned.y + 6, '#5c3c20', 10, true);
         if (Math.hypot(spawned.x - player.x, spawned.y - player.y) < 380) playSfx('emerge');
       }
-      spawnTimer = 4.2;
+      spawnTimer = 3.2;
     }
   } else {
     for (let i = world.mobs.length - 1; i >= 0; i--) {
@@ -3489,15 +3818,16 @@ function moveAnimalFlee(animal, desiredAngle, step) {
     }
   }
 
-  if (bestLandAng !== null) {
+  const bestAlignAway = bestLandAng !== null ? (Math.cos(bestLandAng) * awayX + Math.sin(bestLandAng) * awayY) : -1;
+  if (bestLandAng !== null && bestAlignAway > 0.12) {
     animal.x += Math.cos(bestLandAng) * step;
     animal.y += Math.sin(bestLandAng) * step;
     animal.angle = bestLandAng;
     return;
   }
 
-  // 2. Dernier recours absolu : totalement encercle par l'eau/obstacles, autorise l'eau pour fuir
-  const offsets = [0, 0.4, -0.4, 0.85, -0.85, 1.35, -1.35];
+  // 2. Impasse entre toi et l'eau : l'animal bascule franchement dans l'eau (meme profonde) pour s'enfuir sans glitcher
+  const offsets = [0, 0.35, -0.35, 0.75, -0.75, 1.2, -1.2];
   for (const off of offsets) {
     const cand = desiredAngle + off;
     const nx = animal.x + Math.cos(cand) * step;
@@ -3563,7 +3893,7 @@ window.addEventListener('keydown', e => {
   if (isActionCode('interact', e.code)) { handleInteractKey(); return; }
   if (isActionCode('use', e.code)) { useSelectedItem(false); return; }
   if (isActionCode('dismantle', e.code)) { dismantleUnderMouse(); return; }
-  if (isActionCode('rotate', e.code) && !invOpen && !activeFurnace && !activeChest && !activeCorpse && !bestiaryOpen) {
+  if (isActionCode('rotate', e.code) && !invOpen && !activeFurnace && !activePurifier && !activeChest && !activeCorpse && !bestiaryOpen) {
     const held = player.heldItemId ? ITEMS[player.heldItemId] : null;
     if (held && held.type === 'placeable') {
       buildRotation = (buildRotation + 1) % 4;
@@ -3572,7 +3902,7 @@ window.addEventListener('keydown', e => {
     return;
   }
 
-  if (!invOpen && !activeFurnace && !activeChest && !activeCorpse && !bestiaryOpen && e.code.startsWith('Digit')) {
+  if (!invOpen && !activeFurnace && !activePurifier && !activeChest && !activeCorpse && !bestiaryOpen && e.code.startsWith('Digit')) {
     const idx = parseInt(e.code.replace('Digit', ''), 10) - 1;
     if (idx >= 0 && idx < 6) { player.selectedSlot = idx; refreshInventoryUI(); }
   }
@@ -3581,13 +3911,13 @@ window.addEventListener('keyup', e => { keys[e.code] = false; });
 
 canvas.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
 canvas.addEventListener('mousedown', e => {
-  if (mode !== 'playing' || paused || isDead || invOpen || activeFurnace || activeChest || activeCorpse || bestiaryOpen) return;
+  if (mode !== 'playing' || paused || isDead || invOpen || activeFurnace || activePurifier || activeChest || activeCorpse || bestiaryOpen) return;
   if (e.button === 0) mouse.down = true;
   if (e.button === 2) useSelectedItem(true);
 });
 window.addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
 canvas.addEventListener('wheel', e => {
-  if (mode !== 'playing' || paused || invOpen || activeFurnace || activeChest || activeCorpse || bestiaryOpen) return;
+  if (mode !== 'playing' || paused || invOpen || activeFurnace || activePurifier || activeChest || activeCorpse || bestiaryOpen) return;
   player.selectedSlot = (player.selectedSlot + (e.deltaY > 0 ? 1 : -1) + 6) % 6;
   refreshInventoryUI();
 });
@@ -3650,6 +3980,7 @@ document.getElementById('inv-close').onclick = closeInventory;
 document.getElementById('sort-bag-btn').onclick = sortBackpack;
 
 document.getElementById('furnace-close').onclick = closeFurnaceModal;
+document.getElementById('purifier-close').onclick = closePurifierModal;
 document.getElementById('chest-close').onclick = closeChestModal;
 document.getElementById('corpse-close').onclick = closeCorpseModal;
 document.getElementById('corpse-take-all').onclick = takeAllFromCorpse;
@@ -3678,7 +4009,7 @@ function loop(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
   update(dt, now);
-  const preview = mode === 'playing' && !paused && !isDead && !invOpen && !activeFurnace && !activeChest && !activeCorpse && !bestiaryOpen ? getBuildPreview() : null;
+  const preview = mode === 'playing' && !paused && !isDead && !invOpen && !activeFurnace && !activePurifier && !activeChest && !activeCorpse && !bestiaryOpen ? getBuildPreview() : null;
   renderGame(ctx, canvas, {
     world, player, camera, timeOfDay, now,
     shake: screenShake, preview,

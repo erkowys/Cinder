@@ -580,16 +580,45 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       break;
     }
 
+    case 'water_purifier': {
+      // Cuve en pierre & cuivre/bois avec reservoir d'eau bleue et filtre a charbon
+      ctx.fillStyle = '#48525c'; ctx.strokeStyle = '#1b2026'; ctx.lineWidth = 1.6;
+      roundRect(ctx, -11, -11, 22, 22, 3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#256b96'; ctx.fillRect(-8, -8, 16, 8);
+      ctx.fillStyle = '#5ee3ff'; ctx.fillRect(-6, -6, 12, 4);
+      ctx.fillStyle = '#24272b'; ctx.fillRect(-7, 1, 14, 3);
+      ctx.fillStyle = '#e86420'; ctx.fillRect(-5, 5, 10, 4);
+      ctx.fillStyle = '#ffd15c'; ctx.fillRect(-3, 6, 6, 2.5);
+      break;
+    }
+
+    case 'purifying_canteen': {
+      ctx.fillStyle = '#d9b182'; ctx.strokeStyle = '#1d2d3a'; ctx.lineWidth = 1.4;
+      ctx.fillRect(-3.4, -13, 6.8, 4.5); ctx.strokeRect(-3.4, -13, 6.8, 4.5);
+      ctx.fillStyle = '#7d411c';
+      roundRect(ctx, -11, -8, 22, 20, 7); ctx.fill(); ctx.stroke();
+      // Filtre metallique & cristal bleu central
+      ctx.strokeStyle = '#5ee3ff'; ctx.lineWidth = 1.8;
+      ctx.strokeRect(-9, -4, 18, 12);
+      ctx.fillStyle = '#29b6f6';
+      ctx.beginPath(); ctx.arc(0, 2, 4.8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#d4f7ff';
+      ctx.beginPath(); ctx.arc(-1.4, 0.6, 1.8, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+
     case 'canteen_empty':
+    case 'canteen_salt':
     case 'canteen_full': {
       const full = itemId === 'canteen_full';
+      const salt = itemId === 'canteen_salt';
       ctx.fillStyle = '#c49a6c'; ctx.strokeStyle = '#332011'; ctx.lineWidth = 1.3;
       ctx.fillRect(-2.5, -12, 5, 4); ctx.strokeRect(-2.5, -12, 5, 4);
-      ctx.fillStyle = full ? '#784826' : '#63432c';
+      ctx.fillStyle = (full || salt) ? '#784826' : '#63432c';
       ctx.beginPath(); ctx.arc(0, 2, 9.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.strokeStyle = '#3b2210'; ctx.lineWidth = 2.2;
       ctx.beginPath(); ctx.moveTo(-6, -5); ctx.lineTo(6, 9); ctx.stroke();
-      ctx.fillStyle = full ? '#38a3f1' : '#3a291d'; ctx.strokeStyle = '#24170e'; ctx.lineWidth = 1.2;
+      ctx.fillStyle = full ? '#38a3f1' : (salt ? '#5c918e' : '#3a291d'); ctx.strokeStyle = '#24170e'; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.arc(0, 2, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       if (full) {
         ctx.fillStyle = '#b3e5fc'; ctx.beginPath(); ctx.arc(-1.2, 0.8, 1.3, 0, Math.PI * 2); ctx.fill();
@@ -598,18 +627,22 @@ export function drawItemSprite(ctx, itemId, size = 32) {
     }
 
     case 'big_canteen_0':
+    case 'big_canteen_salt_1':
+    case 'big_canteen_salt_2':
     case 'big_canteen_1':
     case 'big_canteen_2': {
-      const level = itemId === 'big_canteen_2' ? 2 : itemId === 'big_canteen_1' ? 1 : 0;
+      const isSalt = itemId.includes('salt');
+      const level = (itemId === 'big_canteen_2' || itemId === 'big_canteen_salt_2') ? 2 : (itemId === 'big_canteen_1' || itemId === 'big_canteen_salt_1') ? 1 : 0;
+      const dropCol = isSalt ? '#5c918e' : '#38a3f1';
       ctx.fillStyle = '#d9b182'; ctx.strokeStyle = '#2b1608'; ctx.lineWidth = 1.4;
       ctx.fillRect(-3.2, -13, 6.4, 4.5); ctx.strokeRect(-3.2, -13, 6.4, 4.5);
       ctx.fillStyle = '#8c4b23';
       roundRect(ctx, -10.5, -8, 21, 20, 7); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = '#d9963b'; ctx.lineWidth = 1.6;
+      ctx.strokeStyle = isSalt ? '#8fa8a6' : '#d9963b'; ctx.lineWidth = 1.6;
       ctx.strokeRect(-9, -4, 18, 12);
-      ctx.fillStyle = level >= 1 ? '#38a3f1' : '#2e1d13';
+      ctx.fillStyle = level >= 1 ? dropCol : '#2e1d13';
       ctx.beginPath(); ctx.arc(-3.5, 2, 3.2, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = level >= 2 ? '#38a3f1' : '#2e1d13';
+      ctx.fillStyle = level >= 2 ? dropCol : '#2e1d13';
       ctx.beginPath(); ctx.arc(3.5, 2, 3.2, 0, Math.PI * 2); ctx.fill();
       break;
     }

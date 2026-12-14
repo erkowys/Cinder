@@ -1763,3 +1763,65 @@ body {
   min-width: 24px;
   text-align: right;
 }
+
+/* ==================== PURIFICATEUR D EAU & GOURDE PURIFICATRICE (v0.11.1) ==================== */
+#purifier-window {
+  width: 560px;
+  max-width: 95vw;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #1d2730 0%, #131a21 100%);
+  border: 3px solid #3c6e8c;
+  box-shadow: inset 0 0 0 2px #213747, 0 22px 60px rgba(0, 0, 0, 0.88);
+  border-radius: 10px;
+  padding: 18px;
+  overflow-y: auto;
+}
+
+.purifier-stage {
+  background: #141c24;
+  border-color: #2f5770;
+}
+
+.purifier-fill {
+  background: linear-gradient(90deg, #1b8ce0, #6be8ff) !important;
+}
+
+.purifier-out {
+  border-color: #4cc4ff !important;
+  box-shadow: 0 0 12px rgba(76, 196, 255, 0.28) !important;
+}
+
+.slot-purify-bar {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  right: 4px;
+  height: 5px;
+  background: rgba(10, 18, 28, 0.9);
+  border: 1px solid #2b648a;
+  border-radius: 3px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.slot-purify-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #2796f0, #6be8ff);
+  box-shadow: 0 0 6px rgba(107, 232, 255, 0.8);
+}
+
+.slot-dose-tag {
+  position: absolute;
+  top: 9px;
+  right: 4px;
+  font-size: 9px;
+  font-weight: 900;
+  color: #8ee8ff;
+  text-shadow: 1px 1px 0 #0c1218;
+  pointer-events: none;
+  z-index: 4;
+}

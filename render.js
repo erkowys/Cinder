@@ -489,9 +489,12 @@ export function renderGame(ctx, canvas, state) {
     } else if (obj.type === 'bone_torch') {
       const r = 115 + Math.sin(now * 0.02 + obj.id * 2) * 7;
       drawWarmGlow(ctx, obj.x, obj.y - 12, r, `rgba(255, 168, 62, ${warmBoost * 0.46})`);
-    } else if (obj.type === 'furnace' && (obj.burnRemaining || 0) > 0) {
+    } else if ((obj.type === 'furnace' || obj.type === 'water_purifier') && (obj.burnRemaining || 0) > 0) {
       const r = 95 + Math.sin(now * 0.022 + obj.id) * 7;
-      drawWarmGlow(ctx, obj.x, obj.y + 6, r, `rgba(255, 115, 38, ${warmBoost * 0.5})`);
+      const col = obj.type === 'water_purifier'
+        ? `rgba(80, 195, 255, ${warmBoost * 0.45})`
+        : `rgba(255, 115, 38, ${warmBoost * 0.5})`;
+      drawWarmGlow(ctx, obj.x, obj.y + 6, r, col);
     }
   }
   if (!isMenu && (player.heldItemId === 'torch' || player.heldItemId === 'bone_torch')) {
@@ -649,7 +652,7 @@ export function renderGame(ctx, canvas, state) {
         const ox = (obj.x - camera.x) * camera.zoom + canvas.width / 2;
         const oy = (obj.y - camera.y) * camera.zoom + canvas.height / 2;
         punchLight(lightCtx, ox, oy, (220 + flicker) * camera.zoom);
-      } else if (obj.type === 'furnace' && (obj.burnRemaining || 0) > 0) {
+      } else if ((obj.type === 'furnace' || obj.type === 'water_purifier') && (obj.burnRemaining || 0) > 0) {
         const flicker = Math.sin(now * 0.02 + obj.id) * 8;
         const ox = (obj.x - camera.x) * camera.zoom + canvas.width / 2;
         const oy = (obj.y - camera.y) * camera.zoom + canvas.height / 2;
@@ -739,6 +742,8 @@ export function renderMinimap(minimapCanvas, world, player) {
       mctx.fillStyle = '#d9963b'; mctx.fillRect(rx - 2.5, ry - 2.5, 5, 5);
     } else if (obj.type === 'bestiary') {
       mctx.fillStyle = '#c0392b'; mctx.fillRect(rx - 2.5, ry - 2.5, 5, 5);
+    } else if (obj.type === 'water_purifier') {
+      mctx.fillStyle = '#5ee3ff'; mctx.fillRect(rx - 2.5, ry - 2.5, 5, 5);
     } else if (obj.type === 'campfire' || obj.type === 'bone_torch' || obj.type === 'furnace') {
       mctx.fillStyle = '#ff9f43'; mctx.beginPath(); mctx.arc(rx, ry, 2.6, 0, Math.PI * 2); mctx.fill();
     } else if (obj.type === 'bed') {
@@ -1203,6 +1208,22 @@ function drawObject(ctx, obj, now, spawnBedId, sun = { sx: 5, sy: 12, alpha: 0.2
     ctx.fillRect(9, -16, 4, 32);
     ctx.fillStyle = '#f2c15a'; ctx.strokeStyle = '#4a3208'; ctx.lineWidth = 1.2;
     ctx.fillRect(-4, -5, 8, 9); ctx.strokeRect(-4, -5, 8, 9);
+  } else if (obj.type === 'water_purifier') {
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(-20, -16, 44, 40);
+    ctx.fillStyle = '#3c4a57'; ctx.strokeStyle = '#182026'; ctx.lineWidth = 2;
+    ctx.fillRect(-21, -21, 42, 42); ctx.strokeRect(-21, -21, 42, 42);
+    // Bassin d'eau en haut
+    ctx.fillStyle = '#205b82'; ctx.fillRect(-16, -17, 32, 15);
+    ctx.fillStyle = '#56ccf2'; ctx.fillRect(-13, -14, 26, 9);
+    // Filtre a charbon
+    ctx.fillStyle = '#23272b'; ctx.fillRect(-15, 0, 30, 5);
+    // Foyer de chauffe en bas
+    ctx.fillStyle = '#191410'; ctx.fillRect(-12, 7, 24, 11);
+    if ((obj.burnRemaining || 0) > 0) {
+      const fl = 1 + Math.sin(now * 0.022 + obj.id) * 0.16;
+      ctx.fillStyle = '#e86420'; ctx.fillRect(-9, 10, 18, 7 * fl);
+      ctx.fillStyle = '#ffd15c'; ctx.fillRect(-5, 12, 10, 4.5 * fl);
+    }
   } else if (obj.type === 'furnace') {
     ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(-20, -16, 44, 40);
     ctx.fillStyle = '#485057'; ctx.strokeStyle = '#1c2024'; ctx.lineWidth = 2;
