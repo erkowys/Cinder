@@ -179,7 +179,7 @@ export function generateChunk(world, cx, cy) {
       for (let lx = 0; lx < CHUNK_SIZE; lx++) {
         const gx = cx * CHUNK_SIZE + lx;
         const gy = cy * CHUNK_SIZE + ly;
-        const distLake = Math.hypot(gx - (-12), gy - 0);
+        const distLake = Math.hypot(gx - (-16), gy - 0);
         let tile = 2;
         if (distLake < 3.6) tile = 0;
         else if (distLake < 5.3) tile = 1;
@@ -318,15 +318,15 @@ export function createWorld() {
   return world;
 }
 
-// ==================== BASE PLATE (SANDBOX DE TEST AUTO-MAJ v0.9) ====================
+// ==================== BASE PLATE (GRANDE VILLA MULTI-SALLES AUTO-MAJ v0.9.6) ====================
 export function createBasePlateWorld() {
   const world = {
-    seed: 999009,
+    seed: 999096,
     profileIndex: 0,
     profileName: 'Base Plate (Test)',
     isBasePlate: true,
     spawnX: TILE_SIZE / 2,
-    spawnY: 2 * TILE_SIZE + TILE_SIZE / 2,
+    spawnY: 3 * TILE_SIZE + TILE_SIZE / 2,
     spawnBedId: null,
     chunks: {},
     floors: {},
@@ -344,61 +344,116 @@ export function createBasePlateWorld() {
 
   ensureChunksAround(world, 0, 0, 2);
 
-  // Grande Villa 100% Pierre au centre (-4..+4)
-  const half = 4;
-  for (let gy = -half; gy <= half; gy++) {
-    for (let gx = -half; gx <= half; gx++) {
+  // Grande Villa 100% Pierre multi-salles (17x13 : gx -8..8, gy -6..6)
+  // - Centre (-3..3, -6..6) : Grand Salon / Hall central (entree sud)
+  // - Aile Ouest (-8..-3, -6..6) : Salle des Coffres
+  // - Aile Nord-Est (3..8, -6..0) : Atelier & Forge (Etabli, Combineur, 2 Fours)
+  // - Aile Sud-Est (3..8, 0..6) : Chambre (Lit de spawn)
+  const minX = -8, maxX = 8, minY = -6, maxY = 6;
+  for (let gy = minY; gy <= maxY; gy++) {
+    for (let gx = minX; gx <= maxX; gx++) {
       const key = `${gx},${gy}`;
       world.floors[key] = { type: 'stone_floor', hp: 300, maxHp: 300 };
       world.roofs[key] = { type: 'stone_roof', hp: 300, maxHp: 300 };
 
-      const isBorder = gx === -half || gx === half || gy === -half || gy === half;
-      if (isBorder) {
-        if (gx === 0 && gy === half) world.objects.push(makeObject('stone_door', gx, gy));
-        else world.objects.push(makeObject('stone_wall', gx, gy));
+      const isOuter = gx === minX || gx === maxX || gy === minY || gy === maxY;
+      const isLeftDiv = gx === -3 && !isOuter;
+      const isRightDiv = gx === 3 && !isOuter;
+      const isEastMidDiv = gy === 0 && gx > 3 && gx < maxX;
+
+      if (isOuter) {
+        if (gx === 0 && gy === maxY) world.objects.push(makeObject('stone_door', gx, gy, 0));
+        else world.objects.push(makeObject('stone_wall', gx, gy, 0));
+      } else if (isLeftDiv) {
+        if (gy === 0) world.objects.push(makeObject('stone_door', gx, gy, 1));
+        else world.objects.push(makeObject('stone_wall', gx, gy, 0));
+      } else if (isRightDiv) {
+        if (gy === -3 || gy === 3) world.objects.push(makeObject('stone_door', gx, gy, 1));
+        else world.objects.push(makeObject('stone_wall', gx, gy, 0));
+      } else if (isEastMidDiv) {
+        world.objects.push(makeObject('stone_wall', gx, gy, 0));
       }
     }
   }
 
-  // Villa v0.9 equipee : Etabli, Combineur, Four, Coffre, Lit, Feu de camp, 4 Torches en Os
-  world.objects.push(makeObject('workbench', -3, -3));
-  world.objects.push(makeObject('combiner', -1, -3));
-  world.objects.push(makeObject('furnace', 1, -3));
-  const chest = makeObject('chest', -3, -1);
-  chest.items[0] = { id: 'wood', count: 64 };
-  chest.items[1] = { id: 'stone', count: 64 };
-  chest.items[2] = { id: 'coal', count: 16 };
-  chest.items[3] = { id: 'leather', count: 16 };
-  chest.items[4] = { id: 'wool', count: 12 };
-  chest.items[5] = { id: 'flint', count: 24 };
-  chest.items[6] = { id: 'bone', count: 20 };
-  chest.items[7] = { id: 'arrow', count: 48 };
-  chest.items[8] = { id: 'hammer', count: 1 };
-  world.objects.push(chest);
+  // 1. Grand Salon / Hall central
+  world.objects.push(makeObject('campfire', 0, 0));
+  world.objects.push(makeObject('bone_torch', -2, -5));
+  world.objects.push(makeObject('bone_torch', 2, -5));
+  world.objects.push(makeObject('bone_torch', -2, 5));
+  world.objects.push(makeObject('bone_torch', 2, 5));
 
-  const bed = makeObject('bed', 3, -3);
+  // 2. Salle des Coffres (Aile Ouest : 4 coffres organises)
+  const chestMat = makeObject('chest', -7, -4, 1);
+  chestMat.items[0] = { id: 'wood', count: 64 };
+  chestMat.items[1] = { id: 'wood', count: 64 };
+  chestMat.items[2] = { id: 'stone', count: 64 };
+  chestMat.items[3] = { id: 'stone', count: 64 };
+  chestMat.items[4] = { id: 'coal', count: 24 };
+  chestMat.items[5] = { id: 'flint', count: 32 };
+  chestMat.items[6] = { id: 'bone', count: 24 };
+  chestMat.items[7] = { id: 'leather', count: 24 };
+  chestMat.items[8] = { id: 'wool', count: 16 };
+  world.objects.push(chestMat);
+
+  const chestGear = makeObject('chest', -7, -2, 1);
+  chestGear.items[0] = { id: 'hammer', count: 1 };
+  chestGear.items[1] = { id: 'stone_sword', count: 1 };
+  chestGear.items[2] = { id: 'flint_dagger', count: 1 };
+  chestGear.items[3] = { id: 'club', count: 1 };
+  chestGear.items[4] = { id: 'bow', count: 1 };
+  chestGear.items[5] = { id: 'arrow', count: 64 };
+  chestGear.items[6] = { id: 'stone_axe', count: 1 };
+  chestGear.items[7] = { id: 'stone_pick', count: 1 };
+  world.objects.push(chestGear);
+
+  const chestFood = makeObject('chest', -7, 2, 1);
+  chestFood.items[0] = { id: 'mutton_raw', count: 16 };
+  chestFood.items[1] = { id: 'beef_raw', count: 16 };
+  chestFood.items[2] = { id: 'beef_cooked', count: 12 };
+  chestFood.items[3] = { id: 'berry', count: 24 };
+  chestFood.items[4] = { id: 'big_canteen_2', count: 1 };
+  world.objects.push(chestFood);
+
+  const chestBuild = makeObject('chest', -7, 4, 1);
+  chestBuild.items[0] = { id: 'stone_wall', count: 32 };
+  chestBuild.items[1] = { id: 'stone_door', count: 6 };
+  chestBuild.items[2] = { id: 'stone_floor', count: 32 };
+  chestBuild.items[3] = { id: 'stone_roof', count: 32 };
+  chestBuild.items[4] = { id: 'wood_wall', count: 32 };
+  chestBuild.items[5] = { id: 'bone_torch', count: 12 };
+  world.objects.push(chestBuild);
+
+  world.objects.push(makeObject('bone_torch', -5, -4));
+  world.objects.push(makeObject('bone_torch', -5, 4));
+
+  // 3. Atelier & Forge (Aile Nord-Est)
+  world.objects.push(makeObject('workbench', 5, -5));
+  world.objects.push(makeObject('combiner', 7, -5));
+  world.objects.push(makeObject('furnace', 7, -3));
+  world.objects.push(makeObject('furnace', 7, -1));
+  world.objects.push(makeObject('bone_torch', 5, -1));
+
+  // 4. Chambre (Aile Sud-Est)
+  const bed = makeObject('bed', 6, 3, 0);
   world.objects.push(bed);
   world.spawnBedId = bed.id;
-  world.objects.push(makeObject('campfire', 0, 0));
+  world.objects.push(makeObject('bone_torch', 5, 5));
+  world.objects.push(makeObject('bone_torch', 7, 1));
 
-  world.objects.push(makeObject('bone_torch', -3, 3));
-  world.objects.push(makeObject('bone_torch', 3, 3));
-  world.objects.push(makeObject('bone_torch', -3, 1));
-  world.objects.push(makeObject('bone_torch', 3, 1));
-
-  // Ressources de test autour
-  for (const [gx, gy] of [[9, -5], [11, -3], [10, -1]]) world.objects.push(makeObject('tree', gx, gy));
-  for (const [gx, gy] of [[12, 2], [9, 4]]) world.objects.push(makeObject('big_tree', gx, gy));
-  for (const [gx, gy] of [[-5, -10], [-2, -10], [1, -10]]) world.objects.push(makeObject('rock', gx, gy));
-  for (const [gx, gy] of [[4, -10], [7, -10]]) world.objects.push(makeObject('coal_rock', gx, gy));
-  for (const [gx, gy] of [[-4, 9], [-2, 9], [2, 9], [4, 9]]) world.objects.push(makeObject('bush', gx, gy));
+  // Ressources de test organisees autour de la grande villa
+  for (const [gx, gy] of [[12, -5], [14, -3], [13, -1]]) world.objects.push(makeObject('tree', gx, gy));
+  for (const [gx, gy] of [[15, 2], [12, 4]]) world.objects.push(makeObject('big_tree', gx, gy));
+  for (const [gx, gy] of [[-5, -11], [-2, -11], [1, -11]]) world.objects.push(makeObject('rock', gx, gy));
+  for (const [gx, gy] of [[4, -11], [7, -11]]) world.objects.push(makeObject('coal_rock', gx, gy));
+  for (const [gx, gy] of [[-4, 11], [-2, 11], [2, 11], [4, 11]]) world.objects.push(makeObject('bush', gx, gy));
 
   const sheepHerd = 'herd_bp_sheep';
-  world.animals.push(makeAnimal('sheep', -8 * TILE_SIZE, 8 * TILE_SIZE, sheepHerd, 'male'));
-  world.animals.push(makeAnimal('sheep', -7 * TILE_SIZE, 8.3 * TILE_SIZE, sheepHerd, 'female'));
+  world.animals.push(makeAnimal('sheep', -10 * TILE_SIZE, 10 * TILE_SIZE, sheepHerd, 'male'));
+  world.animals.push(makeAnimal('sheep', -9 * TILE_SIZE, 10.3 * TILE_SIZE, sheepHerd, 'female'));
 
   const cowHerd = 'herd_bp_cows';
-  for (const [ox, oy] of [[8, 9], [9.2, 8.6], [10.4, 9.2], [8.5, 10.2], [9.8, 10.4]]) {
+  for (const [ox, oy] of [[10, 11], [11.2, 10.6], [12.4, 11.2], [10.5, 12.2], [11.8, 12.4]]) {
     world.animals.push(makeAnimal('cow', ox * TILE_SIZE, oy * TILE_SIZE, cowHerd));
   }
 

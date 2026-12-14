@@ -599,7 +599,7 @@ body {
 
 #context-prompt {
   position: fixed;
-  bottom: 122px;
+  bottom: 94px;
   left: 50%;
   transform: translateX(-50%);
   background: rgba(24, 17, 13, 0.94);
@@ -615,20 +615,39 @@ body {
   z-index: 15;
 }
 
-#controls-hint {
+#cost-prompt {
   position: fixed;
-  bottom: 90px;
+  bottom: 94px;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 11px;
-  color: #d4c3b2;
-  background: rgba(20, 15, 12, 0.78);
-  border: 1px solid rgba(92, 65, 46, 0.6);
-  padding: 5px 12px;
-  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(28, 22, 12, 0.96);
+  border: 2.5px solid #f5cc38;
+  box-shadow: 0 0 14px rgba(245, 204, 56, 0.35), 0 4px 14px rgba(0, 0, 0, 0.65);
+  padding: 7px 12px;
+  border-radius: 7px;
   pointer-events: none;
-  white-space: nowrap;
-  z-index: 14;
+  z-index: 16;
+}
+
+.cost-badge-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  text-shadow: 0 1px 2px #0f0a05;
+}
+
+.cost-badge-item.ok {
+  color: #5ee886;
+}
+
+.cost-badge-item.miss {
+  color: #ff5e57;
 }
 
 /* ==================== HOTBAR ==================== */

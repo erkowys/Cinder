@@ -1,4 +1,4 @@
-export const GAME_VERSION = '0.9.5';
+export const GAME_VERSION = '0.9.6';
 export const TILE_SIZE = 48;
 export const CHUNK_SIZE = 16;
 
@@ -44,7 +44,7 @@ export const ITEMS = {
   // Armes speciales
   club: { id: 'club', name: 'Gourdin', type: 'tool', toolType: 'club', sortGroup: 1, tier: 2, power: 10, stunDuration: 3.6, cooldown: 0.38, maxStack: 1, slashColor: 'rgba(255, 226, 130, 0.85)', color: '#7d502b', info: 'Faibles degats, mais met KO (etourdit) ennemis et animaux.' },
   bow: { id: 'bow', name: 'Arc', type: 'tool', toolType: 'bow', sortGroup: 1, tier: 2, power: 34, cooldown: 0.44, maxStack: 1, color: '#8f5d30', info: 'Tire des fleches a distance (Clic Gauche). Consomme des Fleches.' },
-  hammer: { id: 'hammer', name: 'Marteau', type: 'tool', toolType: 'hammer', sortGroup: 1, tier: 3, power: 18, cooldown: 0.36, maxStack: 1, slashColor: 'rgba(215, 200, 175, 0.8)', color: '#5c6670', info: 'Fortifie les Murs en Pierre (+110 PV) et Portes en Pierre (+95 PV) contre 3 Bois.' },
+  hammer: { id: 'hammer', name: 'Marteau', type: 'tool', toolType: 'hammer', sortGroup: 1, tier: 3, power: 18, cooldown: 0.36, maxStack: 1, slashColor: 'rgba(215, 200, 175, 0.8)', color: '#5c6670', info: 'Fortifie Murs/Portes en Pierre (3 Bois) et repare toutes constructions endommagees (murs, portes, sols, toits).' },
 
   // Survie, Lumiere & Gourdes
   torch: { id: 'torch', name: 'Torche', type: 'light', sortGroup: 2, maxStack: 16, color: '#f59833', info: 'Eclaire loin la nuit et enflamme les ennemis si vous les frappez.' },

@@ -227,6 +227,18 @@ export function renderGame(ctx, canvas, state) {
     }
   }
 
+  // 11b. Portes toujours visibles de l'exterieur (meme quand le toit recouvre la maison)
+  for (const obj of visibleObjects) {
+    if (obj.type !== 'wood_door' && obj.type !== 'stone_door') continue;
+    const key = `${obj.gx},${obj.gy}`;
+    if (!world.roofs[key]) continue;
+    const isInsideCluster = activeRoofKeys && activeRoofKeys.has(key);
+    const alpha = isInsideCluster ? roofAlpha : 1;
+    if (alpha > 0.12) {
+      drawObject(ctx, obj, now, player.spawnBedId);
+    }
+  }
+
   if (!isMenu && preview && preview.layer === 'roof') drawPreview(ctx, preview);
 
   // 12. Ombres de nuages legeres le jour (uniquement dehors et jamais a l'interieur des maisons ni la nuit)

@@ -51,6 +51,7 @@ const minimapWrap = document.getElementById('minimap-wrap');
 const minimapCanvas = document.getElementById('minimap-canvas');
 const minimapBiome = document.getElementById('minimap-biome');
 const contextPrompt = document.getElementById('context-prompt');
+const costPrompt = document.getElementById('cost-prompt');
 const hotbarEl = document.getElementById('hotbar');
 
 const invOverlay = document.getElementById('inventory-overlay');
@@ -114,10 +115,11 @@ let interiorKeys = new Set();
 let enclosedAlpha = 0;
 
 let buildRotation = 0;
+let lastCostPromptKey = '';
 
-const BASE_ZOOM = 1.48;
-const INDOOR_ZOOM = 2.12;
-const INDOOR_NIGHT_ZOOM = 2.42;
+const BASE_ZOOM = 1.74;
+const INDOOR_ZOOM = 2.18;
+const INDOOR_NIGHT_ZOOM = 2.52;
 const ANIMAL_VISION_RANGE = 345;
 
 const keys = {};
@@ -1305,27 +1307,102 @@ function handleMobDeath(mob, idx) {
   }
 }
 
-function findFortifiableAtPoint(wx, wy, maxRange = 145) {
+function getRepairCostsForStructure(type, fortified) {
+  if (fortified) return [{ id: 'wood', need: 1 }, { id: 'stone', need: 1 }];
+  const isStone = type.startsWith('stone') || type === 'combiner' || type === 'furnace';
+  return [{ id: isStone ? 'stone' : 'wood', need: 1 }];
+}
+
+function findHammerActionAtPoint(wx, wy, maxRange = 145) {
   if (Math.hypot(wx - player.x, wy - player.y) > maxRange) return null;
   const gx = Math.floor(wx / TILE_SIZE);
   const gy = Math.floor(wy / TILE_SIZE);
+  const key = `${gx},${gy}`;
+  const cx = gx * TILE_SIZE + TILE_SIZE / 2;
+  const cy = gy * TILE_SIZE + TILE_SIZE / 2;
+
+  // 1. Reparation prioritaire sur tout objet joueur endommage
+  for (const obj of world.objects) {
+    if (!PLAYER_STRUCTURES.has(obj.type) || obj.gx !== gx || obj.gy !== gy) continue;
+    if (obj.hp < obj.maxHp) {
+      return {
+        kind: 'repair',
+        targetKind: 'object',
+        target: obj,
+        x: obj.x,
+        y: obj.y,
+        costs: getRepairCostsForStructure(obj.type, obj.fortified)
+      };
+    }
+  }
+
+  // 2. Reparation sur toit endommage
+  const rf = world.roofs[key];
+  if (rf && typeof rf === 'object' && rf.hp < rf.maxHp) {
+    return {
+      kind: 'repair',
+      targetKind: 'roof',
+      target: rf,
+      x: cx,
+      y: cy,
+      costs: getRepairCostsForStructure(rf.type, false)
+    };
+  }
+
+  // 3. Reparation sur sol endommage
+  const fl = world.floors[key];
+  if (fl && typeof fl === 'object' && fl.hp < fl.maxHp) {
+    return {
+      kind: 'repair',
+      targetKind: 'floor',
+      target: fl,
+      x: cx,
+      y: cy,
+      costs: getRepairCostsForStructure(fl.type, false)
+    };
+  }
+
+  // 4. Fortification uniquement sur Murs en Pierre et Portes en Pierre (jamais sols/toits)
   for (const obj of world.objects) {
     if ((obj.type === 'stone_wall' || obj.type === 'stone_door') && !obj.fortified && obj.gx === gx && obj.gy === gy) {
-      return obj;
+      return {
+        kind: 'fortify',
+        targetKind: 'object',
+        target: obj,
+        x: obj.x,
+        y: obj.y,
+        costs: [{ id: 'wood', need: 3 }]
+      };
     }
   }
   return null;
 }
 
-function tryFortifyStoneStructure(wx, wy) {
-  const target = findFortifiableAtPoint(wx, wy, 145);
-  if (!target) return false;
-  if (countItem('wood') < 3) {
+function tryHammerAction(wx, wy) {
+  const action = findHammerActionAtPoint(wx, wy, 145);
+  if (!action) return false;
+
+  const canPay = action.costs.every(c => countItem(c.id) >= c.need);
+  if (!canPay) {
     playSfx('denied');
-    addFloatingText(target.x, target.y - 24, '3 Bois requis', '#ff7675', true);
     return true;
   }
-  consumeItem('wood', 3);
+
+  for (const c of action.costs) consumeItem(c.id, c.need);
+
+  if (action.kind === 'repair') {
+    action.target.hp = action.target.maxHp;
+    if (action.targetKind === 'object') action.target.shakeTimer = 0.16;
+    player.swingTimer = 0.18;
+    screenShake = Math.max(screenShake, 0.22);
+    playSfx('hammer');
+    addParticles(action.x, action.y, '#72e69b', 10);
+    addFloatingText(action.x, action.y - 24, 'Repare !', '#72e69b');
+    saveCurrentSurvival();
+    return true;
+  }
+
+  const target = action.target;
   const bonusHp = target.type === 'stone_wall' ? 110 : 95;
   target.fortified = true;
   target.maxHp += bonusHp;
@@ -1338,6 +1415,40 @@ function tryFortifyStoneStructure(wx, wy) {
   addFloatingText(target.x, target.y - 24, `Fortifie ! (+${bonusHp} PV)`, '#72e69b');
   saveCurrentSurvival();
   return true;
+}
+
+function renderCostPrompt(costs) {
+  const key = costs.map(c => `${c.id}:${countItem(c.id)}/${c.need}`).join('|');
+  if (key === lastCostPromptKey && !costPrompt.classList.contains('hidden')) return;
+  lastCostPromptKey = key;
+  costPrompt.innerHTML = '';
+
+  for (const c of costs) {
+    const have = countItem(c.id);
+    const ok = have >= c.need;
+    const itemWrap = document.createElement('span');
+    itemWrap.className = 'cost-badge-item ' + (ok ? 'ok' : 'miss');
+
+    const txt = document.createElement('span');
+    txt.textContent = `${have}/${c.need}`;
+    itemWrap.appendChild(txt);
+
+    const icon = document.createElement('canvas');
+    icon.width = 24;
+    icon.height = 24;
+    drawItemSprite(icon.getContext('2d'), c.id, 24);
+    itemWrap.appendChild(icon);
+
+    costPrompt.appendChild(itemWrap);
+  }
+  costPrompt.classList.remove('hidden');
+}
+
+function hideCostPrompt() {
+  if (!costPrompt.classList.contains('hidden')) {
+    costPrompt.classList.add('hidden');
+    lastCostPromptKey = '';
+  }
 }
 
 function performAttack() {
@@ -1362,7 +1473,7 @@ function performAttack() {
 
   if (held && held.toolType === 'hammer') {
     const wm = screenToWorld(mouse.x, mouse.y);
-    if (tryFortifyStoneStructure(wm.x, wm.y)) {
+    if (tryHammerAction(wm.x, wm.y)) {
       player.attackCooldown = cd;
       return;
     }
@@ -1616,7 +1727,7 @@ function useSelectedItem(allowBedClick = false) {
 
   if (item && item.toolType === 'hammer') {
     const wm = screenToWorld(mouse.x, mouse.y);
-    if (tryFortifyStoneStructure(wm.x, wm.y)) return;
+    if (tryHammerAction(wm.x, wm.y)) return;
   }
 
   if (allowBedClick && (!item || item.type !== 'placeable')) {
@@ -1822,7 +1933,25 @@ function update(dt, now) {
     if (enclosedAlpha <= 0.01) interiorKeys = new Set();
   }
 
-  const targetZoom = enclosedAtNight ? INDOOR_NIGHT_ZOOM : (underRoof ? INDOOR_ZOOM : BASE_ZOOM);
+  let targetZoom = BASE_ZOOM;
+  if (underRoof && activeRoofKeys.size > 0) {
+    let minGx = Infinity, maxGx = -Infinity, minGy = Infinity, maxGy = -Infinity;
+    for (const k of activeRoofKeys) {
+      const [rx, ry] = k.split(',').map(Number);
+      if (rx < minGx) minGx = rx;
+      if (rx > maxGx) maxGx = rx;
+      if (ry < minGy) minGy = ry;
+      if (ry > maxGy) maxGy = ry;
+    }
+    const houseW = (maxGx - minGx + 1) * TILE_SIZE;
+    const houseH = (maxGy - minGy + 1) * TILE_SIZE;
+    // Cadrage precis sur la maison avec juste un petit bout d'exterieur
+    const fitW = canvas.width / (houseW + TILE_SIZE * 2.2);
+    const fitH = canvas.height / (houseH + TILE_SIZE * 2.2);
+    const fitZoom = Math.min(fitW, fitH);
+    const dayIndoorZoom = Math.max(INDOOR_ZOOM, Math.min(2.65, fitZoom));
+    targetZoom = enclosedAtNight ? Math.min(2.85, Math.max(INDOOR_NIGHT_ZOOM, dayIndoorZoom * 1.14)) : dayIndoorZoom;
+  }
   camera.zoom += (targetZoom - camera.zoom) * Math.min(1, dt * 5.5);
 
   // Faim, Soif, Vie & Mise a jour des jauges verticales style ARK
@@ -1856,21 +1985,29 @@ function update(dt, now) {
     const near = findNearestInteractable(world, player.x, player.y, 74);
     const nearWater = isNearWater(world, player.x, player.y);
 
-    const hoverFortify = (heldItem && heldItem.toolType === 'hammer') ? findFortifiableAtPoint(wm.x, wm.y, 145) : null;
-    if (hoverFortify) { contextPrompt.textContent = 'Clic Gauche / Droit : Fortifier avec du Bois (3 Bois)'; contextPrompt.classList.remove('hidden'); }
-    else if (hoverBed) { contextPrompt.textContent = 'Clic Droit : Definir le point de spawn sur ce lit'; contextPrompt.classList.remove('hidden'); }
-    else if (near && near.kind === 'corpse') { contextPrompt.textContent = 'E : Fouiller le cadavre'; contextPrompt.classList.remove('hidden'); }
-    else if (near && near.kind === 'chest') { contextPrompt.textContent = 'E : Ouvrir le Coffre'; contextPrompt.classList.remove('hidden'); }
-    else if (near && near.kind === 'furnace') { contextPrompt.textContent = 'E : Ouvrir le Four'; contextPrompt.classList.remove('hidden'); }
-    else if (near && near.kind === 'combiner') { contextPrompt.textContent = 'E : Ouvrir le Combineur'; contextPrompt.classList.remove('hidden'); }
-    else if (near && near.kind === 'door') { contextPrompt.textContent = near.ref.open ? 'E : Fermer la porte' : 'E : Ouvrir la porte'; contextPrompt.classList.remove('hidden'); }
-    else if (nearBench) { contextPrompt.textContent = 'Tab / I : Ouvrir l Etabli'; contextPrompt.classList.remove('hidden'); }
-    else if (nearWater) {
-      const canFill = heldItem && (heldItem.type === 'canteen_empty' || heldItem.fillItem);
-      contextPrompt.textContent = canFill ? 'E / Clic Droit : Remplir la Gourde' : 'E : Boire de l eau';
-      contextPrompt.classList.remove('hidden');
-    } else { contextPrompt.classList.add('hidden'); }
-  } else { contextPrompt.classList.add('hidden'); }
+    const hoverHammer = (heldItem && heldItem.toolType === 'hammer') ? findHammerActionAtPoint(wm.x, wm.y, 145) : null;
+    if (hoverHammer) {
+      contextPrompt.classList.add('hidden');
+      renderCostPrompt(hoverHammer.costs);
+    } else {
+      hideCostPrompt();
+      if (hoverBed) { contextPrompt.textContent = 'Clic Droit : Definir le point de spawn sur ce lit'; contextPrompt.classList.remove('hidden'); }
+      else if (near && near.kind === 'corpse') { contextPrompt.textContent = 'E : Fouiller le cadavre'; contextPrompt.classList.remove('hidden'); }
+      else if (near && near.kind === 'chest') { contextPrompt.textContent = 'E : Ouvrir le Coffre'; contextPrompt.classList.remove('hidden'); }
+      else if (near && near.kind === 'furnace') { contextPrompt.textContent = 'E : Ouvrir le Four'; contextPrompt.classList.remove('hidden'); }
+      else if (near && near.kind === 'combiner') { contextPrompt.textContent = 'E : Ouvrir le Combineur'; contextPrompt.classList.remove('hidden'); }
+      else if (near && near.kind === 'door') { contextPrompt.textContent = near.ref.open ? 'E : Fermer la porte' : 'E : Ouvrir la porte'; contextPrompt.classList.remove('hidden'); }
+      else if (nearBench) { contextPrompt.textContent = 'Tab / I : Ouvrir l Etabli'; contextPrompt.classList.remove('hidden'); }
+      else if (nearWater) {
+        const canFill = heldItem && (heldItem.type === 'canteen_empty' || heldItem.fillItem);
+        contextPrompt.textContent = canFill ? 'E / Clic Droit : Remplir la Gourde' : 'E : Boire de l eau';
+        contextPrompt.classList.remove('hidden');
+      } else { contextPrompt.classList.add('hidden'); }
+    }
+  } else {
+    contextPrompt.classList.add('hidden');
+    hideCostPrompt();
+  }
 
   // Mort du joueur
   if (player.hp <= 0) {
