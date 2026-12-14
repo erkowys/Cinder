@@ -1885,3 +1885,56 @@ body {
   height: 100%;
   border-radius: 3px;
 }
+
+/* ==================== MANETTE & QOL (v0.11.3) ==================== */
+#gamepad-cursor {
+  position: fixed;
+  width: 22px;
+  height: 22px;
+  margin-left: -11px;
+  margin-top: -11px;
+  border-radius: 50%;
+  border: 2.5px solid #ffd166;
+  background: rgba(245, 166, 73, 0.25);
+  box-shadow: 0 0 12px rgba(255, 209, 102, 0.85), inset 0 0 4px rgba(255, 255, 255, 0.6);
+  pointer-events: none;
+  z-index: 9999;
+}
+
+#gamepad-cursor::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+.controls-gamepad-hint {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #402d21;
+}
+
+.gp-hint-title {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.9px;
+  color: #72e69b;
+  margin-bottom: 6px;
+}
+
+.gp-hint-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 12px;
+  font-size: 11px;
+  color: #cbb8a5;
+}
+
+.gp-hint-grid strong {
+  color: #ffd97d;
+}

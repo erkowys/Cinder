@@ -1,4 +1,4 @@
-import { TILE_SIZE, ITEMS } from './data.js';
+import { TILE_SIZE, ITEMS, COOK_TIME_PER_ITEM, PURIFY_TIME_PER_ITEM } from './data.js';
 import { getTileAndDecor, getTileAtGrid, getWaterDepthAt } from './world.js';
 import { drawItemSprite } from './sprites.js';
 
@@ -672,14 +672,18 @@ export function renderGame(ctx, canvas, state) {
   ctx.fillStyle = vig;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // 21. Boussole Lit & Cadavres
+  // 21. Boussole Lit & Cadavres (avec distance exacte en metres)
   if (!isMenu) {
     if (player.spawnBedId) {
       const bed = world.objects.find(o => o.id === player.spawnBedId);
-      if (bed) drawEdgeIndicator(ctx, canvas, camera, bed.x, bed.y, '#e85545', 'LIT');
+      if (bed) {
+        const dM = Math.round(Math.hypot(bed.x - player.x, bed.y - player.y) / TILE_SIZE);
+        drawEdgeIndicator(ctx, canvas, camera, bed.x, bed.y, '#e85545', `LIT ${dM}m`);
+      }
     }
     for (const corpse of world.corpses) {
-      drawEdgeIndicator(ctx, canvas, camera, corpse.x, corpse.y, '#f5c378', 'STUFF');
+      const dM = Math.round(Math.hypot(corpse.x - player.x, corpse.y - player.y) / TILE_SIZE);
+      drawEdgeIndicator(ctx, canvas, camera, corpse.x, corpse.y, '#f5c378', `STUFF ${dM}m`);
     }
   }
 }
@@ -937,6 +941,21 @@ function drawPreview(ctx, preview) {
   const px = preview.gx * TILE_SIZE; const py = preview.gy * TILE_SIZE;
   const rot = (preview.rotation || 0) * (Math.PI / 2);
   ctx.save();
+
+  // QOL #3 : Apercu du rayon de lumiere avant pose pour Feu de Camp et Torche en Os
+  if (preview.placeType === 'campfire' || preview.placeType === 'bone_torch') {
+    const lightR = preview.placeType === 'campfire' ? 195 : 155;
+    const cx = px + TILE_SIZE / 2;
+    const cy = py + TILE_SIZE / 2;
+    ctx.save();
+    ctx.fillStyle = preview.valid ? 'rgba(255, 190, 90, 0.09)' : 'rgba(255, 90, 90, 0.08)';
+    ctx.beginPath(); ctx.arc(cx, cy, lightR, 0, Math.PI * 2); ctx.fill();
+    ctx.setLineDash([7, 5]);
+    ctx.strokeStyle = preview.valid ? 'rgba(255, 206, 110, 0.65)' : 'rgba(255, 110, 110, 0.55)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(cx, cy, lightR, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
   ctx.fillStyle = preview.valid ? 'rgba(65, 210, 115, 0.28)' : 'rgba(230, 65, 65, 0.32)';
   ctx.strokeStyle = preview.valid ? '#4be381' : '#ff5e57'; ctx.lineWidth = 2;
   ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
@@ -1302,6 +1321,31 @@ function drawObject(ctx, obj, now, spawnBedId, sun = { sx: 5, sy: 12, alpha: 0.2
     const barY = (obj.type === 'big_tree' || obj.type === 'apple_big_tree') ? -46 : -30;
     ctx.fillStyle = '#140f0c'; ctx.fillRect(-17, barY, 34, 6);
     ctx.fillStyle = '#e0483e'; ctx.fillRect(-16, barY + 1, 32 * (obj.hp / obj.maxHp), 4);
+  }
+
+  // QOL #1 : Barre de progression & pastille "Pret" au-dessus des Fours et Purificateurs
+  if (obj.type === 'furnace' || obj.type === 'water_purifier') {
+    const isPur = obj.type === 'water_purifier';
+    const prog = isPur
+      ? Math.min(1, (obj.purifyProgress || 0) / PURIFY_TIME_PER_ITEM)
+      : Math.min(1, (obj.cookProgress || 0) / COOK_TIME_PER_ITEM);
+    const hasOut = Boolean(obj.output);
+    const baseY = obj.hp < obj.maxHp ? -39 : -31;
+
+    if (prog > 0.01) {
+      ctx.fillStyle = '#12151a';
+      ctx.fillRect(-18, baseY, 36, 6);
+      ctx.fillStyle = isPur ? '#4ce4ff' : '#ff9f43';
+      ctx.fillRect(-17, baseY + 1, 34 * prog, 4);
+    }
+    if (hasOut) {
+      const pulse = 0.75 + Math.sin(now * 0.008 + obj.id) * 0.25;
+      const dotY = prog > 0.01 ? baseY - 8 : baseY - 2;
+      ctx.fillStyle = isPur ? `rgba(94, 232, 255, ${pulse})` : `rgba(255, 217, 102, ${pulse})`;
+      ctx.strokeStyle = '#140f0c';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(0, dotY, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
   }
   ctx.restore();
 }

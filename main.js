@@ -122,6 +122,7 @@ const bestiaryOverlay = document.getElementById('bestiary-overlay');
 const bestiaryTitle = document.getElementById('bestiary-title');
 const bestiaryContent = document.getElementById('bestiary-content');
 const toastContainer = document.getElementById('toast-container');
+const gamepadCursorEl = document.getElementById('gamepad-cursor');
 
 let mode = 'menu';
 let paused = false;
@@ -156,7 +157,9 @@ const KEYBIND_ACTIONS = [
   { id: 'inventory', label: 'Inventaire / Etabli' },
   { id: 'use', label: 'Poser / Utiliser (alternatif Clic Droit)' },
   { id: 'dismantle', label: 'Demonter une construction' },
-  { id: 'rotate', label: 'Tourner une construction' }
+  { id: 'rotate', label: 'Tourner une construction' },
+  { id: 'quickEat', label: 'Manger rapide (depuis le sac)' },
+  { id: 'quickDrink', label: 'Boire rapide (eau douce prioritaire)' }
 ];
 
 function getPresetKeybinds(layout = 'azerty') {
@@ -170,9 +173,21 @@ function getPresetKeybinds(layout = 'azerty') {
     inventory: { code: 'Tab', label: 'Tab' },
     use: { code: 'KeyC', label: 'C' },
     dismantle: { code: 'KeyX', label: 'X' },
-    rotate: { code: 'KeyR', label: 'R' }
+    rotate: { code: 'KeyR', label: 'R' },
+    quickEat: { code: 'KeyF', label: 'F' },
+    quickDrink: { code: 'KeyG', label: 'G' }
   };
 }
+
+// ==================== ETAT MANETTE (BLUETOOTH & FILAIRE) ====================
+let inputMode = 'keyboard';
+let gpMoveX = 0;
+let gpMoveY = 0;
+let gpAimAngle = 0;
+let gpAttackDown = false;
+let gpPrevButtons = [];
+let gpCursorX = window.innerWidth / 2;
+let gpCursorY = window.innerHeight / 2;
 
 let keybinds = getPresetKeybinds('azerty');
 let bestiaryNotifsEnabled = true;
@@ -1670,7 +1685,8 @@ function sortBackpack() {
     }
     while (rem > 0) {
       const take = Math.min(rem, maxStack);
-      bagItems.push({ id: s.id, count: take }); rem -= take;
+      bagItems.push(maxStack === 1 ? { ...s, count: 1 } : { id: s.id, count: take });
+      rem -= take;
     }
   }
   bagItems.sort((a, b) => {
@@ -2080,6 +2096,40 @@ function tickPurifyingCanteens(dt) {
 }
 
 // ==================== COFFRE DE STOCKAGE (18 SLOTS) ====================
+function sortChest() {
+  if (!activeChest) return;
+  const items = [];
+  for (let i = 0; i < activeChest.items.length; i++) {
+    const s = activeChest.items[i];
+    if (!s) continue;
+    const maxStack = ITEMS[s.id]?.maxStack || 64;
+    let rem = s.count;
+    if (maxStack > 1) {
+      for (const existing of items) {
+        if (existing.id === s.id && existing.count < maxStack && rem > 0) {
+          const add = Math.min(rem, maxStack - existing.count);
+          existing.count += add; rem -= add;
+        }
+      }
+    }
+    while (rem > 0) {
+      const take = Math.min(rem, maxStack);
+      items.push(maxStack === 1 ? { ...s, count: 1 } : { id: s.id, count: take });
+      rem -= take;
+    }
+  }
+  items.sort((a, b) => {
+    const ia = ITEMS[a.id]; const ib = ITEMS[b.id];
+    if (ia.sortGroup !== ib.sortGroup) return ia.sortGroup - ib.sortGroup;
+    return ia.name.localeCompare(ib.name);
+  });
+  for (let i = 0; i < activeChest.items.length; i++) activeChest.items[i] = items[i] || null;
+  chestPicked = null;
+  playSfx('place');
+  renderChestUI();
+  saveCurrentSurvival();
+}
+
 function depositDuplicatesToChest() {
   if (!activeChest) return;
   const chestIds = new Set();
@@ -3215,6 +3265,271 @@ function handleInteractKey() {
   }
 }
 
+// ==================== QOL #5 : CONSOMMATION RAPIDE (MANGER / BOIRE) ====================
+function quickEat() {
+  if (isDead || paused || mode !== 'playing' || invOpen || activeFurnace || activePurifier || activeChest || activeCorpse || bestiaryOpen) return;
+  if (player.hunger >= player.maxHunger && player.hp >= player.maxHp) {
+    addFloatingText(player.x, player.y - 24, 'Deja rassasie', '#cbb9a8', true);
+    return;
+  }
+
+  const missingHunger = player.maxHunger - player.hunger;
+  let bestIdx = -1;
+  let bestScore = -Infinity;
+  for (let i = 0; i < player.slots.length; i++) {
+    const s = player.slots[i];
+    if (!s) continue;
+    const it = ITEMS[s.id];
+    if (!it || it.type !== 'food') continue;
+    // Privilegie la nourriture cuite / fruits, et evite de gaspiller un gros steak si on manque tres peu de faim
+    const isRaw = s.id.includes('_raw');
+    const waste = Math.max(0, it.hunger - missingHunger);
+    const score = it.hunger + (it.heal || 0) * 0.6 - (isRaw ? 40 : 0) - waste * 0.45;
+    if (score > bestScore) { bestScore = score; bestIdx = i; }
+  }
+
+  if (bestIdx === -1) {
+    playSfx('denied');
+    addFloatingText(player.x, player.y - 24, 'Aucune nourriture dans le sac', '#ff7675', true);
+    return;
+  }
+
+  const slot = player.slots[bestIdx];
+  const item = ITEMS[slot.id];
+  player.hunger = Math.min(player.maxHunger, player.hunger + item.hunger);
+  if (item.thirst) player.thirst = Math.min(player.maxThirst, player.thirst + item.thirst);
+  player.hp = Math.min(player.maxHp, player.hp + (item.heal || 0));
+  consumeItem(slot.id, 1, bestIdx);
+  playSfx('eat');
+  addFloatingText(player.x, player.y - 22, `+${item.hunger} Faim (${item.name})`, '#fab1a0');
+}
+
+function quickDrink() {
+  if (isDead || paused || mode !== 'playing' || invOpen || activeFurnace || activePurifier || activeChest || activeCorpse || bestiaryOpen) return;
+  if (player.thirst >= player.maxThirst) {
+    addFloatingText(player.x, player.y - 24, 'Soif deja pleine', '#74c0fc', true);
+    return;
+  }
+
+  // 1. Eau douce prioritaire : Gourde Purificatrice (dose douce) -> Gourde Cuir douce -> Gourde douce
+  for (let i = 0; i < player.slots.length; i++) {
+    const s = player.slots[i];
+    if (s && s.id === 'purifying_canteen' && (s.fresh || 0) > 0) {
+      s.fresh -= 1;
+      player.thirst = Math.min(player.maxThirst, player.thirst + 55);
+      playSfx('drink'); addParticles(player.x, player.y, '#4ba8f5', 8);
+      addFloatingText(player.x, player.y - 24, '+55 Soif (Eau douce)', '#74c0fc');
+      refreshInventoryUI();
+      return;
+    }
+  }
+  for (const id of ['big_canteen_1', 'big_canteen_2', 'canteen_full']) {
+    const idx = player.slots.findIndex(s => s && s.id === id);
+    if (idx !== -1) {
+      const item = ITEMS[id];
+      player.thirst = Math.min(player.maxThirst, player.thirst + item.thirst);
+      consumeItem(id, 1, idx);
+      addItem(item.nextItem || 'canteen_empty', 1);
+      playSfx('drink'); addParticles(player.x, player.y, '#4ba8f5', 8);
+      addFloatingText(player.x, player.y - 24, `+${item.thirst} Soif (Eau douce)`, '#74c0fc');
+      return;
+    }
+  }
+
+  // 2. En secours uniquement : Eau salee
+  for (let i = 0; i < player.slots.length; i++) {
+    const s = player.slots[i];
+    if (s && s.id === 'purifying_canteen' && (s.salt || 0) > 0) {
+      s.salt -= 1;
+      if (s.salt === 0) s.purifyProgress = 0;
+      player.thirst = Math.min(player.maxThirst, player.thirst + 45);
+      player.hunger = Math.max(0, player.hunger - 12);
+      playSfx('drink'); addParticles(player.x, player.y, '#6f8a68', 8);
+      addFloatingText(player.x, player.y - 24, '+45 Soif  -12 Faim (Salee)', '#ffb142');
+      refreshInventoryUI();
+      return;
+    }
+  }
+  for (const id of ['big_canteen_salt_1', 'big_canteen_salt_2', 'canteen_salt']) {
+    const idx = player.slots.findIndex(s => s && s.id === id);
+    if (idx !== -1) {
+      const item = ITEMS[id];
+      player.thirst = Math.min(player.maxThirst, player.thirst + item.thirst);
+      player.hunger = Math.max(0, player.hunger - (item.hungerCost || 12));
+      consumeItem(id, 1, idx);
+      addItem(item.nextItem || 'canteen_empty', 1);
+      playSfx('drink'); addParticles(player.x, player.y, '#6f8a68', 8);
+      addFloatingText(player.x, player.y - 24, `+${item.thirst} Soif  -${item.hungerCost || 12} Faim (Salee)`, '#ffb142');
+      return;
+    }
+  }
+
+  playSfx('denied');
+  addFloatingText(player.x, player.y - 24, 'Aucune gourde pleine', '#74c0fc', true);
+}
+
+// ==================== SUPPORT MANETTE (BLUETOOTH & FILAIRE PC) ====================
+function isMenuOrModalVisible() {
+  if (mode !== 'playing' || paused || isDead) return true;
+  if (invOpen || activeFurnace || activePurifier || activeChest || activeCorpse || bestiaryOpen) return true;
+  if (!controlsModal.classList.contains('hidden')) return true;
+  return false;
+}
+
+function triggerVirtualClick(shiftKey = false) {
+  if (gamepadCursorEl) gamepadCursorEl.classList.add('hidden');
+  const el = document.elementFromPoint(gpCursorX, gpCursorY);
+  if (gamepadCursorEl && inputMode === 'gamepad' && isMenuOrModalVisible()) {
+    gamepadCursorEl.classList.remove('hidden');
+  }
+  if (!el) return;
+  const target = el.closest('button, .slot, .recipe-card, .codex-list-item, .adv-node, .craft-tab, input') || el;
+  const ev = new MouseEvent('click', {
+    bubbles: true, cancelable: true, clientX: gpCursorX, clientY: gpCursorY, shiftKey
+  });
+  target.dispatchEvent(ev);
+}
+
+function closeTopOverlayFromGamepad() {
+  if (!controlsModal.classList.contains('hidden')) { closeControlsModal(); return; }
+  if (mode !== 'playing') {
+    survivalsModal.classList.add('hidden');
+    achievementsModal.classList.add('hidden');
+    settingsModal.classList.add('hidden');
+    changelogModal.classList.add('hidden');
+    return;
+  }
+  if (invOpen || activeFurnace || activePurifier || activeChest || activeCorpse || bestiaryOpen) {
+    closeAllModals(); refreshInventoryUI(); return;
+  }
+  if (paused) { togglePause(); }
+}
+
+function pollGamepad(dt) {
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  let gp = null;
+  for (let i = 0; i < pads.length; i++) {
+    if (pads[i] && pads[i].connected) { gp = pads[i]; break; }
+  }
+
+  if (!gp) {
+    gpMoveX = 0; gpMoveY = 0; gpAttackDown = false;
+    if (gamepadCursorEl) gamepadCursorEl.classList.add('hidden');
+    return;
+  }
+
+  const dead = (v, dz = 0.2) => (Math.abs(v) < dz ? 0 : (v - Math.sign(v) * dz) / (1 - dz));
+  const lx = dead(gp.axes[0] || 0, 0.2);
+  const ly = dead(gp.axes[1] || 0, 0.2);
+  const rx = dead(gp.axes[2] || 0, 0.22);
+  const ry = dead(gp.axes[3] || 0, 0.22);
+
+  const btnDown = (idx) => Boolean(gp.buttons[idx] && (gp.buttons[idx].pressed || gp.buttons[idx].value > 0.35));
+  const btnEdge = (idx) => btnDown(idx) && !gpPrevButtons[idx];
+
+  let anyInput = Math.abs(lx) > 0 || Math.abs(ly) > 0 || Math.abs(rx) > 0 || Math.abs(ry) > 0;
+  if (!anyInput) {
+    for (let i = 0; i < gp.buttons.length; i++) {
+      if (btnDown(i)) { anyInput = true; break; }
+    }
+  }
+  if (anyInput && inputMode !== 'gamepad') {
+    inputMode = 'gamepad';
+    gpCursorX = mouse.x || window.innerWidth / 2;
+    gpCursorY = mouse.y || window.innerHeight / 2;
+  }
+
+  const inUi = isMenuOrModalVisible();
+
+  // Start / Options (9) : Pause en jeu
+  if (btnEdge(9) && mode === 'playing' && !isDead) {
+    togglePause();
+  }
+
+  if (inUi) {
+    gpMoveX = 0; gpMoveY = 0; gpAttackDown = false;
+    // Stick Gauche ou Droit deplace le curseur virtuel dans tous les menus/modales
+    const cx = Math.abs(rx) > Math.abs(lx) ? rx : lx;
+    const cy = Math.abs(ry) > Math.abs(ly) ? ry : ly;
+    if (Math.abs(cx) > 0 || Math.abs(cy) > 0) {
+      const speed = 640;
+      gpCursorX = Math.max(8, Math.min(window.innerWidth - 8, gpCursorX + cx * speed * dt));
+      gpCursorY = Math.max(8, Math.min(window.innerHeight - 8, gpCursorY + cy * speed * dt));
+      mouse.x = gpCursorX; mouse.y = gpCursorY;
+    }
+
+    // D-Pad Haut/Bas fait defiler le conteneur scrollable sous le curseur
+    if (btnDown(12) || btnDown(13)) {
+      const scrollDir = btnDown(12) ? -1 : 1;
+      const hovered = document.elementFromPoint(gpCursorX, gpCursorY);
+      const scroller = hovered?.closest('.modal-body, .bestiary-list-col, .bestiary-detail-col, #craft-list, .bestiary-scroll-pane');
+      if (scroller) scroller.scrollTop += scrollDir * 420 * dt;
+    }
+
+    if (gamepadCursorEl) {
+      const showCur = inputMode === 'gamepad';
+      gamepadCursorEl.classList.toggle('hidden', !showCur);
+      if (showCur) {
+        gamepadCursorEl.style.left = `${gpCursorX}px`;
+        gamepadCursorEl.style.top = `${gpCursorY}px`;
+      }
+    }
+
+    // A (0) : Cliquer | Y (3) : Shift+Cliquer (transfert rapide) | B (1) : Fermer/Retour | X (2) : Fermer Sac si ouvert
+    if (btnEdge(0)) triggerVirtualClick(false);
+    if (btnEdge(3)) triggerVirtualClick(true);
+    if (btnEdge(1)) closeTopOverlayFromGamepad();
+    if (btnEdge(2) && mode === 'playing' && invOpen) { closeInventory(); }
+  } else {
+    if (gamepadCursorEl) gamepadCursorEl.classList.add('hidden');
+    gpMoveX = lx;
+    gpMoveY = ly;
+
+    // Stick Droit vise autour du joueur (et met a jour mouse.x/y pour la preview, le marteau et le tir a l'arc)
+    if (Math.abs(rx) > 0 || Math.abs(ry) > 0) {
+      gpAimAngle = Math.atan2(ry, rx);
+      const aimDist = 96 * camera.zoom;
+      const pScreenX = (player.x - camera.x) * camera.zoom + canvas.width / 2;
+      const pScreenY = (player.y - camera.y) * camera.zoom + canvas.height / 2;
+      mouse.x = pScreenX + Math.cos(gpAimAngle) * aimDist;
+      mouse.y = pScreenY + Math.sin(gpAimAngle) * aimDist;
+    } else if (inputMode === 'gamepad' && (Math.abs(lx) > 0 || Math.abs(ly) > 0)) {
+      // Si on marche sans toucher le stick droit, le viseur suit doucement devant soi
+      gpAimAngle = Math.atan2(ly, lx);
+      const aimDist = 86 * camera.zoom;
+      const pScreenX = (player.x - camera.x) * camera.zoom + canvas.width / 2;
+      const pScreenY = (player.y - camera.y) * camera.zoom + canvas.height / 2;
+      mouse.x = pScreenX + Math.cos(gpAimAngle) * aimDist;
+      mouse.y = pScreenY + Math.sin(gpAimAngle) * aimDist;
+    }
+
+    // RT / R2 (7) : Taper / Recolter / Tirer (maintenir)
+    gpAttackDown = btnDown(7);
+
+    // LT / L2 (6) : Poser / Utiliser / Manger / Boire / Marteau / Lit
+    if (btnEdge(6)) useSelectedItem(true);
+
+    // LB / L1 (4) & RB / R1 (5) : Changer de slot barre rapide
+    if (btnEdge(4)) { player.selectedSlot = (player.selectedSlot + 5) % 6; refreshInventoryUI(); }
+    if (btnEdge(5)) { player.selectedSlot = (player.selectedSlot + 1) % 6; refreshInventoryUI(); }
+
+    // A (0) : Interagir | X (2) : Sac/Etabli | Y (3) : Tourner | B (1) : Demonter
+    if (btnEdge(0)) handleInteractKey();
+    if (btnEdge(2)) toggleSmartInventory();
+    if (btnEdge(3)) {
+      const held = player.heldItemId ? ITEMS[player.heldItemId] : null;
+      if (held && held.type === 'placeable') { buildRotation = (buildRotation + 1) % 4; playSfx('place'); }
+    }
+    if (btnEdge(1)) dismantleUnderMouse();
+
+    // Fleche Haut (12) : Manger rapide | Fleche Bas (13) : Boire rapide
+    if (btnEdge(12)) quickEat();
+    if (btnEdge(13)) quickDrink();
+  }
+
+  gpPrevButtons = gp.buttons.map(b => Boolean(b && (b.pressed || b.value > 0.35)));
+}
+
 function toggleSmartInventory() {
   if (invOpen) closeInventory();
   else {
@@ -3272,7 +3587,7 @@ function update(dt, now) {
   const uiBusy = invOpen || Boolean(activeFurnace) || Boolean(activePurifier) || Boolean(activeChest) || Boolean(activeCorpse) || bestiaryOpen;
 
   if (!uiBusy) {
-    let dx = 0, dy = 0;
+    let dx = gpMoveX, dy = gpMoveY;
     if (keys[keybinds.up.code] || (!isArrowBoundElsewhere('ArrowUp') && keys['ArrowUp'])) dy -= 1;
     if (keys[keybinds.down.code] || (!isArrowBoundElsewhere('ArrowDown') && keys['ArrowDown'])) dy += 1;
     if (keys[keybinds.left.code] || (!isArrowBoundElsewhere('ArrowLeft') && keys['ArrowLeft'])) dx -= 1;
@@ -3304,7 +3619,7 @@ function update(dt, now) {
 
     const wm = screenToWorld(mouse.x, mouse.y);
     player.angle = Math.atan2(wm.y - player.y, wm.x - player.x);
-    if (mouse.down) performAttack();
+    if (mouse.down || gpAttackDown) performAttack();
   }
 
   if (player.attackCooldown > 0) player.attackCooldown -= dt;
@@ -3437,9 +3752,11 @@ function update(dt, now) {
       renderCostPrompt(hoverHammer ? hoverHammer.costs : [], hoverStructHp);
     } else {
       hideCostPrompt();
-      const kInt = kbLabel('interact');
-      const kInv = kbLabel('inventory');
-      if (hoverBed) { contextPrompt.textContent = 'Clic Droit : Definir le point de spawn sur ce lit'; contextPrompt.classList.remove('hidden'); }
+      const isGp = inputMode === 'gamepad';
+      const kInt = isGp ? 'A / Croix' : kbLabel('interact');
+      const kInv = isGp ? 'X / Carre' : kbLabel('inventory');
+      const kUse = isGp ? 'LT / L2' : 'Clic Droit';
+      if (hoverBed) { contextPrompt.textContent = `${kUse} : Definir le point de spawn sur ce lit`; contextPrompt.classList.remove('hidden'); }
       else if (near && near.kind === 'corpse') { contextPrompt.textContent = `${kInt} : Fouiller le cadavre`; contextPrompt.classList.remove('hidden'); }
       else if (near && near.kind === 'chest') { contextPrompt.textContent = `${kInt} : Ouvrir le Coffre`; contextPrompt.classList.remove('hidden'); }
       else if (near && near.kind === 'bestiary') { contextPrompt.textContent = `${kInt} : Ouvrir le Bestiaire`; contextPrompt.classList.remove('hidden'); }
@@ -3450,7 +3767,7 @@ function update(dt, now) {
       else if (nearBench) { contextPrompt.textContent = `${kInv} : Ouvrir l Etabli`; contextPrompt.classList.remove('hidden'); }
       else if (nearWater) {
         const canFill = heldItem && (heldItem.type === 'canteen_empty' || heldItem.type === 'purifying_canteen' || heldItem.fillItem);
-        contextPrompt.textContent = canFill ? `${kInt} / Clic Droit : Puiser de l eau salee` : 'Gourde requise pour puiser l eau';
+        contextPrompt.textContent = canFill ? `${kInt} / ${kUse} : Puiser de l eau salee` : 'Gourde requise pour puiser l eau';
         contextPrompt.classList.remove('hidden');
       } else { contextPrompt.classList.add('hidden'); }
     }
@@ -4000,6 +4317,8 @@ window.addEventListener('keydown', e => {
     return;
   }
 
+  inputMode = 'keyboard';
+  if (gamepadCursorEl) gamepadCursorEl.classList.add('hidden');
   keys[e.code] = true;
 
   if (mode !== 'playing') {
@@ -4021,6 +4340,8 @@ window.addEventListener('keydown', e => {
   if (isActionCode('interact', e.code)) { handleInteractKey(); return; }
   if (isActionCode('use', e.code)) { useSelectedItem(false); return; }
   if (isActionCode('dismantle', e.code)) { dismantleUnderMouse(); return; }
+  if (isActionCode('quickEat', e.code)) { quickEat(); return; }
+  if (isActionCode('quickDrink', e.code)) { quickDrink(); return; }
   if (isActionCode('rotate', e.code) && !invOpen && !activeFurnace && !activePurifier && !activeChest && !activeCorpse && !bestiaryOpen) {
     const held = player.heldItemId ? ITEMS[player.heldItemId] : null;
     if (held && held.type === 'placeable') {
@@ -4037,7 +4358,10 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
 
-canvas.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+window.addEventListener('mousemove', e => {
+  mouse.x = e.clientX; mouse.y = e.clientY;
+  if (inputMode === 'gamepad') { inputMode = 'keyboard'; if (gamepadCursorEl) gamepadCursorEl.classList.add('hidden'); }
+});
 canvas.addEventListener('mousedown', e => {
   if (mode !== 'playing' || paused || isDead || invOpen || activeFurnace || activePurifier || activeChest || activeCorpse || bestiaryOpen) return;
   if (e.button === 0) mouse.down = true;
@@ -4109,7 +4433,17 @@ document.getElementById('sort-bag-btn').onclick = sortBackpack;
 
 document.getElementById('furnace-close').onclick = closeFurnaceModal;
 document.getElementById('purifier-close').onclick = closePurifierModal;
+document.getElementById('chest-sort-btn').onclick = sortChest;
 document.getElementById('chest-deposit-btn').onclick = depositDuplicatesToChest;
+window.addEventListener('gamepadconnected', e => {
+  inputMode = 'gamepad';
+  showGameToast('Manette connectee', (e.gamepad?.id || 'Controleur').slice(0, 36), 'stone_sword', false);
+});
+window.addEventListener('gamepaddisconnected', () => {
+  inputMode = 'keyboard'; gpMoveX = 0; gpMoveY = 0; gpAttackDown = false;
+  if (gamepadCursorEl) gamepadCursorEl.classList.add('hidden');
+  showGameToast('Manette deconnectee', 'Retour au clavier / souris', 'workbench', false);
+});
 document.getElementById('chest-close').onclick = closeChestModal;
 document.getElementById('corpse-close').onclick = closeCorpseModal;
 document.getElementById('corpse-take-all').onclick = takeAllFromCorpse;
@@ -4137,6 +4471,7 @@ let lastTime = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
+  pollGamepad(dt);
   update(dt, now);
   const preview = mode === 'playing' && !paused && !isDead && !invOpen && !activeFurnace && !activePurifier && !activeChest && !activeCorpse && !bestiaryOpen ? getBuildPreview() : null;
   renderGame(ctx, canvas, {

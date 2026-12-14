@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CINDER v0.11.2 - Survie 2D</title>
+  <title>CINDER v0.11.3 - Survie 2D</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -26,7 +26,7 @@
         <button id="btn-settings" class="menu-btn">PARAMETRES</button>
         <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
       </div>
-      <div class="menu-version">v0.11.2 &mdash; Clarity &amp; QOL Patch</div>
+      <div class="menu-version">v0.11.3 &mdash; Gamepad &amp; QOL Update</div>
     </div>
   </div>
 
@@ -110,6 +110,17 @@
         <button class="close-btn" data-close="changelog-modal">X</button>
       </div>
       <div class="modal-body changelog-content">
+        <div class="log-entry">
+          <div class="log-ver">v0.11.3 &mdash; Gamepad &amp; QOL Update</div>
+          <ul>
+            <li>Support Manette complet (Bluetooth &amp; filaire PC) : deplacement 360&deg; Stick Gauche, visee &amp; curseur virtuel Stick Droit, RT/R2 Taper, LT/L2 Poser/Utiliser, LB/RB Hotbar, A/Croix Interagir/Cliquer, X/Carre Sac/Etabli, Y/Triangle Tourner/Transfert rapide, B/Rond Demonter/Fermer, Fleches Haut/Bas Manger/Boire, Start Pause.</li>
+            <li>Progression visible au-dessus des Fours &amp; Purificateurs : barre d'avancement en temps reel + pastille lumineuse quand une viande cuite ou une gourde douce est prete.</li>
+            <li>Coffre : nouveau bouton "Trier le coffre" a cote de "Ranger les doublons".</li>
+            <li>Apercu du rayon de lumiere : cercle discret indiquant la zone eclairee la nuit avant de poser un Feu de Camp ou une Torche en Os.</li>
+            <li>Boussole Cadavre &amp; Lit amelioree : affiche desormais la distance exacte en metres (ex. STUFF 42m / LIT 18m).</li>
+            <li>Consommation rapide : nouvelles touches modifiables Manger (F / Haut manette) et Boire (G / Bas manette) pour se nourrir ou boire de l'eau douce en priorite sans lacher son arme.</li>
+          </ul>
+        </div>
         <div class="log-entry">
           <div class="log-ver">v0.11.2 &mdash; Clarity &amp; QOL Patch</div>
           <ul>
@@ -453,6 +464,7 @@
         <div class="panel-header">
           <span>COFFRE DE STOCKAGE</span>
           <div class="header-actions">
+            <button id="chest-sort-btn" class="hud-btn secondary">Trier le coffre</button>
             <button id="chest-deposit-btn" class="hud-btn secondary">Ranger les doublons</button>
             <button id="chest-close" class="close-btn">X</button>
           </div>
@@ -536,6 +548,17 @@
         <span><strong>1 - 6 / Molette</strong> : Barre rapide</span>
         <span><strong>Echap</strong> : Pause</span>
       </div>
+      <div class="controls-gamepad-hint">
+        <div class="gp-hint-title">MANETTE (BLUETOOTH / FILAIRE &mdash; DETECTION AUTO)</div>
+        <div class="gp-hint-grid">
+          <span><strong>Stick G / D</strong> : Bouger / Viser &amp; Curseur</span>
+          <span><strong>RT / LT</strong> : Taper / Poser &amp; Utiliser</span>
+          <span><strong>LB / RB</strong> : Barre rapide</span>
+          <span><strong>A / X</strong> : Interagir / Sac &amp; Etabli</span>
+          <span><strong>Y / B</strong> : Tourner (Transfert) / Demonter</span>
+          <span><strong>Haut / Bas</strong> : Manger / Boire rapide</span>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -571,8 +594,10 @@
     </div>
   </div>
 
-  <!-- NOTIFICATIONS EN BAS A GAUCHE (BESTIAIRE & SUCCES) -->
+  <!-- NOTIFICATIONS -->
   <div id="toast-container"></div>
+  <!-- CURSEUR VIRTUEL MANETTE -->
+  <div id="gamepad-cursor" class="hidden"></div>
 
   <!-- INFOBULLE (TOOLTIP) -->
   <div id="item-tooltip" class="hidden"></div>
