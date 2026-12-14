@@ -113,9 +113,11 @@ let roofAlpha = 1;
 let interiorKeys = new Set();
 let enclosedAlpha = 0;
 
+let buildRotation = 0;
+
 const BASE_ZOOM = 1.48;
-const INDOOR_ZOOM = 1.70;
-const INDOOR_NIGHT_ZOOM = 1.94;
+const INDOOR_ZOOM = 2.12;
+const INDOOR_NIGHT_ZOOM = 2.42;
 const ANIMAL_VISION_RANGE = 345;
 
 const keys = {};
@@ -162,6 +164,7 @@ function createBasePlateRecord() {
   slots[16] = { id: 'leather', count: 8 };
   slots[17] = { id: 'wood_pick', count: 1 };
   slots[18] = { id: 'canteen_empty', count: 1 };
+  slots[19] = { id: 'hammer', count: 1 };
 
   return {
     id: BASEPLATE_ID,
@@ -1302,6 +1305,41 @@ function handleMobDeath(mob, idx) {
   }
 }
 
+function findFortifiableAtPoint(wx, wy, maxRange = 145) {
+  if (Math.hypot(wx - player.x, wy - player.y) > maxRange) return null;
+  const gx = Math.floor(wx / TILE_SIZE);
+  const gy = Math.floor(wy / TILE_SIZE);
+  for (const obj of world.objects) {
+    if ((obj.type === 'stone_wall' || obj.type === 'stone_door') && !obj.fortified && obj.gx === gx && obj.gy === gy) {
+      return obj;
+    }
+  }
+  return null;
+}
+
+function tryFortifyStoneStructure(wx, wy) {
+  const target = findFortifiableAtPoint(wx, wy, 145);
+  if (!target) return false;
+  if (countItem('wood') < 3) {
+    playSfx('denied');
+    addFloatingText(target.x, target.y - 24, '3 Bois requis', '#ff7675', true);
+    return true;
+  }
+  consumeItem('wood', 3);
+  const bonusHp = target.type === 'stone_wall' ? 110 : 95;
+  target.fortified = true;
+  target.maxHp += bonusHp;
+  target.hp += bonusHp;
+  target.shakeTimer = 0.2;
+  player.swingTimer = 0.18;
+  screenShake = Math.max(screenShake, 0.3);
+  playSfx('hammer');
+  addParticles(target.x, target.y, '#8b5a2b', 12);
+  addFloatingText(target.x, target.y - 24, `Fortifie ! (+${bonusHp} PV)`, '#72e69b');
+  saveCurrentSurvival();
+  return true;
+}
+
 function performAttack() {
   if (isDead || paused || invOpen || activeFurnace || activeChest || activeCorpse || player.attackCooldown > 0) return;
 
@@ -1320,6 +1358,14 @@ function performAttack() {
     spawnArrow('player', player.x, player.y, player.angle, held.power, 480);
     playSfx('bow');
     return;
+  }
+
+  if (held && held.toolType === 'hammer') {
+    const wm = screenToWorld(mouse.x, mouse.y);
+    if (tryFortifyStoneStructure(wm.x, wm.y)) {
+      player.attackCooldown = cd;
+      return;
+    }
   }
 
   player.attackCooldown = cd;
@@ -1489,7 +1535,7 @@ function getBuildPreview() {
     const tileFree = !world.objects.some(o => o.gx === gx && o.gy === gy);
     valid = valid && notOnPlayer && tileFree;
   }
-  return { gx, gy, cx, cy, key, itemId, layer: item.layer, placeType: item.placeType, color: item.color, valid };
+  return { gx, gy, cx, cy, key, itemId, layer: item.layer, placeType: item.placeType, color: item.color, rotation: buildRotation, valid };
 }
 
 function dismantleUnderMouse() {
@@ -1523,6 +1569,7 @@ function dismantleUnderMouse() {
     if (leftover.length > 0) world.corpses.push(createCorpse(cx, cy, leftover));
 
     addItem(obj.drop, obj.dropAmount);
+    if (obj.fortified) addItem('wood', 3);
     if (obj.type === 'bed' && player.spawnBedId === obj.id) {
       player.spawnBedId = null; player.spawnX = world.spawnX; player.spawnY = world.spawnY;
     }
@@ -1555,7 +1602,7 @@ function tryFillHeldCanteen(item) {
   const target = item.fillItem || 'canteen_full';
   consumeItem(item.id, 1, player.selectedSlot);
   addItem(target, 1);
-  playSfx('drink');
+  playSfx('fill');
   addParticles(player.x, player.y, '#4ba8f5', 10);
   addFloatingText(player.x, player.y - 24, 'Gourde remplie', '#74c0fc');
 }
@@ -1566,6 +1613,11 @@ function useSelectedItem(allowBedClick = false) {
   const itemId = player.heldItemId;
   const item = itemId ? ITEMS[itemId] : null;
   const nearWater = isNearWater(world, player.x, player.y);
+
+  if (item && item.toolType === 'hammer') {
+    const wm = screenToWorld(mouse.x, mouse.y);
+    if (tryFortifyStoneStructure(wm.x, wm.y)) return;
+  }
 
   if (allowBedClick && (!item || item.type !== 'placeable')) {
     const wm = screenToWorld(mouse.x, mouse.y);
@@ -1600,7 +1652,7 @@ function useSelectedItem(allowBedClick = false) {
     if (item.thirst) player.thirst = Math.min(player.maxThirst, player.thirst + item.thirst);
     player.hp = Math.min(player.maxHp, player.hp + item.heal);
     consumeItem(itemId, 1, player.selectedSlot);
-    playSfx('bush'); addFloatingText(player.x, player.y - 22, `+${item.hunger} Faim`, '#fab1a0');
+    playSfx('eat'); addFloatingText(player.x, player.y - 22, `+${item.hunger} Faim`, '#fab1a0');
     return;
   }
 
@@ -1618,7 +1670,7 @@ function useSelectedItem(allowBedClick = false) {
         const hp = item.hp || 100;
         world.roofs[preview.key] = { type: preview.placeType, hp, maxHp: hp };
       } else {
-        const newObj = makeObject(preview.placeType, preview.gx, preview.gy);
+        const newObj = makeObject(preview.placeType, preview.gx, preview.gy, preview.rotation || 0);
         if (newObj) world.objects.push(newObj);
       }
       consumeItem(itemId, 1, player.selectedSlot);
@@ -1804,7 +1856,9 @@ function update(dt, now) {
     const near = findNearestInteractable(world, player.x, player.y, 74);
     const nearWater = isNearWater(world, player.x, player.y);
 
-    if (hoverBed) { contextPrompt.textContent = 'Clic Droit : Definir le point de spawn sur ce lit'; contextPrompt.classList.remove('hidden'); }
+    const hoverFortify = (heldItem && heldItem.toolType === 'hammer') ? findFortifiableAtPoint(wm.x, wm.y, 145) : null;
+    if (hoverFortify) { contextPrompt.textContent = 'Clic Gauche / Droit : Fortifier avec du Bois (3 Bois)'; contextPrompt.classList.remove('hidden'); }
+    else if (hoverBed) { contextPrompt.textContent = 'Clic Droit : Definir le point de spawn sur ce lit'; contextPrompt.classList.remove('hidden'); }
     else if (near && near.kind === 'corpse') { contextPrompt.textContent = 'E : Fouiller le cadavre'; contextPrompt.classList.remove('hidden'); }
     else if (near && near.kind === 'chest') { contextPrompt.textContent = 'E : Ouvrir le Coffre'; contextPrompt.classList.remove('hidden'); }
     else if (near && near.kind === 'furnace') { contextPrompt.textContent = 'E : Ouvrir le Four'; contextPrompt.classList.remove('hidden'); }
@@ -1890,7 +1944,15 @@ function update(dt, now) {
     if (hit || p.life <= 0) world.projectiles.splice(i, 1);
   }
 
-  // ==================== IA ANIMAUX (FUITE REALISTE HORS CHAMP DE VISION) ====================
+  // ==================== IA ANIMAUX (TROUPEAUX SOUDES + FUITE REALISTE) ====================
+  const herdStats = new Map();
+  for (const a of world.animals) {
+    if (Math.hypot(a.x - player.x, a.y - player.y) > 1400) continue;
+    let h = herdStats.get(a.herdId);
+    if (!h) { h = { sumX: 0, sumY: 0, count: 0, leaderAngle: a.wanderAngle, members: [] }; herdStats.set(a.herdId, h); }
+    h.sumX += a.x; h.sumY += a.y; h.count++; h.members.push(a);
+  }
+
   for (let aIdx = world.animals.length - 1; aIdx >= 0; aIdx--) {
     const a = world.animals[aIdx];
     const distToPlayer = Math.hypot(a.x - player.x, a.y - player.y);
@@ -1909,25 +1971,72 @@ function update(dt, now) {
 
     if (a.stunTimer > 0) { a.stunTimer -= dt; continue; }
 
+    const herd = herdStats.get(a.herdId);
+    const centerX = herd && herd.count > 0 ? herd.sumX / herd.count : a.x;
+    const centerY = herd && herd.count > 0 ? herd.sumY / herd.count : a.y;
+    const distToHerd = Math.hypot(centerX - a.x, centerY - a.y);
+
+    let sepX = 0, sepY = 0;
+    if (herd && herd.count > 1) {
+      const minSep = a.radius * 2.15;
+      for (const other of herd.members) {
+        if (other === a) continue;
+        const d = Math.hypot(a.x - other.x, a.y - other.y);
+        if (d > 0.1 && d < minSep) {
+          sepX += ((a.x - other.x) / d) * (minSep - d) * 0.08;
+          sepY += ((a.y - other.y) / d) * (minSep - d) * 0.08;
+        }
+      }
+    }
+
     if (a.state === 'flee') {
-      // Continue de fuir tant que le joueur reste dans son champ de vision (distance + ligne de vue)
       const playerOutOfSight = distToPlayer > ANIMAL_VISION_RANGE || hasWallBetween(world, a.x, a.y, player.x, player.y);
       if (playerOutOfSight) {
         a.state = 'wander';
         a.wanderTimer = 1.8 + Math.random() * 2.2;
       } else {
-        const awayAng = Math.atan2(a.y - player.y, a.x - player.x);
+        let vx = Math.cos(Math.atan2(a.y - player.y, a.x - player.x)) + sepX;
+        let vy = Math.sin(Math.atan2(a.y - player.y, a.x - player.x)) + sepY;
+        if (herd && herd.count > 1 && distToHerd > 68) {
+          vx += ((centerX - a.x) / distToHerd) * 0.32;
+          vy += ((centerY - a.y) / distToHerd) * 0.32;
+        }
+        const awayAng = Math.atan2(vy, vx);
         a.angle = awayAng;
         moveMobSmart(a, awayAng, a.fleeSpeed * dt);
       }
     } else {
       a.wanderTimer -= dt;
-      if (a.wanderTimer <= 0) { a.wanderAngle = Math.random() * Math.PI * 2; a.wanderTimer = 2.0 + Math.random() * 3.5; }
-      const step = a.wanderSpeed * dt;
-      const nx = a.x + Math.cos(a.wanderAngle) * step;
-      const ny = a.y + Math.sin(a.wanderAngle) * step;
-      if (!isBlocked(world, nx, ny, a.radius)) { a.x = nx; a.y = ny; a.angle = a.wanderAngle; }
-      else { a.wanderAngle += Math.PI * 0.6; a.wanderTimer = 1.2; }
+      if (a.wanderTimer <= 0) {
+        const isLeader = herd && herd.members[0] === a;
+        if (isLeader || !herd) {
+          a.wanderAngle = Math.random() * Math.PI * 2;
+        } else {
+          a.wanderAngle = herd.leaderAngle + (Math.random() - 0.5) * 0.7;
+        }
+        a.wanderTimer = 2.2 + Math.random() * 3.0;
+      }
+
+      const maxSpread = a.animalType === 'sheep' ? 42 : 66;
+      let vx = Math.cos(a.wanderAngle) + sepX;
+      let vy = Math.sin(a.wanderAngle) + sepY;
+      if (herd && herd.count > 1 && distToHerd > maxSpread) {
+        const pull = Math.min(2.2, (distToHerd - maxSpread) / 28);
+        vx += ((centerX - a.x) / distToHerd) * pull;
+        vy += ((centerY - a.y) / distToHerd) * pull;
+      }
+
+      const moveAng = Math.atan2(vy, vx);
+      const speedMul = (herd && herd.count > 1 && distToHerd > maxSpread * 1.4) ? 1.55 : 1.0;
+      const step = a.wanderSpeed * speedMul * dt;
+      const nx = a.x + Math.cos(moveAng) * step;
+      const ny = a.y + Math.sin(moveAng) * step;
+      if (!isBlocked(world, nx, ny, a.radius)) {
+        a.x = nx; a.y = ny; a.angle = moveAng;
+      } else {
+        a.wanderAngle += Math.PI * 0.6;
+        a.wanderTimer = 1.1;
+      }
     }
   }
 
@@ -2195,6 +2304,14 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyE') { handleInteractKey(); return; }
   if (e.code === 'KeyC') { useSelectedItem(false); return; }
   if (e.code === 'KeyX') { dismantleUnderMouse(); return; }
+  if (e.code === 'KeyR' && !invOpen && !activeFurnace && !activeChest && !activeCorpse) {
+    const held = player.heldItemId ? ITEMS[player.heldItemId] : null;
+    if (held && held.type === 'placeable') {
+      buildRotation = (buildRotation + 1) % 4;
+      playSfx('place');
+    }
+    return;
+  }
 
   if (!invOpen && !activeFurnace && !activeChest && !activeCorpse && e.code.startsWith('Digit')) {
     const idx = parseInt(e.code.replace('Digit', ''), 10) - 1;
@@ -2275,7 +2392,8 @@ function loop(now) {
     isMenu: mode === 'menu',
     activeRoofKeys, roofAlpha,
     holdingRoof: player.heldItemId === 'wood_roof' || player.heldItemId === 'stone_roof',
-    interiorKeys, enclosedAlpha
+    interiorKeys, enclosedAlpha,
+    underRoof: Boolean(world.roofs[`${Math.floor(player.x / TILE_SIZE)},${Math.floor(player.y / TILE_SIZE)}`])
   });
   requestAnimationFrame(loop);
 }

@@ -1,4 +1,4 @@
-export const GAME_VERSION = '0.9';
+export const GAME_VERSION = '0.9.5';
 export const TILE_SIZE = 48;
 export const CHUNK_SIZE = 16;
 
@@ -44,6 +44,7 @@ export const ITEMS = {
   // Armes speciales
   club: { id: 'club', name: 'Gourdin', type: 'tool', toolType: 'club', sortGroup: 1, tier: 2, power: 10, stunDuration: 3.6, cooldown: 0.38, maxStack: 1, slashColor: 'rgba(255, 226, 130, 0.85)', color: '#7d502b', info: 'Faibles degats, mais met KO (etourdit) ennemis et animaux.' },
   bow: { id: 'bow', name: 'Arc', type: 'tool', toolType: 'bow', sortGroup: 1, tier: 2, power: 34, cooldown: 0.44, maxStack: 1, color: '#8f5d30', info: 'Tire des fleches a distance (Clic Gauche). Consomme des Fleches.' },
+  hammer: { id: 'hammer', name: 'Marteau', type: 'tool', toolType: 'hammer', sortGroup: 1, tier: 3, power: 18, cooldown: 0.36, maxStack: 1, slashColor: 'rgba(215, 200, 175, 0.8)', color: '#5c6670', info: 'Fortifie les Murs en Pierre (+110 PV) et Portes en Pierre (+95 PV) contre 3 Bois.' },
 
   // Survie, Lumiere & Gourdes
   torch: { id: 'torch', name: 'Torche', type: 'light', sortGroup: 2, maxStack: 16, color: '#f59833', info: 'Eclaire loin la nuit et enflamme les ennemis si vous les frappez.' },
@@ -90,6 +91,7 @@ export const RECIPES = [
   { output: 'stone_sword', amount: 1, station: 'workbench', category: 'tools', cost: { wood: 2, stone: 3 }, desc: 'Gros degats au corps a corps' },
   { output: 'bow', amount: 1, station: 'workbench', category: 'tools', cost: { flint: 5, stone: 3, wood: 4 }, desc: 'Arc de chasse puissant (tire des fleches a distance)' },
   { output: 'arrow', amount: 4, station: 'workbench', category: 'tools', cost: { wood: 2, stone: 1 }, desc: 'Lot de 4 fleches pour l Arc' },
+  { output: 'hammer', amount: 1, station: 'workbench', category: 'tools', cost: { flint: 4, stone: 6, coal: 3, wood: 4, leather: 3 }, desc: 'Fortifie Murs et Portes en Pierre avec du Bois (+110 / +95 PV)' },
 
   // Etabli - Survie & Stations
   { output: 'chest', amount: 1, station: 'workbench', category: 'build', cost: { wood: 6, stone: 2 }, desc: 'Coffre (E a cote) : 18 emplacements de stockage' },

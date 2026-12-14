@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CINDER v0.9 - Survie 2D</title>
+  <title>CINDER v0.9.5 - Survie 2D</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -25,7 +25,7 @@
         <button id="btn-settings" class="menu-btn">PARAMETRES</button>
         <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
       </div>
-      <div class="menu-version">v0.9 &mdash; Hearth &amp; Horizon Update</div>
+      <div class="menu-version">v0.9.5 &mdash; Fortification &amp; Polish Update</div>
     </div>
   </div>
 
@@ -80,6 +80,16 @@
         <button class="close-btn" data-close="changelog-modal">X</button>
       </div>
       <div class="modal-body changelog-content">
+        <div class="log-entry">
+          <div class="log-ver">v0.9.5 &mdash; Fortification &amp; Polish Update</div>
+          <ul>
+            <li>Nouvel outil — Marteau (Etabli : Silex, Pierre, Charbon, Bois, Cuir) : fortifie les Murs en Pierre (+110 PV) et Portes en Pierre (+95 PV) avec du bois et des renforts visuels en bois.</li>
+            <li>Rotation des constructions (touche R) : pivotez vos portes, lits, coffres, fours et structures par crans de 90 degres avant de les poser.</li>
+            <li>Zoom interieur renforce : entrer dans une maison zoome reellement sur l'interieur de jour comme de nuit (et encore plus fort la nuit), et les nuages ne passent plus dans les maisons ni la nuit.</li>
+            <li>Troupeaux soudes : les 5 vaches et les couples de moutons restent groupes ensemble en errance comme en fuite.</li>
+            <li>Audio realiste : nouveaux bruitages de croquement quand vous mangez, glouglou quand vous buvez et coup de marteau lors des fortifications.</li>
+          </ul>
+        </div>
         <div class="log-entry">
           <div class="log-ver">v0.9 &mdash; Hearth &amp; Horizon Update</div>
           <ul>
@@ -169,7 +179,7 @@
     <div id="context-prompt" class="hidden"></div>
 
     <div id="controls-hint">
-      ZQSD : Bouger &bull; Clic Gauche : Taper / Tirer &bull; Clic Droit / C : Poser / Utiliser &bull; E : Coffre / Four / Combineur / Porte / Eau &bull; X : Demonter &bull; Tab / I : Sac / Etabli
+      ZQSD : Bouger &bull; Clic Gauche : Taper / Tirer &bull; Clic Droit / C : Poser / Utiliser &bull; R : Tourner &bull; E : Coffre / Four / Combineur / Porte / Eau &bull; X : Demonter &bull; Tab / I : Sac / Etabli
     </div>
 
     <div id="hotbar"></div>

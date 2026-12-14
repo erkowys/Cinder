@@ -12,7 +12,7 @@ export function renderGame(ctx, canvas, state) {
   const {
     world, player, camera, timeOfDay, now, shake,
     preview, isMenu, activeRoofKeys, roofAlpha, holdingRoof,
-    interiorKeys, enclosedAlpha
+    interiorKeys, enclosedAlpha, underRoof
   } = state;
 
   ctx.fillStyle = '#143c57';
@@ -229,10 +229,12 @@ export function renderGame(ctx, canvas, state) {
 
   if (!isMenu && preview && preview.layer === 'roof') drawPreview(ctx, preview);
 
-  // 12. Ombres de nuages legeres le jour (immersion)
+  // 12. Ombres de nuages legeres le jour (uniquement dehors et jamais a l'interieur des maisons ni la nuit)
   const darkness = isMenu ? 0.34 : computeDarkness(timeOfDay);
-  if (darkness < 0.35 && enclosedAlpha < 0.5) {
-    const cloudAlpha = (1 - darkness / 0.35) * (1 - enclosedAlpha) * 0.085;
+  const showClouds = !underRoof && roofAlpha > 0.92 && darkness < 0.22 && enclosedAlpha < 0.05;
+  if (showClouds) {
+    const cloudAlpha = (1 - darkness / 0.22) * 0.085;
+    ctx.save();
     ctx.fillStyle = `rgba(12, 22, 32, ${cloudAlpha})`;
     const driftX = (now * 0.012) % 640;
     const baseCx = Math.floor((camera.x - driftX) / 640) * 640 + driftX;
@@ -245,6 +247,7 @@ export function renderGame(ctx, canvas, state) {
         ctx.fill();
       }
     }
+    ctx.restore();
   }
 
   // 13. Halos de lumiere chaude (Feux de camp, Torches en os, Fours allumes, Torche en main)
@@ -626,13 +629,27 @@ function drawCorpse(ctx, corpse, now) {
 
 function drawPreview(ctx, preview) {
   const px = preview.gx * TILE_SIZE; const py = preview.gy * TILE_SIZE;
+  const rot = (preview.rotation || 0) * (Math.PI / 2);
   ctx.save();
   ctx.fillStyle = preview.valid ? 'rgba(65, 210, 115, 0.28)' : 'rgba(230, 65, 65, 0.32)';
   ctx.strokeStyle = preview.valid ? '#4be381' : '#ff5e57'; ctx.lineWidth = 2;
   ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
   ctx.strokeRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
-  ctx.globalAlpha = 0.72;
-  ctx.translate(px + 8, py + 8);
+
+  ctx.translate(px + TILE_SIZE / 2, py + TILE_SIZE / 2);
+  ctx.rotate(rot);
+
+  // Petite fleche directionnelle pour voir le sens de rotation (touche R)
+  ctx.fillStyle = preview.valid ? '#b2f7c8' : '#ffb3b0';
+  ctx.beginPath();
+  ctx.moveTo(0, -TILE_SIZE / 2 + 3);
+  ctx.lineTo(5, -TILE_SIZE / 2 + 9);
+  ctx.lineTo(-5, -TILE_SIZE / 2 + 9);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.globalAlpha = 0.76;
+  ctx.translate(-16, -16);
   drawItemSprite(ctx, preview.itemId, 32);
   ctx.restore();
 }
@@ -699,6 +716,8 @@ function drawObject(ctx, obj, now, spawnBedId) {
   ctx.translate(obj.x + ox, obj.y);
 
   const wind = Math.sin(now * 0.0018 + obj.gx * 0.5 + obj.gy * 0.3) * 1.8;
+  ctx.save();
+  if (obj.rotation) ctx.rotate(obj.rotation * (Math.PI / 2));
 
   if (obj.type === 'tree') {
     ctx.fillStyle = 'rgba(0,0,0,0.28)';
@@ -774,20 +793,60 @@ function drawObject(ctx, obj, now, spawnBedId) {
     ctx.fillRect(-21, -21, 19, 4); ctx.fillRect(2, -21, 19, 4);
     ctx.fillRect(-21, 2, 11, 4); ctx.fillRect(-6, 2, 27, 4);
     ctx.strokeStyle = '#1f2326'; ctx.lineWidth = 2; ctx.strokeRect(-24, -24, 48, 48);
+
+    if (obj.fortified) {
+      // Renforts en bois cloues sur le mur en pierre (Marteau)
+      ctx.fillStyle = '#6e431e'; ctx.strokeStyle = '#291608'; ctx.lineWidth = 1.4;
+      // Poutres horizontales haut/bas
+      ctx.fillRect(-24, -23, 48, 6); ctx.strokeRect(-24, -23, 48, 6);
+      ctx.fillRect(-24, 17, 48, 6); ctx.strokeRect(-24, 17, 48, 6);
+      // Traverse diagonale en bois
+      ctx.save();
+      ctx.beginPath(); ctx.rect(-23, -17, 46, 34); ctx.clip();
+      ctx.fillStyle = '#855226';
+      ctx.rotate(0.62);
+      ctx.fillRect(-28, -4, 56, 8); ctx.strokeRect(-28, -4, 56, 8);
+      ctx.restore();
+      // Clous metalliques aux 4 coins
+      ctx.fillStyle = '#cfd8e3';
+      for (const [nx, ny] of [[-19, -20], [19, -20], [-19, 20], [19, 20]]) {
+        ctx.fillRect(nx - 1.5, ny - 1.5, 3, 3);
+      }
+    }
   } else if (obj.type === 'wood_door' || obj.type === 'stone_door') {
     const isStone = obj.type === 'stone_door';
     ctx.fillStyle = isStone ? '#454c52' : '#4a2d13';
     ctx.fillRect(-24, -24, 7, 48); ctx.fillRect(17, -24, 7, 48);
+    if (obj.fortified && isStone) {
+      // Montants de porte renforces de bois
+      ctx.fillStyle = '#73461f'; ctx.strokeStyle = '#291608'; ctx.lineWidth = 1.2;
+      ctx.fillRect(-23, -22, 5, 44); ctx.strokeRect(-23, -22, 5, 44);
+      ctx.fillRect(18, -22, 5, 44); ctx.strokeRect(18, -22, 5, 44);
+    }
     if (obj.open) {
       ctx.fillStyle = isStone ? '#76808a' : '#855327';
       ctx.strokeStyle = isStone ? '#1f2326' : '#291608'; ctx.lineWidth = 1.6;
       ctx.fillRect(-18, -22, 8, 34); ctx.strokeRect(-18, -22, 8, 34);
+      if (obj.fortified && isStone) {
+        ctx.fillStyle = '#804f24';
+        ctx.fillRect(-17, -18, 6, 5); ctx.fillRect(-17, -4, 6, 5);
+      }
       ctx.fillStyle = isStone ? '#dce5ed' : '#f2c15a'; ctx.fillRect(-13, 4, 3, 3);
     } else {
       ctx.fillStyle = isStone ? '#6d7780' : '#7a4b22';
       ctx.strokeStyle = isStone ? '#1f2326' : '#291608'; ctx.lineWidth = 1.8;
       ctx.fillRect(-17, -8, 34, 16); ctx.strokeRect(-17, -8, 34, 16);
-      ctx.fillStyle = isStone ? '#2d3338' : '#3a4045'; ctx.fillRect(-15, -3, 30, 6);
+      if (obj.fortified && isStone) {
+        // Traverses en bois cloutee sur la porte en pierre
+        ctx.fillStyle = '#7d4c23'; ctx.strokeStyle = '#291608'; ctx.lineWidth = 1.2;
+        ctx.fillRect(-16, -7, 32, 4.5); ctx.strokeRect(-16, -7, 32, 4.5);
+        ctx.fillRect(-16, 2.5, 32, 4.5); ctx.strokeRect(-16, 2.5, 32, 4.5);
+        ctx.fillStyle = '#cfd8e3';
+        ctx.fillRect(-12, -5.5, 2.2, 2.2); ctx.fillRect(10, -5.5, 2.2, 2.2);
+        ctx.fillRect(-12, 3.8, 2.2, 2.2); ctx.fillRect(10, 3.8, 2.2, 2.2);
+      } else {
+        ctx.fillStyle = isStone ? '#2d3338' : '#3a4045'; ctx.fillRect(-15, -3, 30, 6);
+      }
       ctx.fillStyle = isStone ? '#dce5ed' : '#f2c15a';
       ctx.beginPath(); ctx.arc(9, 0, 3, 0, Math.PI * 2); ctx.fill();
     }
@@ -882,6 +941,8 @@ function drawObject(ctx, obj, now, spawnBedId) {
     ctx.quadraticCurveTo(-4.5, -19, sway * 0.6, -24);
     ctx.fill();
   }
+
+  ctx.restore();
 
   if (obj.hp < obj.maxHp) {
     const barY = obj.type === 'big_tree' ? -46 : -30;

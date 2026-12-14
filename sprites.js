@@ -123,6 +123,28 @@ export function drawItemSprite(ctx, itemId, size = 32) {
       break;
     }
 
+    case 'hammer': {
+      // Gros marteau de fortification (bois + cuir + tete pierre/silex/charbon)
+      ctx.rotate(-0.68);
+      // Manche bois
+      ctx.fillStyle = '#734521'; ctx.strokeStyle = '#291508'; ctx.lineWidth = 1.5;
+      roundRect(ctx, -13, -2.4, 21, 4.8, 1.5); ctx.fill(); ctx.stroke();
+      // Poignee cuir
+      ctx.fillStyle = '#9e5324';
+      ctx.fillRect(-11, -2.7, 6.5, 5.4);
+      // Tete massive de marteau en pierre sombre & charbon
+      ctx.fillStyle = '#535c63'; ctx.strokeStyle = '#181c20'; ctx.lineWidth = 1.6;
+      roundRect(ctx, 4, -10, 9.5, 20, 2.2); ctx.fill(); ctx.stroke();
+      // Face d'impact en silex
+      ctx.fillStyle = '#8b98a3';
+      ctx.fillRect(5.2, -9, 7, 3.2);
+      ctx.fillRect(5.2, 5.8, 7, 3.2);
+      // Cerclage sombre central
+      ctx.fillStyle = '#262b30';
+      ctx.fillRect(4.5, -2.4, 8.5, 4.8);
+      break;
+    }
+
     case 'club': {
       ctx.rotate(-0.68);
       ctx.fillStyle = '#6e411f'; ctx.strokeStyle = '#261408'; ctx.lineWidth = 1.5;

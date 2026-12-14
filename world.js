@@ -373,6 +373,7 @@ export function createBasePlateWorld() {
   chest.items[5] = { id: 'flint', count: 24 };
   chest.items[6] = { id: 'bone', count: 20 };
   chest.items[7] = { id: 'arrow', count: 48 };
+  chest.items[8] = { id: 'hammer', count: 1 };
   world.objects.push(chest);
 
   const bed = makeObject('bed', 3, -3);
@@ -433,7 +434,7 @@ export function migrateLegacyTilesToChunks(savedWorld) {
   return { ...savedWorld, profileIndex: savedWorld.profileIndex ?? 0, chunks, animals: savedWorld.animals || [] };
 }
 
-export function makeObject(type, gx, gy) {
+export function makeObject(type, gx, gy, rotation = 0) {
   const x = gx * TILE_SIZE + TILE_SIZE / 2;
   const y = gy * TILE_SIZE + TILE_SIZE / 2;
 
@@ -442,24 +443,24 @@ export function makeObject(type, gx, gy) {
   if (type === 'rock') return { id: nextObjId++, type, gx, gy, x, y, hp: 75, maxHp: 75, radius: 18, solid: true, drop: 'stone', dropAmount: 3, shakeTimer: 0 };
   if (type === 'coal_rock') return { id: nextObjId++, type, gx, gy, x, y, hp: 90, maxHp: 90, radius: 18, solid: true, drop: 'coal', dropAmount: 2, shakeTimer: 0 };
   if (type === 'bush') return { id: nextObjId++, type, gx, gy, x, y, hp: 25, maxHp: 25, radius: 14, solid: false, drop: 'berry', dropAmount: 2, shakeTimer: 0 };
-  if (type === 'wood_wall') return { id: nextObjId++, type, gx, gy, x, y, hp: 110, maxHp: 110, radius: 22, solid: true, drop: 'wood_wall', dropAmount: 1, shakeTimer: 0 };
-  if (type === 'stone_wall') return { id: nextObjId++, type, gx, gy, x, y, hp: 330, maxHp: 330, radius: 22, solid: true, drop: 'stone_wall', dropAmount: 1, shakeTimer: 0 };
-  if (type === 'wood_door') return { id: nextObjId++, type, gx, gy, x, y, hp: 95, maxHp: 95, radius: 20, solid: true, open: false, drop: 'wood_door', dropAmount: 1, shakeTimer: 0 };
-  if (type === 'stone_door') return { id: nextObjId++, type, gx, gy, x, y, hp: 285, maxHp: 285, radius: 20, solid: true, open: false, drop: 'stone_door', dropAmount: 1, shakeTimer: 0 };
-  if (type === 'workbench') return { id: nextObjId++, type, gx, gy, x, y, hp: 85, maxHp: 85, radius: 20, solid: true, drop: 'workbench', dropAmount: 1, shakeTimer: 0 };
-  if (type === 'combiner') return { id: nextObjId++, type, gx, gy, x, y, hp: 90, maxHp: 90, radius: 20, solid: true, drop: 'combiner', dropAmount: 1, shakeTimer: 0 };
-  if (type === 'chest') return { id: nextObjId++, type, gx, gy, x, y, hp: 95, maxHp: 95, radius: 19, solid: true, items: Array(18).fill(null), drop: 'chest', dropAmount: 1, shakeTimer: 0 };
+  if (type === 'wood_wall') return { id: nextObjId++, type, gx, gy, x, y, hp: 110, maxHp: 110, radius: 22, solid: true, rotation, drop: 'wood_wall', dropAmount: 1, shakeTimer: 0 };
+  if (type === 'stone_wall') return { id: nextObjId++, type, gx, gy, x, y, hp: 330, maxHp: 330, radius: 22, solid: true, rotation, fortified: false, drop: 'stone_wall', dropAmount: 1, shakeTimer: 0 };
+  if (type === 'wood_door') return { id: nextObjId++, type, gx, gy, x, y, hp: 95, maxHp: 95, radius: 20, solid: true, open: false, rotation, drop: 'wood_door', dropAmount: 1, shakeTimer: 0 };
+  if (type === 'stone_door') return { id: nextObjId++, type, gx, gy, x, y, hp: 285, maxHp: 285, radius: 20, solid: true, open: false, rotation, fortified: false, drop: 'stone_door', dropAmount: 1, shakeTimer: 0 };
+  if (type === 'workbench') return { id: nextObjId++, type, gx, gy, x, y, hp: 85, maxHp: 85, radius: 20, solid: true, rotation, drop: 'workbench', dropAmount: 1, shakeTimer: 0 };
+  if (type === 'combiner') return { id: nextObjId++, type, gx, gy, x, y, hp: 90, maxHp: 90, radius: 20, solid: true, rotation, drop: 'combiner', dropAmount: 1, shakeTimer: 0 };
+  if (type === 'chest') return { id: nextObjId++, type, gx, gy, x, y, hp: 95, maxHp: 95, radius: 19, solid: true, rotation, items: Array(18).fill(null), drop: 'chest', dropAmount: 1, shakeTimer: 0 };
   if (type === 'furnace') {
     return {
-      id: nextObjId++, type, gx, gy, x, y, hp: 120, maxHp: 120, radius: 20, solid: true,
+      id: nextObjId++, type, gx, gy, x, y, hp: 120, maxHp: 120, radius: 20, solid: true, rotation,
       input: null, fuel: null, output: null,
       burnRemaining: 0, burnMax: 0, cookProgress: 0,
       drop: 'furnace', dropAmount: 1, shakeTimer: 0
     };
   }
-  if (type === 'bed') return { id: nextObjId++, type, gx, gy, x, y, hp: 70, maxHp: 70, radius: 16, solid: false, drop: 'bed', dropAmount: 1, shakeTimer: 0 };
-  if (type === 'campfire') return { id: nextObjId++, type, gx, gy, x, y, hp: 50, maxHp: 50, radius: 14, solid: false, drop: 'campfire', dropAmount: 1, shakeTimer: 0 };
-  if (type === 'bone_torch') return { id: nextObjId++, type, gx, gy, x, y, hp: 40, maxHp: 40, radius: 10, solid: false, drop: 'bone_torch', dropAmount: 1, shakeTimer: 0 };
+  if (type === 'bed') return { id: nextObjId++, type, gx, gy, x, y, hp: 70, maxHp: 70, radius: 16, solid: false, rotation, drop: 'bed', dropAmount: 1, shakeTimer: 0 };
+  if (type === 'campfire') return { id: nextObjId++, type, gx, gy, x, y, hp: 50, maxHp: 50, radius: 14, solid: false, rotation, drop: 'campfire', dropAmount: 1, shakeTimer: 0 };
+  if (type === 'bone_torch') return { id: nextObjId++, type, gx, gy, x, y, hp: 40, maxHp: 40, radius: 10, solid: false, rotation, drop: 'bone_torch', dropAmount: 1, shakeTimer: 0 };
   return null;
 }
 
