@@ -281,9 +281,9 @@ export function getArmorDefense() {
 
 export function updateArmorHud() {
   const defPct = Math.round(getArmorDefense() * 100);
-  if (dom.hudArmor && dom.hudArmorVal) {
+  if (dom.hudArmor) {
     dom.hudArmor.classList.toggle('hidden', defPct <= 0);
-    dom.hudArmorVal.textContent = `-${defPct}%`;
+    dom.hudArmor.title = `Protection d'armure : -${defPct}% degats`;
   }
   if (dom.invArmorSummary) {
     dom.invArmorSummary.textContent = `(Protection : -${defPct}% degats)`;

@@ -931,7 +931,9 @@ function tryShovelDig(wx, wy, shovelItem) {
   const requiredHits = shovelItem.digHits || 4;
   if (!hole || hole.filled) {
     const buriedItem = hole?.item || null;
-    hole = { gx, gy, hits: 0, maxHits: requiredHits, open: false, filled: false, item: buriedItem };
+    const vr = Math.random();
+    const variant = vr < 0.34 ? 'deep' : (vr < 0.67 ? 'stony' : 'normal');
+    hole = { gx, gy, hits: 0, maxHits: requiredHits, open: false, filled: false, variant, item: buriedItem };
     state.world.holes[key] = hole;
   }
   hole.maxHits = Math.min(hole.maxHits || requiredHits, requiredHits);

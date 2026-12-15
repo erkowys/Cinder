@@ -86,9 +86,35 @@ function getTileCache() {
     }
   });
 
+  const makeBirch = (seed) => makeOffscreen(S, S, (c) => {
+    const rnd = prng(seed);
+    c.fillStyle = '#6db550';
+    c.fillRect(0, 0, S, S);
+    for (let i = 0; i < 12; i++) {
+      c.fillStyle = rnd() < 0.52 ? 'rgba(154, 214, 102, 0.24)' : 'rgba(72, 138, 52, 0.22)';
+      c.beginPath();
+      c.ellipse(rnd() * S, rnd() * S, 6 + rnd() * 9, 4 + rnd() * 7, rnd() * Math.PI, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.lineWidth = 1.1;
+    for (let i = 0; i < 16; i++) {
+      const bx = 3 + rnd() * (S - 6);
+      const by = 5 + rnd() * (S - 7);
+      c.strokeStyle = rnd() < 0.5 ? 'rgba(54, 112, 38, 0.36)' : 'rgba(182, 232, 120, 0.42)';
+      c.beginPath(); c.moveTo(bx, by); c.lineTo(bx + (rnd() - 0.5) * 3.5, by - 3 - rnd() * 3.5); c.stroke();
+    }
+    for (let i = 0; i < 6; i++) {
+      c.fillStyle = rnd() < 0.55 ? 'rgba(235, 222, 140, 0.58)' : 'rgba(242, 236, 216, 0.48)';
+      c.beginPath();
+      c.ellipse(rnd() * S, rnd() * S, 2.3, 1.2, rnd() * Math.PI, 0, Math.PI * 2);
+      c.fill();
+    }
+  });
+
   TILE_CACHE = {
     grass: [makeGrass(101, false), makeGrass(202, false), makeGrass(303, false), makeGrass(404, false)],
     forest: [makeGrass(505, true), makeGrass(606, true), makeGrass(707, true), makeGrass(808, true)],
+    birch: [makeBirch(1313), makeBirch(1414), makeBirch(1515), makeBirch(1616)],
     sand: [makeSand(909), makeSand(1010), makeSand(1111), makeSand(1212)]
   };
   return TILE_CACHE;
@@ -226,8 +252,17 @@ export function renderGame(ctx, canvas, state) {
           ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
         }
       } else if (t === 4) {
-        ctx.fillStyle = ((x + y) & 1) === 0 ? '#74b552' : '#6bab4b';
-        ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+        if (graphicsUltra) {
+          ctx.drawImage(tileCache.birch[hIdx & 3], px, py);
+          ctx.fillStyle = 'rgba(83, 142, 66, 0.24)';
+          if (getTileAtGrid(world, x, y - 1) === 2) ctx.fillRect(px, py, TILE_SIZE, 6);
+          if (getTileAtGrid(world, x, y + 1) === 2) ctx.fillRect(px, py + TILE_SIZE - 6, TILE_SIZE, 6);
+          if (getTileAtGrid(world, x - 1, y) === 2) ctx.fillRect(px, py, 6, TILE_SIZE);
+          if (getTileAtGrid(world, x + 1, y) === 2) ctx.fillRect(px + TILE_SIZE - 6, py, 6, TILE_SIZE);
+        } else {
+          ctx.fillStyle = ((x + y) & 1) === 0 ? '#74b552' : '#6bab4b';
+          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+        }
       } else {
         if (graphicsUltra) {
           ctx.drawImage(tileCache.forest[hIdx & 3], px, py);
@@ -306,12 +341,35 @@ export function renderGame(ctx, canvas, state) {
       if (hx < camera.x - halfW - 40 || hx > camera.x + halfW + 40 || hy < camera.y - halfH - 40 || hy > camera.y + halfH + 40) continue;
 
       if (h.open) {
-        ctx.fillStyle = '#4a321e';
-        ctx.beginPath(); ctx.ellipse(hx, hy, 20, 15, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#1c120a';
-        ctx.beginPath(); ctx.ellipse(hx, hy + 1, 16, 11.5, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#6e4c2e'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.ellipse(hx, hy, 19.5, 14.5, 0, 0, Math.PI * 2); ctx.stroke();
+        const variant = h.variant || (['normal', 'stony', 'deep'][tileHash(h.gx, h.gy) % 3]);
+        if (variant === 'deep') {
+          ctx.fillStyle = '#472f1b';
+          ctx.beginPath(); ctx.ellipse(hx, hy, 21.5, 16, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#291a0e';
+          ctx.beginPath(); ctx.ellipse(hx, hy + 1, 17.5, 12.5, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#090604';
+          ctx.beginPath(); ctx.ellipse(hx, hy + 2.5, 12.5, 8.8, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#69472a'; ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.ellipse(hx, hy, 21, 15.5, 0, 0, Math.PI * 2); ctx.stroke();
+        } else if (variant === 'stony') {
+          ctx.fillStyle = '#523b26';
+          ctx.beginPath(); ctx.ellipse(hx, hy, 20.5, 15.2, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#211811';
+          ctx.beginPath(); ctx.ellipse(hx, hy + 1, 15.5, 11.2, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#6b5540'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.ellipse(hx, hy, 20, 14.8, 0, 0, Math.PI * 2); ctx.stroke();
+          for (const [rx, ry, rr] of [[-15, -7, 3.8], [14, -8, 3.4], [-13, 9, 3.2], [15, 7, 4.0], [2, -13, 3.0]]) {
+            ctx.fillStyle = '#808b94'; ctx.strokeStyle = '#2d3338'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.arc(hx + rx, hy + ry, rr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          }
+        } else {
+          ctx.fillStyle = '#4a321e';
+          ctx.beginPath(); ctx.ellipse(hx, hy, 20, 15, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#1c120a';
+          ctx.beginPath(); ctx.ellipse(hx, hy + 1, 16, 11.5, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#6e4c2e'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.ellipse(hx, hy, 19.5, 14.5, 0, 0, Math.PI * 2); ctx.stroke();
+        }
         if (h.item && ITEMS[h.item.id]) {
           ctx.save();
           ctx.translate(hx - 9, hy - 9);
@@ -1576,15 +1634,42 @@ function drawPlayer(ctx, player, now, world) {
   }
   ctx.restore();
 
-  ctx.fillStyle = player.hurtTimer > 0 ? '#e74c3c' : '#355c7d';
-  ctx.strokeStyle = '#182b3b'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.ellipse(0, 0, 13, 15, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  const hasHelm = Boolean(player.armor?.helmet);
+  const hasChest = Boolean(player.armor?.chestplate);
+  const hasLegs = Boolean(player.armor?.leggings);
+
+  if (hasLegs) {
+    ctx.fillStyle = '#75411c'; ctx.strokeStyle = '#241206'; ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.ellipse(-4, -9, 6.5, 4.2, 0.25, 0, Math.PI * 2);
+    ctx.ellipse(-4, 9, 6.5, 4.2, -0.25, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+  }
+
+  ctx.fillStyle = player.hurtTimer > 0 ? '#e74c3c' : (hasChest ? '#854b22' : '#355c7d');
+  ctx.strokeStyle = hasChest ? '#291408' : '#182b3b'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(0, 0, 13.5, 15.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+  if (hasChest) {
+    ctx.fillStyle = '#a36130'; ctx.strokeStyle = '#291408'; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.ellipse(0, -13, 6.5, 4.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0, 13, 6.5, 4.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#d49a62'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(-8, -9); ctx.lineTo(8, 9); ctx.stroke();
+  }
 
   ctx.fillStyle = '#f0be97'; ctx.strokeStyle = '#3d2515'; ctx.lineWidth = 1.6;
   ctx.beginPath(); ctx.arc(2, 0, 8.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-  ctx.fillStyle = '#3d2618';
-  ctx.beginPath(); ctx.arc(0, 0, 8.5, Math.PI * 0.55, Math.PI * 1.45); ctx.fill();
+  if (hasHelm) {
+    ctx.fillStyle = '#8c5228'; ctx.strokeStyle = '#241206'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(1, 0, 9.6, Math.PI * 0.42, Math.PI * 1.58); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#d49a62'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(1, 0, 6.5, Math.PI * 0.55, Math.PI * 1.45); ctx.stroke();
+  } else {
+    ctx.fillStyle = '#3d2618';
+    ctx.beginPath(); ctx.arc(0, 0, 8.5, Math.PI * 0.55, Math.PI * 1.45); ctx.fill();
+  }
   ctx.restore();
 
   if (player.trappedHoleKey) {

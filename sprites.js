@@ -74,57 +74,69 @@ export function drawItemSprite(ctx, itemId, size = 32, slotData = null) {
       const isBirch = itemId.endsWith('_birch');
       const isFlint = itemId.startsWith('flint_');
       const isWood = itemId.startsWith('wood_');
-      ctx.save(); ctx.rotate(-Math.PI / 4);
-      ctx.fillStyle = isBirch ? '#ede7db' : '#7a4d24';
-      ctx.strokeStyle = '#261508'; ctx.lineWidth = 1.4;
-      ctx.fillRect(-1.8, -4, 3.6, 17); ctx.strokeRect(-1.8, -4, 3.6, 17);
+      ctx.rotate(-0.68);
+      ctx.fillStyle = isBirch ? '#ede7db' : '#7d502b';
+      ctx.strokeStyle = '#2b190b'; ctx.lineWidth = 1.4;
+      roundRect(ctx, -13, -1.9, 17, 3.8, 1.4); ctx.fill(); ctx.stroke();
       if (isBirch) {
         ctx.fillStyle = '#332f2a';
-        ctx.fillRect(-1.6, 1, 2.4, 1.3); ctx.fillRect(-0.8, 6, 2.4, 1.3); ctx.fillRect(-1.6, 10, 2.2, 1.3);
+        ctx.fillRect(-10, -1.6, 1.6, 2.3); ctx.fillRect(-5, -0.7, 1.6, 2.3); ctx.fillRect(-1, -1.5, 1.6, 2.2);
       }
-      ctx.fillStyle = isWood ? '#b3814f' : (isFlint ? '#485460' : '#9aa7b0');
-      ctx.strokeStyle = '#1d2226'; ctx.lineWidth = 1.5;
+      ctx.fillStyle = isWood ? '#b57f48' : (isFlint ? '#3c4752' : '#95a3ad');
+      ctx.strokeStyle = isWood ? '#4a2e13' : '#1b2024'; ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(-5.5, -4); ctx.lineTo(5.5, -4); ctx.lineTo(4.5, -11); ctx.quadraticCurveTo(0, -14.5, -4.5, -11);
+      ctx.moveTo(3, -5.5); ctx.lineTo(10, -4.5); ctx.quadraticCurveTo(14.5, 0, 10, 4.5); ctx.lineTo(3, 5.5);
       ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.restore();
+      ctx.strokeStyle = isWood ? '#e0b37d' : '#dfe8f0'; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(9.5, -3.2); ctx.quadraticCurveTo(12.8, 0, 9.5, 3.2); ctx.stroke();
       break;
     }
 
     case 'stone_axe_birch': {
-      ctx.save(); ctx.rotate(-Math.PI / 4);
-      ctx.fillStyle = '#ede7db'; ctx.strokeStyle = '#261508'; ctx.lineWidth = 1.4;
-      ctx.fillRect(-2, -10, 4, 22); ctx.strokeRect(-2, -10, 4, 22);
+      ctx.rotate(-0.65);
+      ctx.fillStyle = '#ede7db'; ctx.strokeStyle = '#2b241c'; ctx.lineWidth = 1.5;
+      roundRect(ctx, -13, -2, 23, 4.2, 1.5); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#332f2a';
-      ctx.fillRect(-1.8, -1, 2.6, 1.4); ctx.fillRect(-0.8, 4, 2.6, 1.4); ctx.fillRect(-1.8, 8.5, 2.4, 1.4);
-      ctx.fillStyle = '#9aa7b0'; ctx.strokeStyle = '#21272b'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(-1, -11); ctx.lineTo(10, -13); ctx.quadraticCurveTo(13, -6, 9, -1); ctx.lineTo(-1, -3); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.restore();
+      ctx.fillRect(-9.5, -1.7, 1.8, 2.5); ctx.fillRect(-4.5, -0.6, 1.8, 2.5); ctx.fillRect(0, -1.6, 1.6, 2.3);
+      ctx.fillStyle = '#95a3ad'; ctx.strokeStyle = '#2b3136';
+      ctx.beginPath();
+      ctx.moveTo(4, -2); ctx.lineTo(11, -9); ctx.quadraticCurveTo(14.5, -1, 10, 7); ctx.lineTo(3, 2);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#e6eef5'; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.moveTo(10.5, -7.5); ctx.quadraticCurveTo(13.2, -1, 9.5, 5.5); ctx.stroke();
+      ctx.fillStyle = '#c97a36'; ctx.fillRect(3, -2.5, 3, 5.2);
       break;
     }
 
     case 'stone_pick_birch': {
-      ctx.save(); ctx.rotate(-Math.PI / 4);
-      ctx.fillStyle = '#ede7db'; ctx.strokeStyle = '#261508'; ctx.lineWidth = 1.4;
-      ctx.fillRect(-2, -9, 4, 21); ctx.strokeRect(-2, -9, 4, 21);
+      ctx.rotate(-0.65);
+      ctx.fillStyle = '#ede7db'; ctx.strokeStyle = '#2b241c'; ctx.lineWidth = 1.5;
+      roundRect(ctx, -13, -2, 22, 4, 1.5); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#332f2a';
-      ctx.fillRect(-1.8, -1, 2.6, 1.4); ctx.fillRect(-0.8, 4, 2.6, 1.4); ctx.fillRect(-1.8, 8.5, 2.4, 1.4);
-      ctx.fillStyle = '#9aa7b0'; ctx.strokeStyle = '#21272b'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(-12, -7); ctx.quadraticCurveTo(0, -14, 12, -7); ctx.lineTo(10, -4); ctx.quadraticCurveTo(0, -9.5, -10, -4); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.restore();
+      ctx.fillRect(-9.5, -1.6, 1.8, 2.4); ctx.fillRect(-4.5, -0.6, 1.8, 2.4); ctx.fillRect(0.2, -1.5, 1.6, 2.2);
+      ctx.fillStyle = '#8f9ba3'; ctx.strokeStyle = '#262b2e'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(5, -12.5); ctx.quadraticCurveTo(12.5, 0, 5, 12.5);
+      ctx.lineTo(2, 10); ctx.quadraticCurveTo(7.5, 0, 2, -10);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#c97a36'; ctx.fillRect(4.5, -2.5, 3.2, 5);
       break;
     }
 
     case 'stone_sword_birch': {
-      ctx.save(); ctx.rotate(-Math.PI / 4);
-      ctx.fillStyle = '#ede7db'; ctx.strokeStyle = '#261508'; ctx.lineWidth = 1.3;
-      ctx.fillRect(-2, 4, 4, 9); ctx.strokeRect(-2, 4, 4, 9);
+      ctx.rotate(-0.7);
+      ctx.fillStyle = '#ede7db'; ctx.strokeStyle = '#2b241c'; ctx.lineWidth = 1.4;
+      ctx.fillRect(-13, -2, 7, 4); ctx.strokeRect(-13, -2, 7, 4);
       ctx.fillStyle = '#332f2a';
-      ctx.fillRect(-1.8, 6.5, 2.5, 1.3); ctx.fillRect(-0.7, 9.8, 2.4, 1.3);
-      ctx.fillStyle = '#6b4728'; ctx.fillRect(-6, 2.5, 12, 3); ctx.strokeRect(-6, 2.5, 12, 3);
-      ctx.fillStyle = '#b4c2cc'; ctx.strokeStyle = '#20262b'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(-3.2, 2.5); ctx.lineTo(-2.6, -11); ctx.lineTo(0, -14.5); ctx.lineTo(2.6, -11); ctx.lineTo(3.2, 2.5); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.restore();
+      ctx.fillRect(-11, -1.6, 1.5, 2.2); ctx.fillRect(-8.2, -0.5, 1.5, 2.2);
+      ctx.fillStyle = '#b88844';
+      ctx.fillRect(-6, -6.5, 3.2, 13); ctx.strokeRect(-6, -6.5, 3.2, 13);
+      ctx.fillStyle = '#b4c0c9'; ctx.strokeStyle = '#2c3338';
+      ctx.beginPath();
+      ctx.moveTo(-2.8, -3.5); ctx.lineTo(9.5, -2.6); ctx.lineTo(14, 0); ctx.lineTo(9.5, 2.6); ctx.lineTo(-2.8, 3.5);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#edf4fa'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(-1, 0); ctx.lineTo(11, 0); ctx.stroke();
       break;
     }
 
@@ -1037,75 +1049,133 @@ export function drawArmorPaperdoll(canvas, armor = {}) {
   ctx.clearRect(0, 0, w, h);
 
   ctx.save();
-  ctx.translate(w / 2, h / 2 + 8);
+  ctx.translate(w / 2, h / 2 + 12);
+  const s = Math.min(w / 145, h / 195);
+  ctx.scale(s, s);
 
-  // Socle ombre
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-  ctx.beginPath(); ctx.ellipse(0, 56, 30, 8, 0, 0, Math.PI * 2); ctx.fill();
+  const glow = ctx.createRadialGradient(0, -10, 8, 0, -10, 74);
+  glow.addColorStop(0, 'rgba(92, 145, 194, 0.16)');
+  glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath(); ctx.arc(0, -10, 74, 0, Math.PI * 2); ctx.fill();
+
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+  ctx.beginPath(); ctx.ellipse(0, 78, 38, 10, 0, 0, Math.PI * 2); ctx.fill();
 
   const hasHelmet = Boolean(armor?.helmet);
   const hasChest = Boolean(armor?.chestplate);
   const hasLegs = Boolean(armor?.leggings);
 
-  // Jambes (pantalon de base ou Jambieres en Cuir)
-  ctx.fillStyle = hasLegs ? '#7d4620' : '#3a4a5e';
-  ctx.strokeStyle = '#1c120b'; ctx.lineWidth = 2;
-  roundRect(ctx, -14, 16, 12, 38, 4); ctx.fill(); ctx.stroke();
-  roundRect(ctx, 2, 16, 12, 38, 4); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#5c361a'; ctx.strokeStyle = '#241206'; ctx.lineWidth = 2;
+  roundRect(ctx, -27, -26, 54, 42, 7); ctx.fill(); ctx.stroke();
+
+  const legGrad = ctx.createLinearGradient(-18, 22, 18, 72);
   if (hasLegs) {
-    ctx.fillStyle = '#c98e57';
-    ctx.fillRect(-14, 16, 28, 5);
-    ctx.strokeStyle = '#c98e57'; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.moveTo(-8, 25); ctx.lineTo(-8, 48); ctx.moveTo(8, 25); ctx.lineTo(8, 48); ctx.stroke();
+    legGrad.addColorStop(0, '#965729');
+    legGrad.addColorStop(1, '#5e3214');
+  } else {
+    legGrad.addColorStop(0, '#303b4a');
+    legGrad.addColorStop(1, '#1f2733');
+  }
+  ctx.fillStyle = legGrad;
+  ctx.strokeStyle = '#140e0a'; ctx.lineWidth = 2.2;
+  roundRect(ctx, -17, 22, 15, 48, 5); ctx.fill(); ctx.stroke();
+  roundRect(ctx, 2, 22, 15, 48, 5); ctx.fill(); ctx.stroke();
+
+  if (hasLegs) {
+    ctx.fillStyle = '#c98e57'; ctx.fillRect(-17, 22, 34, 6);
+    ctx.fillStyle = '#ffd166'; ctx.fillRect(-4, 23, 8, 4);
+    ctx.fillStyle = '#733e19'; ctx.strokeStyle = '#2b1608'; ctx.lineWidth = 1.4;
+    roundRect(ctx, -16, 42, 13, 10, 3); ctx.fill(); ctx.stroke();
+    roundRect(ctx, 3, 42, 13, 10, 3); ctx.fill(); ctx.stroke();
   }
 
-  // Bottes de base
-  ctx.fillStyle = '#3b2414'; ctx.strokeStyle = '#180e08'; ctx.lineWidth = 1.6;
-  roundRect(ctx, -15, 48, 13, 8, 3); ctx.fill(); ctx.stroke();
-  roundRect(ctx, 2, 48, 13, 8, 3); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#402614'; ctx.strokeStyle = '#170d06'; ctx.lineWidth = 2;
+  roundRect(ctx, -19, 64, 17, 13, 4); ctx.fill(); ctx.stroke();
+  roundRect(ctx, 2, 64, 17, 13, 4); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#5c381f';
+  ctx.fillRect(-17, 66, 13, 3); ctx.fillRect(4, 66, 13, 3);
 
-  // Bras
-  ctx.fillStyle = hasChest ? '#854b22' : '#4a6b48';
-  ctx.strokeStyle = '#1c120b'; ctx.lineWidth = 1.8;
-  roundRect(ctx, -27, -22, 11, 34, 4); ctx.fill(); ctx.stroke();
-  roundRect(ctx, 16, -22, 11, 34, 4); ctx.fill(); ctx.stroke();
-  // Mains
+  ctx.strokeStyle = '#182430'; ctx.lineWidth = 2;
+  ctx.fillStyle = '#e8b389';
+  roundRect(ctx, -33, -4, 12, 28, 5); ctx.fill(); ctx.stroke();
+  roundRect(ctx, 21, -4, 12, 28, 5); ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#f0be97';
-  ctx.beginPath(); ctx.arc(-21.5, 13, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.arc(21.5, 13, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(-27, 25, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(27, 25, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = hasChest ? '#8c5025' : '#355c7d';
+  roundRect(ctx, -34, -27, 14, 24, 6); ctx.fill(); ctx.stroke();
+  roundRect(ctx, 20, -27, 14, 24, 6); ctx.fill(); ctx.stroke();
 
-  // Torse (tunique ou Plastron en Cuir)
-  ctx.fillStyle = hasChest ? '#8c5025' : '#4f734d';
-  ctx.strokeStyle = '#1c120b'; ctx.lineWidth = 2;
-  roundRect(ctx, -16, -24, 32, 42, 5); ctx.fill(); ctx.stroke();
+  const shirtGrad = ctx.createLinearGradient(-20, -30, 20, 26);
+  shirtGrad.addColorStop(0, '#46769e');
+  shirtGrad.addColorStop(0.55, '#355c7d');
+  shirtGrad.addColorStop(1, '#233f57');
+  ctx.fillStyle = shirtGrad;
+  ctx.strokeStyle = '#152533'; ctx.lineWidth = 2.2;
+  roundRect(ctx, -20, -29, 40, 54, 7); ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = '#e8b389';
+  ctx.beginPath(); ctx.arc(0, -29, 9, 0, Math.PI); ctx.fill();
+  ctx.strokeStyle = '#6b4223'; ctx.lineWidth = 3.2;
+  ctx.beginPath(); ctx.moveTo(-13, -27); ctx.lineTo(-13, 18); ctx.moveTo(13, -27); ctx.lineTo(13, 18); ctx.stroke();
+
   if (hasChest) {
-    ctx.strokeStyle = '#d49a62'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(-14, -4); ctx.lineTo(14, -4); ctx.moveTo(0, -22); ctx.lineTo(0, 16); ctx.stroke();
-    ctx.fillStyle = '#e6c28b';
-    ctx.fillRect(-3, -7, 6, 6);
+    const chestGrad = ctx.createLinearGradient(-21, -29, 21, 22);
+    chestGrad.addColorStop(0, '#9c5c2c');
+    chestGrad.addColorStop(0.5, '#7f461e');
+    chestGrad.addColorStop(1, '#5c3012');
+    ctx.fillStyle = chestGrad;
+    ctx.strokeStyle = '#241206'; ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-21, -28); ctx.lineTo(-9, -29); ctx.lineTo(0, -19); ctx.lineTo(9, -29); ctx.lineTo(21, -28);
+    ctx.lineTo(22, 22); ctx.lineTo(-22, 22); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#d49a62'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(-19, -2); ctx.lineTo(19, -2); ctx.moveTo(0, -18); ctx.lineTo(0, 20); ctx.stroke();
+    ctx.fillStyle = '#ffd166'; ctx.strokeStyle = '#3b2408'; ctx.lineWidth = 1.2;
+    ctx.fillRect(-4, -6, 8, 8); ctx.strokeRect(-4, -6, 8, 8);
   }
 
-  // Tete
-  ctx.fillStyle = '#f0be97'; ctx.strokeStyle = '#331d10'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(0, -40, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  // Yeux
-  ctx.fillStyle = '#241810';
-  ctx.beginPath(); ctx.arc(-5, -39, 1.8, 0, Math.PI * 2); ctx.arc(5, -39, 1.8, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#dda47a';
+  ctx.fillRect(-5, -38, 10, 11);
+
+  const faceGrad = ctx.createRadialGradient(-4, -56, 3, 0, -52, 20);
+  faceGrad.addColorStop(0, '#fad1b0');
+  faceGrad.addColorStop(1, '#dfa47a');
+  ctx.fillStyle = faceGrad;
+  ctx.strokeStyle = '#3b2213'; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.arc(0, -52, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.ellipse(-6.5, -51, 3.2, 2.3, 0, 0, Math.PI * 2); ctx.ellipse(6.5, -51, 3.2, 2.3, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#1f1610';
+  ctx.beginPath(); ctx.arc(-6, -51, 1.7, 0, Math.PI * 2); ctx.arc(6, -51, 1.7, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#4a2c18'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(-10, -56); ctx.lineTo(-3.5, -55.5); ctx.moveTo(3.5, -55.5); ctx.lineTo(10, -56); ctx.stroke();
+  ctx.strokeStyle = '#9c6348'; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.arc(0, -44, 4, 0.15, Math.PI - 0.15); ctx.stroke();
 
   if (hasHelmet) {
-    // Casque en Cuir
-    ctx.fillStyle = '#8c5228'; ctx.strokeStyle = '#241206'; ctx.lineWidth = 2;
+    const helmGrad = ctx.createLinearGradient(-19, -72, 19, -46);
+    helmGrad.addColorStop(0, '#a36030');
+    helmGrad.addColorStop(1, '#633414');
+    ctx.fillStyle = helmGrad;
+    ctx.strokeStyle = '#241206'; ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.arc(0, -42, 15.5, Math.PI, 0);
-    ctx.lineTo(15.5, -34); ctx.lineTo(10, -34); ctx.lineTo(10, -42);
-    ctx.lineTo(-10, -42); ctx.lineTo(-10, -34); ctx.lineTo(-15.5, -34);
+    ctx.arc(0, -54, 20, Math.PI, 0);
+    ctx.lineTo(20, -44); ctx.lineTo(13, -44); ctx.lineTo(13, -55);
+    ctx.lineTo(-13, -55); ctx.lineTo(-13, -44); ctx.lineTo(-20, -44);
     ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = '#d49a62'; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.arc(0, -42, 11.5, Math.PI + 0.3, -0.3); ctx.stroke();
+    ctx.strokeStyle = '#d99e66'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, -54, 15.5, Math.PI + 0.28, -0.28); ctx.stroke();
   } else {
-    // Cheveux
-    ctx.fillStyle = '#3d2618';
-    ctx.beginPath(); ctx.arc(0, -43, 13.5, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#3d2618'; ctx.strokeStyle = '#1f120a'; ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(0, -55, 18.5, Math.PI * 0.96, Math.PI * 2.04);
+    ctx.quadraticCurveTo(8, -61, 0, -58);
+    ctx.quadraticCurveTo(-9, -62, -18, -53);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
   }
 
   ctx.restore();

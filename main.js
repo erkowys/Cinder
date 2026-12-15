@@ -27,7 +27,7 @@ import {
   handleImportFile, updatePauseExportStatus, exportCurrentSurvivalFromGame, exportFullBackup,
   initMenuPreviewWorld, returnToMenu, resetCurrentSurvival, respawnInWorld
 } from './saves.js';
-import { sortBackpack, applyPlayerDamage, updateArmorHud } from './inventory.js';
+import { sortBackpack, applyPlayerDamage, updateArmorHud, getArmorDefense } from './inventory.js';
 import { refreshInventoryUI, closeInventory, toggleSmartInventory } from './crafting.js';
 import { updateTutorialUI, updateDynamicKeyLabels } from './tutorial.js';
 import {
@@ -80,6 +80,18 @@ function updateSettingsUI() {
     dom.settingAutoExportBtn.textContent = state.autoExportOnMenu ? 'ACTIVE' : 'COUPE';
     dom.settingAutoExportBtn.classList.toggle('secondary', !state.autoExportOnMenu);
   }
+  if (dom.settingMobileBtn) {
+    dom.settingMobileBtn.textContent = state.mobileControlsMode === 'on' ? 'TOUJOURS' : state.mobileControlsMode === 'off' ? 'DESACTIVE' : 'AUTO';
+  }
+  updateMobileControlsVisibility();
+}
+
+function updateMobileControlsVisibility() {
+  if (!dom.mobileControls) return;
+  const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+  const enabled = state.mobileControlsMode === 'on' || (state.mobileControlsMode === 'auto' && isTouchDevice);
+  const uiBusy = state.mode !== 'playing' || state.paused || state.isDead || state.invOpen || Boolean(state.activeFurnace) || Boolean(state.activePurifier) || Boolean(state.activeChest) || Boolean(state.activeCorpse) || state.bestiaryOpen;
+  dom.mobileControls.classList.toggle('hidden', !enabled || uiBusy);
 }
 
 // Enregistrer les callbacks partages pour eviter tout import circulaire
@@ -132,11 +144,12 @@ function update(dt, now) {
   drawDayNightClock(dom.clockCanvas, state.timeOfDay);
 
   updateTutorialUI(false);
+  updateMobileControlsVisibility();
 
   const uiBusy = state.invOpen || Boolean(state.activeFurnace) || Boolean(state.activePurifier) || Boolean(state.activeChest) || Boolean(state.activeCorpse) || state.bestiaryOpen;
 
   if (!uiBusy) {
-    let dx = state.gpMoveX, dy = state.gpMoveY;
+    let dx = state.gpMoveX + state.touchMoveX, dy = state.gpMoveY + state.touchMoveY;
     if (keys[state.keybinds.up.code] || (!isArrowBoundElsewhere('ArrowUp') && keys['ArrowUp'])) dy -= 1;
     if (keys[state.keybinds.down.code] || (!isArrowBoundElsewhere('ArrowDown') && keys['ArrowDown'])) dy += 1;
     if (keys[state.keybinds.left.code] || (!isArrowBoundElsewhere('ArrowLeft') && keys['ArrowLeft'])) dx -= 1;
@@ -231,7 +244,7 @@ function update(dt, now) {
       }
     }
 
-    if (mouse.down || state.gpAttackDown) performAttack();
+    if (mouse.down || state.gpAttackDown || state.touchAttackDown) performAttack();
   } else {
     state.lockedTarget = null;
     mouse.rightDown = false;
@@ -940,6 +953,38 @@ document.getElementById('tut-skip-btn').onclick = () => {
 document.getElementById('inv-toggle').onclick = toggleSmartInventory;
 document.getElementById('inv-close').onclick = closeInventory;
 document.getElementById('sort-bag-btn').onclick = sortBackpack;
+
+const toggleInvRightView = () => {
+  state.invRightView = state.invRightView === 'craft' ? 'armor' : 'craft';
+  playSfx('place');
+  refreshInventoryUI();
+};
+if (dom.invRightPrev) dom.invRightPrev.onclick = toggleInvRightView;
+if (dom.invRightNext) dom.invRightNext.onclick = toggleInvRightView;
+
+if (dom.hudArmor) {
+  const showArmorTooltip = e => {
+    const pct = Math.round(getArmorDefense() * 100);
+    const pieces = [];
+    if (state.player?.armor?.helmet) pieces.push('Casque (-10%)');
+    if (state.player?.armor?.chestplate) pieces.push('Plastron (-20%)');
+    if (state.player?.armor?.leggings) pieces.push('Jambieres (-15%)');
+    dom.tooltipEl.innerHTML = `<div class="tt-title">Protection d'Armure</div><div class="tt-stat">Reduction des degats : -${pct}%</div><div class="tt-note">${pieces.length ? pieces.join(' &bull; ') : 'Aucune piece equipee'}</div>`;
+    dom.tooltipEl.classList.remove('hidden');
+    dom.tooltipEl.style.left = `${e.clientX + 14}px`;
+    dom.tooltipEl.style.top = `${e.clientY + 14}px`;
+  };
+  dom.hudArmor.addEventListener('mouseenter', showArmorTooltip);
+  dom.hudArmor.addEventListener('mousemove', showArmorTooltip);
+  dom.hudArmor.addEventListener('mouseleave', hideTooltip);
+}
+
+if (dom.settingMobileBtn) {
+  dom.settingMobileBtn.onclick = () => {
+    state.mobileControlsMode = state.mobileControlsMode === 'auto' ? 'on' : state.mobileControlsMode === 'on' ? 'off' : 'auto';
+    updateSettingsUI();
+  };
+}
 
 document.getElementById('furnace-close').onclick = closeFurnaceModal;
 document.getElementById('purifier-close').onclick = closePurifierModal;

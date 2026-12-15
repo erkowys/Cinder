@@ -2,8 +2,8 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CINDER v0.12.1 - Survie 2D</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CINDER v0.12.2 - Survie 2D</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -26,7 +26,7 @@
         <button id="btn-settings" class="menu-btn">PARAMETRES</button>
         <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
       </div>
-      <div class="menu-version">v0.12.1 &mdash; Relics &amp; UI Polish Patch</div>
+      <div class="menu-version">v0.12.2 &mdash; Armor Visuals, Birch Ultra &amp; Mobile Update</div>
     </div>
   </div>
 
@@ -86,6 +86,13 @@
         </div>
         <div class="setting-row">
           <div>
+            <strong>Controles Tactiles (Mobile)</strong>
+            <span>Stick virtuel et boutons d action sur ecran tactile</span>
+          </div>
+          <button id="setting-mobile-btn" class="hud-btn secondary">AUTO</button>
+        </div>
+        <div class="setting-row">
+          <div>
             <strong>Rappel de sauvegarde (.json)</strong>
             <span>Rappelle discretement d exporter votre partie toutes les 15 min ou tous les 2 jours</span>
           </div>
@@ -110,6 +117,18 @@
         <button class="close-btn" data-close="changelog-modal">X</button>
       </div>
       <div class="modal-body changelog-content">
+        <div class="log-entry">
+          <div class="log-ver">v0.12.2 &mdash; Armor Visuals, Birch Ultra &amp; Mobile Update</div>
+          <ul>
+            <li>Correctif outils en main : les pelles et outils renforces au bouleau sont desormais tenus bien droits.</li>
+            <li>Armure visible en jeu : le Casque, le Plastron et les Jambieres en cuir apparaissent directement sur votre personnage en jeu quand vous les equipez.</li>
+            <li>HUD Armure epure : affiche uniquement le logo bouclier, et precise le % exact de protection au survol de la souris.</li>
+            <li>Inventaire refait : switch par fleches (&lsaquo; &rsaquo;) en haut entre Craft et Equipement, avec apercu realiste de votre personnage en T-shirt bleu et ses 3 slots d'armure.</li>
+            <li>3 variantes visuelles de trous : trou normal, trou pierreux et trou profond (meme mecanique).</li>
+            <li>Biome Bouleau en mode Ultra : nouvelle texture organique detaillee (herbe claire, taches de lumiere et feuilles de bouleau au sol).</li>
+            <li>Compatibilite Mobile complete : stick virtuel 360&deg;, visee tactile et boutons d'action (detection automatique + option dans Parametres).</li>
+          </ul>
+        </div>
         <div class="log-entry">
           <div class="log-ver">v0.12.1 &mdash; Relics &amp; UI Polish Patch</div>
           <ul>
@@ -337,10 +356,8 @@
         </div>
       </div>
 
-      <div class="armor-hud-row hidden" id="hud-armor" title="Protection d armure">
-        <canvas class="vital-icon" data-icon="armor" width="18" height="18"></canvas>
-        <span class="armor-hud-lbl">ARMURE</span>
-        <span class="armor-hud-val" id="hud-armor-val">0%</span>
+      <div class="armor-hud-icon-only hidden" id="hud-armor">
+        <canvas class="vital-icon" data-icon="armor" width="22" height="22"></canvas>
       </div>
 
       <div class="oxygen-row hidden" id="stat-oxygen" title="Oxygene">
@@ -386,6 +403,27 @@
 
     <div id="hotbar"></div>
 
+    <!-- CONTROLES TACTILES MOBILES (STICK + BOUTONS) -->
+    <div id="mobile-controls" class="hidden">
+      <div id="mobile-joy-base">
+        <div id="mobile-joy-knob"></div>
+      </div>
+      <div id="mobile-actions-cluster">
+        <div class="mobile-util-row">
+          <button id="mob-btn-eat" class="mob-btn small">MANGER</button>
+          <button id="mob-btn-drink" class="mob-btn small">BOIRE</button>
+          <button id="mob-btn-map" class="mob-btn small">CARTE</button>
+          <button id="mob-btn-lock" class="mob-btn small">LOCK</button>
+        </div>
+        <div class="mobile-main-row">
+          <button id="mob-btn-rotate" class="mob-btn sec">R</button>
+          <button id="mob-btn-interact" class="mob-btn act">E</button>
+          <button id="mob-btn-use" class="mob-btn sec">POSER</button>
+          <button id="mob-btn-attack" class="mob-btn atk">TAPER</button>
+        </div>
+      </div>
+    </div>
+
     <!-- INVENTAIRE, ETABLI & COMBINEUR -->
     <div id="inventory-overlay" class="modal-overlay hidden">
       <div id="inventory-window">
@@ -400,41 +438,53 @@
           <div class="inv-left">
             <div class="section-label">SAC A DOS <span class="hint-inline">(Clic : deplacer &bull; Shift+Clic : transfert)</span></div>
             <div id="bag-grid" class="inv-grid"></div>
-            <div class="section-label" style="margin-top: 14px;">BARRE RAPIDE (1 - 6)</div>
+            <div class="section-label" style="margin-top: 16px;">BARRE RAPIDE (1 - 6)</div>
             <div id="inv-hotbar-grid" class="inv-grid"></div>
-            <div class="section-label" style="margin-top: 14px;">EQUIPEMENT &amp; ARMURE <span class="hint-inline" id="inv-armor-summary">(Protection : 0%)</span></div>
-            <div id="armor-panel" class="armor-panel-mc">
-              <div class="armor-slots-vertical">
-                <div class="armor-slot-row-item">
-                  <div id="armor-slot-helmet" class="slot armor-slot" title="Casque"></div>
-                  <span class="armor-slot-lbl">CASQUE</span>
-                </div>
-                <div class="armor-slot-row-item">
-                  <div id="armor-slot-chestplate" class="slot armor-slot" title="Plastron"></div>
-                  <span class="armor-slot-lbl">PLASTRON</span>
-                </div>
-                <div class="armor-slot-row-item">
-                  <div id="armor-slot-leggings" class="slot armor-slot" title="Jambieres"></div>
-                  <span class="armor-slot-lbl">JAMBIERES</span>
-                </div>
-              </div>
-              <div class="armor-paperdoll-box">
-                <canvas id="armor-paperdoll" width="110" height="156"></canvas>
-              </div>
-            </div>
           </div>
 
           <div class="inv-right">
-            <div class="craft-top-bar">
-              <div class="section-label" id="craft-section-title" style="margin-bottom: 8px;">CRAFT RAPIDE</div>
-              <div id="craft-tabs" class="craft-tabs">
-                <button class="craft-tab active" data-cat="all">Tout</button>
-                <button class="craft-tab" data-cat="tools">Outils &amp; Armes</button>
-                <button class="craft-tab" data-cat="build">Constructions</button>
-                <button class="craft-tab" data-cat="survival">Survie</button>
-              </div>
+            <div class="inv-right-switcher" id="inv-right-switcher">
+              <button id="inv-right-prev" class="switch-arrow-btn" title="Precedent">&lsaquo;</button>
+              <span id="inv-right-mode-label" class="switch-mode-label">CRAFT RAPIDE</span>
+              <button id="inv-right-next" class="switch-arrow-btn" title="Suivant">&rsaquo;</button>
             </div>
-            <div id="craft-list"></div>
+
+            <div id="inv-craft-pane">
+              <div class="craft-top-bar">
+                <div class="section-label" id="craft-section-title" style="margin-bottom: 8px;">CRAFT RAPIDE</div>
+                <div id="craft-tabs" class="craft-tabs">
+                  <button class="craft-tab active" data-cat="all">Tout</button>
+                  <button class="craft-tab" data-cat="tools">Outils &amp; Armes</button>
+                  <button class="craft-tab" data-cat="build">Constructions</button>
+                  <button class="craft-tab" data-cat="survival">Survie</button>
+                </div>
+              </div>
+              <div id="craft-list"></div>
+            </div>
+
+            <div id="inv-armor-pane" class="hidden">
+              <div class="section-label" style="margin-bottom: 10px;">EQUIPEMENT &amp; ARMURE <span class="hint-inline" id="inv-armor-summary">(Protection : 0%)</span></div>
+              <div class="armor-panel-full">
+                <div class="armor-slots-vertical">
+                  <div class="armor-slot-row-item">
+                    <div id="armor-slot-helmet" class="slot armor-slot" title="Casque"></div>
+                    <span class="armor-slot-lbl">CASQUE</span>
+                  </div>
+                  <div class="armor-slot-row-item">
+                    <div id="armor-slot-chestplate" class="slot armor-slot" title="Plastron"></div>
+                    <span class="armor-slot-lbl">PLASTRON</span>
+                  </div>
+                  <div class="armor-slot-row-item">
+                    <div id="armor-slot-leggings" class="slot armor-slot" title="Jambieres"></div>
+                    <span class="armor-slot-lbl">JAMBIERES</span>
+                  </div>
+                </div>
+                <div class="armor-paperdoll-large">
+                  <canvas id="armor-paperdoll" width="164" height="218"></canvas>
+                </div>
+              </div>
+              <div class="armor-tip-hint">Cliquez sur une piece d'armure dans votre sac (ou Shift+Clic) pour l'equiper.</div>
+            </div>
           </div>
         </div>
       </div>

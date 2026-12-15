@@ -9,7 +9,7 @@ import { countItem, addItem, consumeItem, buildSlotElement, renderSlotContent, e
 export function openInventory(station = 'hand') {
   if (state.paused || state.isDead) return;
   closeAllModals();
-  state.invOpen = true; state.invStation = station; state.craftCategory = 'all'; mouse.down = false;
+  state.invOpen = true; state.invStation = station; state.craftCategory = 'all'; state.invRightView = 'craft'; mouse.down = false;
 
   document.querySelectorAll('.craft-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.cat === 'all'));
 
@@ -47,6 +47,15 @@ export function refreshInventoryUI() {
 
   dom.invHotbarGrid.innerHTML = '';
   for (let i = 0; i < 6; i++) dom.invHotbarGrid.appendChild(buildSlotElement(i, false));
+
+  const showArmor = state.invRightView === 'armor';
+  if (dom.invCraftPane) dom.invCraftPane.classList.toggle('hidden', showArmor);
+  if (dom.invArmorPane) dom.invArmorPane.classList.toggle('hidden', !showArmor);
+  if (dom.invRightModeLabel) {
+    dom.invRightModeLabel.textContent = showArmor
+      ? 'EQUIPEMENT & ARMURE'
+      : (state.invStation === 'combiner' ? 'COMBINEUR' : state.invStation === 'workbench' ? 'ETABLI' : 'CRAFT RAPIDE');
+  }
 
   ensurePlayerArmor();
   for (const [aKey, el] of [
