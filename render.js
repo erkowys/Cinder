@@ -458,7 +458,7 @@ export function renderGame(ctx, canvas, state) {
           drawItemSprite(ctx, h.item.id, 18, h.item);
           ctx.restore();
         }
-      } else if (h.filled) {
+      } else if (h.filled && h.item) {
         ctx.fillStyle = 'rgba(94, 62, 34, 0.72)';
         ctx.beginPath(); ctx.ellipse(hx, hy, 15, 11, 0, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = 'rgba(130, 88, 50, 0.6)';

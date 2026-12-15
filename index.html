@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>CINDER v0.12.9.2 - Survie 2D</title>
+  <title>CINDER v0.12.9.3 - Survie 2D</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -26,7 +26,7 @@
         <button id="btn-settings" class="menu-btn">PARAMETRES</button>
         <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
       </div>
-      <div class="menu-version">v0.12.9.2 &mdash; Item Drop, Quick Chest Transfer &amp; Hole Persistence</div>
+      <div class="menu-version">v0.12.9.3 &mdash; Hole Memory &amp; Tile-by-Tile AI Pathfinding Fix</div>
     </div>
   </div>
 
@@ -117,6 +117,13 @@
         <button class="close-btn" data-close="changelog-modal">X</button>
       </div>
       <div class="modal-body changelog-content">
+        <div class="log-entry">
+          <div class="log-ver">v0.12.9.3 &mdash; Hole Memory &amp; Tile-by-Tile AI Pathfinding Fix</div>
+          <ul>
+            <li>Correctif definitif des trous (Terre &amp; Sable) : reboucher un trou vide ne supprime plus sa memoire ; recreuser sur la meme case redonne toujours exactement la meme variante (profond, caillouteux/coquillages ou normal) a l'infini, sans jamais faire reapparaitre de recompenses naturelles.</li>
+            <li>Refonte de l'IA "Remise en question" avec vrai Pathfinding case par case (BFS) : les Zombies et Squelettes bloques sur un mur tracent un chemin case par case pour contourner l'obstacle et trouver votre entree ou votre porte ; les Vaches, Moutons et Cochons tracent un chemin case par case vers la case atteignable la plus eloignee de vous en contournant murs, arbres et rochers.</li>
+          </ul>
+        </div>
         <div class="log-entry">
           <div class="log-ver">v0.12.9.2 &mdash; Item Drop, Quick Chest Transfer &amp; Hole Persistence</div>
           <ul>

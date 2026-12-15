@@ -1354,3 +1354,104 @@ export function spawnMobAroundPlayer(world, player) {
   }
   return null;
 }
+
+// ==================== PATHFINDING CASE PAR CASE (REMISE EN QUESTION IA) ====================
+export function computeChaseOrBreachPath(world, startX, startY, targetX, targetY, maxRadius = 18) {
+  const direct = computePathToPoint(world, startX, startY, targetX, targetY, maxRadius);
+  if (direct && direct.length > 0) return direct;
+
+  const sgx = Math.floor(startX / TILE_SIZE);
+  const sgy = Math.floor(startY / TILE_SIZE);
+  const grid = getObjectGrid(world);
+  let bestTarget = null;
+  let bestScore = Infinity;
+
+  for (let gy = sgy - maxRadius; gy <= sgy + maxRadius; gy++) {
+    for (let gx = sgx - maxRadius; gx <= sgx + maxRadius; gx++) {
+      const bucket = grid.get(`${gx},${gy}`);
+      if (!bucket) continue;
+      for (const obj of bucket) {
+        if (!isWallOrClosedDoor(obj) || !obj.solid) continue;
+        const isDoor = obj.type === 'wood_door' || obj.type === 'stone_door';
+        const dPlayer = Math.hypot(obj.x - targetX, obj.y - targetY);
+        const dMob = Math.hypot(obj.x - startX, obj.y - startY);
+        const score = dPlayer + dMob * 0.45 - (isDoor ? 260 : 0);
+        if (score < bestScore) {
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const adjX = (gx + dx) * TILE_SIZE + TILE_SIZE / 2;
+            const adjY = (gy + dy) * TILE_SIZE + TILE_SIZE / 2;
+            if (!isBlocked(world, adjX, adjY, 13, true)) {
+              const pathToAdj = computePathToPoint(world, startX, startY, adjX, adjY, maxRadius);
+              if (pathToAdj && pathToAdj.length > 0) {
+                bestScore = score;
+                bestTarget = pathToAdj;
+                break;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  return bestTarget;
+}
+
+export function computeFleePathTileByTile(world, startX, startY, avoidX, avoidY, maxRadius = 11) {
+  const sgx = Math.floor(startX / TILE_SIZE);
+  const sgy = Math.floor(startY / TILE_SIZE);
+  const grid = getObjectGrid(world);
+  const startKey = `${sgx},${sgy}`;
+  const queue = [[sgx, sgy, 0]];
+  const cameFrom = new Map();
+  const visited = new Set([startKey]);
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+
+  let bestKey = startKey;
+  let bestScore = Math.hypot(startX - avoidX, startY - avoidY);
+
+  let qIdx = 0;
+  while (qIdx < queue.length && qIdx < 320) {
+    const [cx, cy, depth] = queue[qIdx++];
+    if (depth >= maxRadius) continue;
+
+    for (const [dx, dy] of dirs) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      const nKey = `${nx},${ny}`;
+      if (visited.has(nKey)) continue;
+      if (Math.abs(nx - sgx) > maxRadius || Math.abs(ny - sgy) > maxRadius) continue;
+
+      if (getTileAtGrid(world, nx, ny) === 0) continue;
+      const bucket = grid.get(nKey);
+      if (bucket && bucket.some(o => o.solid)) continue;
+      if (dx !== 0 && dy !== 0) {
+        const b1 = grid.get(`${cx + dx},${cy}`);
+        const b2 = grid.get(`${cx},${cy + dy}`);
+        if ((b1 && b1.some(o => o.solid)) || (b2 && b2.some(o => o.solid))) continue;
+      }
+
+      visited.add(nKey);
+      cameFrom.set(nKey, `${cx},${cy}`);
+      queue.push([nx, ny, depth + 1]);
+
+      const wx = nx * TILE_SIZE + TILE_SIZE / 2;
+      const wy = ny * TILE_SIZE + TILE_SIZE / 2;
+      const distFromPlayer = Math.hypot(wx - avoidX, wy - avoidY);
+      if (distFromPlayer > bestScore) {
+        bestScore = distFromPlayer;
+        bestKey = nKey;
+      }
+    }
+  }
+
+  if (bestKey === startKey) return null;
+  const path = [];
+  let cur = bestKey;
+  while (cur && cur !== startKey) {
+    const [px, py] = cur.split(',').map(Number);
+    path.push({ x: px * TILE_SIZE + TILE_SIZE / 2, y: py * TILE_SIZE + TILE_SIZE / 2 });
+    cur = cameFrom.get(cur);
+  }
+  path.reverse();
+  return path;
+}

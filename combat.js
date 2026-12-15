@@ -1090,13 +1090,13 @@ function tryShovelRefill(wx, wy) {
 
   const cx = gx * TILE_SIZE + TILE_SIZE / 2;
   const cy = gy * TILE_SIZE + TILE_SIZE / 2;
+  hole.open = false;
+  hole.filled = true;
+  hole.hits = 0;
+  hole.looted = true;
   if (hole.item) {
-    hole.open = false;
-    hole.filled = true;
-    hole.hits = 0;
     addFloatingText(cx, cy - 22, 'Item enterre !', '#f5c378');
   } else {
-    delete state.world.holes[key];
     addFloatingText(cx, cy - 22, 'Trou rebouche', '#c9a682', true);
   }
   if (state.player.trappedHoleKey === key) {

@@ -658,8 +658,8 @@ function update(dt, now) {
             vy += toCenterY * 0.28;
           }
         }
-        const isRethinking = tickEntityRethink(a, dt, false, true);
-        const desiredAng = isRethinking ? a.rethinkAngle : Math.atan2(vy, vx);
+        const fleeWp = tickEntityRethink(a, dt, 'flee', state.player.x, state.player.y, true);
+        const desiredAng = fleeWp ? Math.atan2(fleeWp.y - a.y, fleeWp.x - a.x) : Math.atan2(vy, vx);
         moveAnimalFlee(a, desiredAng, a.fleeSpeed * getWaterSpeedMultiplier(state.world, a.x, a.y) * dt);
       }
     } else {
@@ -683,8 +683,8 @@ function update(dt, now) {
         vy += ((centerY - a.y) / distToHerd) * pull;
       }
 
-      const isRethinking = tickEntityRethink(a, dt, false, true);
-      const moveAng = isRethinking ? a.rethinkAngle : Math.atan2(vy, vx);
+      const wanderWp = tickEntityRethink(a, dt, 'flee', a.x - Math.cos(a.wanderAngle) * 120, a.y - Math.sin(a.wanderAngle) * 120, false);
+      const moveAng = wanderWp ? Math.atan2(wanderWp.y - a.y, wanderWp.x - a.x) : Math.atan2(vy, vx);
       const speedMul = (herd && herd.count > 1 && distToHerd > maxSpread * 1.4) ? 1.55 : 1.0;
       const step = a.wanderSpeed * speedMul * getWaterSpeedMultiplier(state.world, a.x, a.y) * dt;
       const nx = a.x + Math.cos(moveAng) * step;
@@ -782,11 +782,12 @@ function update(dt, now) {
       } else { mob.loseAggroTimer = 0; }
     }
 
-    const mobTryingMove = mob.aiState === 'chase' || mob.aiState === 'wander' || mob.aiState === 'recruit';
-    if (tickEntityRethink(mob, dt, true, mobTryingMove)) {
-      const rSpeed = mob.aiState === 'wander' ? (mob.wanderSpeed || 40) : mob.speed;
-      moveMobSmart(mob, mob.rethinkAngle, rSpeed * dt);
-      mob.angle = mob.rethinkAngle;
+    const mobTryingMove = mob.aiState === 'chase' || mob.aiState === 'recruit';
+    const mobWp = tickEntityRethink(mob, dt, 'chase', state.player.x, state.player.y, mobTryingMove);
+    if (mobWp) {
+      const wpAng = Math.atan2(mobWp.y - mob.y, mobWp.x - mob.x);
+      moveMobSmart(mob, wpAng, mob.speed * dt);
+      mob.angle = wpAng;
       continue;
     }
 

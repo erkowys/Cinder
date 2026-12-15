@@ -1,4 +1,4 @@
-import { getWaterSpeedMultiplier, isBlocked } from './world.js';
+import { getWaterSpeedMultiplier, isBlocked , computeChaseOrBreachPath, computeFleePathTileByTile } from './world.js';
 import { playSfx } from './audio.js';
 import { state, addParticles, addFloatingText } from './state.js';
 import { discoverCodexEntry, unlockAchievement } from './codex.js';
@@ -129,57 +129,54 @@ export function moveAnimalFlee(animal, desiredAngle, step) {
   }
 }
 
-// ==================== NOUVEL ETAT IA : REMISE EN QUESTION (RETHINK) ====================
-export function tickEntityRethink(entity, dt, allowWater = true, isTryingToMove = true) {
+// ==================== NOUVEL ETAT IA : REMISE EN QUESTION AVEC PATHFINDING CASE PAR CASE ====================
+export function tickEntityRethink(entity, dt, mode = 'chase', targetX = 0, targetY = 0, isTryingToMove = true) {
   if (!isTryingToMove) {
     entity._rethinkTimer = 0;
     entity._rethinkX = entity.x;
     entity._rethinkY = entity.y;
-    return false;
+    entity.rethinkPath = null;
+    return null;
   }
-  if (entity.rethinkActiveTimer > 0) {
-    entity.rethinkActiveTimer = Math.max(0, entity.rethinkActiveTimer - dt);
-    return true;
+
+  if (entity.rethinkPath && entity.rethinkPath.length > 0) {
+    entity.rethinkPathTimer = (entity.rethinkPathTimer || 0) - dt;
+    while (entity.rethinkPath.length > 0 && Math.hypot(entity.rethinkPath[0].x - entity.x, entity.rethinkPath[0].y - entity.y) < 18) {
+      entity.rethinkPath.shift();
+    }
+    if (entity.rethinkPath.length > 0 && entity.rethinkPathTimer > 0) {
+      return entity.rethinkPath[0];
+    }
+    entity.rethinkPath = null;
   }
+
   if (entity._rethinkX === undefined) {
     entity._rethinkX = entity.x;
     entity._rethinkY = entity.y;
     entity._rethinkTimer = 0;
   }
+
   entity._rethinkTimer = (entity._rethinkTimer || 0) + dt;
-  if (entity._rethinkTimer >= 1.0) {
+  const checkInterval = mode === 'flee' ? 0.55 : 0.85;
+  if (entity._rethinkTimer >= checkInterval) {
     const moved = Math.hypot(entity.x - entity._rethinkX, entity.y - entity._rethinkY);
     entity._rethinkX = entity.x;
     entity._rethinkY = entity.y;
     entity._rethinkTimer = 0;
 
-    if (moved < 11) {
-      let bestAng = (entity.angle || 0) + Math.PI;
-      let bestClear = -1;
-      const numDirs = 16;
-      const curX = Math.cos(entity.angle || 0);
-      const curY = Math.sin(entity.angle || 0);
-      for (let i = 0; i < numDirs; i++) {
-        const cand = (i / numDirs) * Math.PI * 2;
-        const cx = Math.cos(cand);
-        const cy = Math.sin(cand);
-        let clearDepth = 0;
-        for (const dist of [20, 42, 68, 96, 124]) {
-          if (isBlocked(state.world, entity.x + cx * dist, entity.y + cy * dist, entity.radius, allowWater)) break;
-          clearDepth = dist;
-        }
-        const dotCur = cx * curX + cy * curY;
-        const score = clearDepth - dotCur * 22 + (Math.random() * 8);
-        if (score > bestClear) {
-          bestClear = score;
-          bestAng = cand;
-        }
+    if (moved < 14 || mode === 'flee') {
+      let path = null;
+      if (mode === 'flee') {
+        path = computeFleePathTileByTile(state.world, entity.x, entity.y, targetX, targetY, 11);
+      } else if (mode === 'chase') {
+        path = computeChaseOrBreachPath(state.world, entity.x, entity.y, targetX, targetY, 18);
       }
-      entity.rethinkAngle = bestAng;
-      entity.rethinkActiveTimer = 1.35;
-      entity.wanderAngle = bestAng;
-      return true;
+      if (path && path.length > 0) {
+        entity.rethinkPath = path;
+        entity.rethinkPathTimer = mode === 'flee' ? 1.4 : 2.6;
+        return path[0];
+      }
     }
   }
-  return false;
+  return null;
 }
