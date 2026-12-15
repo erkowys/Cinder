@@ -1,4 +1,4 @@
-export const GAME_VERSION = '0.12.0';
+export const GAME_VERSION = '0.12.1';
 export const TILE_SIZE = 48;
 export const CHUNK_SIZE = 16;
 
@@ -65,7 +65,7 @@ export const ITEMS = {
   leather_leggings: { id: 'leather_leggings', name: 'Jambieres Cuir', type: 'armor', armorSlot: 'leggings', defense: 0.15, maxDurability: 125, sortGroup: 1, maxStack: 1, color: '#6e3c1a', info: 'Armure en cuir : reduit les degats recus de 15% (125 durabilite).' },
 
   // Carte au Tresor
-  treasure_map: { id: 'treasure_map', name: 'Carte au Tresor', type: 'map', sortGroup: 2, maxStack: 1, color: '#d8be8b', info: 'Clic Droit ou C pour ouvrir la carte et localiser le tresor enterre.' },
+  treasure_map: { id: 'treasure_map', name: 'Carte au Tresor', type: 'map', sortGroup: 2, maxStack: 1, color: '#d8be8b', info: 'Appuyez sur U (ou Clic Droit) pour agrandir la carte tout en marchant !' },
 
   // Survie, Lumiere & Gourdes
   torch: { id: 'torch', name: 'Torche', type: 'light', sortGroup: 2, maxStack: 16, color: '#f59833', info: 'Eclaire loin la nuit et enflamme les ennemis si vous les frappez.' },

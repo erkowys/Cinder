@@ -1,7 +1,7 @@
 import { ITEMS, RECIPES } from './data.js';
 import { findNearestWorkbench } from './world.js';
 import { playSfx } from './audio.js';
-import { drawItemSprite } from './sprites.js';
+import { drawItemSprite, drawArmorPaperdoll } from './sprites.js';
 import { dom, state, mouse, closeAllModals, hideTooltip, addFloatingText } from './state.js';
 import { saveCurrentSurvival } from './saves.js';
 import { countItem, addItem, consumeItem, buildSlotElement, renderSlotContent, ensurePlayerArmor, updateArmorHud, handleArmorSlotClick } from './inventory.js';
@@ -55,9 +55,10 @@ export function refreshInventoryUI() {
     ['leggings', dom.armorSlotLeggings]
   ]) {
     if (!el) continue;
-    renderSlotContent(el, state.player.armor[aKey], 36);
+    renderSlotContent(el, state.player.armor[aKey], 34);
     el.onclick = () => handleArmorSlotClick(aKey);
   }
+  if (dom.armorPaperdoll) drawArmorPaperdoll(dom.armorPaperdoll, state.player.armor);
 
   dom.craftList.innerHTML = '';
   const BIG_CANTEEN_IDS = ['big_canteen_0', 'big_canteen_salt_1', 'big_canteen_salt_2', 'big_canteen_1', 'big_canteen_2'];

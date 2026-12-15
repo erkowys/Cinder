@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CINDER v0.12.0 - Survie 2D</title>
+  <title>CINDER v0.12.1 - Survie 2D</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -26,7 +26,7 @@
         <button id="btn-settings" class="menu-btn">PARAMETRES</button>
         <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
       </div>
-      <div class="menu-version">v0.12.0 &mdash; Birch &amp; Relics Update</div>
+      <div class="menu-version">v0.12.1 &mdash; Relics &amp; UI Polish Patch</div>
     </div>
   </div>
 
@@ -110,6 +110,16 @@
         <button class="close-btn" data-close="changelog-modal">X</button>
       </div>
       <div class="modal-body changelog-content">
+        <div class="log-entry">
+          <div class="log-ver">v0.12.1 &mdash; Relics &amp; UI Polish Patch</div>
+          <ul>
+            <li>Interface d'armure style Minecraft / ARK : apercu en direct de votre personnage equipe + 3 slots verticaux (Casque, Plastron, Jambieres) a cote dans l'inventaire.</li>
+            <li>Carte au Tresor refaite (touche U) : croix rouge visible directement sur la minimap, touche U pour agrandir la carte sur l'ecran tout en pouvant marcher librement, et coffre au tresor qui sort visuellement de terre quand vous creusez.</li>
+            <li>Trous &amp; pieges ameliores : les pierres et bouts de bois trouves en creusant apparaissent physiquement au fond du trou (Clic Droit ou E pour ramasser), et taper un mob piege ne le fait plus sortir du trou avant la fin de son timer.</li>
+            <li>Base Plate : vrai biome Foret de Bouleaux (sol vert clair + bouleaux + cochons) ajoute juste a cote de la villa.</li>
+            <li>Polish visuel : durabilite affichee entre parentheses au survol (ex. 55/100) et portes exterieures integrees proprement dans la facade sous le toit.</li>
+          </ul>
+        </div>
         <div class="log-entry">
           <div class="log-ver">v0.12.0 &mdash; Birch &amp; Relics Update</div>
           <ul>
@@ -392,19 +402,24 @@
             <div id="bag-grid" class="inv-grid"></div>
             <div class="section-label" style="margin-top: 14px;">BARRE RAPIDE (1 - 6)</div>
             <div id="inv-hotbar-grid" class="inv-grid"></div>
-            <div class="section-label" style="margin-top: 14px;">ARMURE EN CUIR <span class="hint-inline" id="inv-armor-summary">(Protection : 0%)</span></div>
-            <div id="armor-slots-row" class="armor-slots-row">
-              <div class="armor-slot-col">
-                <div class="armor-slot-lbl">CASQUE</div>
-                <div id="armor-slot-helmet" class="slot armor-slot"></div>
+            <div class="section-label" style="margin-top: 14px;">EQUIPEMENT &amp; ARMURE <span class="hint-inline" id="inv-armor-summary">(Protection : 0%)</span></div>
+            <div id="armor-panel" class="armor-panel-mc">
+              <div class="armor-slots-vertical">
+                <div class="armor-slot-row-item">
+                  <div id="armor-slot-helmet" class="slot armor-slot" title="Casque"></div>
+                  <span class="armor-slot-lbl">CASQUE</span>
+                </div>
+                <div class="armor-slot-row-item">
+                  <div id="armor-slot-chestplate" class="slot armor-slot" title="Plastron"></div>
+                  <span class="armor-slot-lbl">PLASTRON</span>
+                </div>
+                <div class="armor-slot-row-item">
+                  <div id="armor-slot-leggings" class="slot armor-slot" title="Jambieres"></div>
+                  <span class="armor-slot-lbl">JAMBIERES</span>
+                </div>
               </div>
-              <div class="armor-slot-col">
-                <div class="armor-slot-lbl">PLASTRON</div>
-                <div id="armor-slot-chestplate" class="slot armor-slot"></div>
-              </div>
-              <div class="armor-slot-col">
-                <div class="armor-slot-lbl">JAMBIERES</div>
-                <div id="armor-slot-leggings" class="slot armor-slot"></div>
+              <div class="armor-paperdoll-box">
+                <canvas id="armor-paperdoll" width="110" height="156"></canvas>
               </div>
             </div>
           </div>
@@ -558,15 +573,15 @@
       </div>
     </div>
 
-    <!-- CARTE AU TRESOR (STYLE MINECRAFT) -->
-    <div id="map-overlay" class="modal-overlay hidden">
-      <div id="map-window">
+    <!-- CARTE AU TRESOR ETENDUE (TOUCHE U — DEPLACEMENT LIBRE) -->
+    <div id="map-overlay" class="map-hud-overlay hidden">
+      <div id="map-window" class="map-expanded-window">
         <div class="panel-header">
-          <span>CARTE AU TRESOR</span>
+          <span>CARTE ETENDUE &mdash; TRESOR (U pour fermer)</span>
           <button id="map-close" class="close-btn">X</button>
         </div>
         <div class="map-parchment-wrap">
-          <canvas id="treasure-map-canvas" width="320" height="320"></canvas>
+          <canvas id="treasure-map-canvas" width="460" height="460"></canvas>
         </div>
         <div id="treasure-map-hint" class="map-hint-text">Rejoignez la croix rouge et creusez avec une pelle !</div>
       </div>

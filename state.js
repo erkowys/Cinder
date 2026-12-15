@@ -125,6 +125,7 @@ export const dom = {
   armorSlotHelmet: document.getElementById('armor-slot-helmet'),
   armorSlotChestplate: document.getElementById('armor-slot-chestplate'),
   armorSlotLeggings: document.getElementById('armor-slot-leggings'),
+  armorPaperdoll: document.getElementById('armor-paperdoll'),
   mapOverlay: document.getElementById('map-overlay'),
   treasureMapCanvas: document.getElementById('treasure-map-canvas'),
   treasureMapHint: document.getElementById('treasure-map-hint')
@@ -283,7 +284,8 @@ export function showTooltip(itemId, x, y, slotData = null) {
   } else if (item.hp) {
     statsHtml += `<div class="tt-stat">Resistance : ${item.hp} PV</div>`;
   }
-  dom.tooltipEl.innerHTML = `<div class="tt-title">${item.name}</div>${statsHtml}${item.info ? `<div class="tt-note">${item.info}</div>` : ''}`;
+  const durBadge = item.maxDurability ? ` (${slotData?.durability ?? item.maxDurability}/${item.maxDurability})` : '';
+  dom.tooltipEl.innerHTML = `<div class="tt-title">${item.name}${durBadge}</div>${statsHtml}${item.info ? `<div class="tt-note">${item.info}</div>` : ''}`;
   dom.tooltipEl.classList.remove('hidden');
 
   const pad = 14;

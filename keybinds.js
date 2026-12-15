@@ -12,7 +12,8 @@ export const KEYBIND_ACTIONS = [
   { id: 'rotate', label: 'Tourner une construction' },
   { id: 'quickEat', label: 'Manger rapide (depuis le sac)' },
   { id: 'quickDrink', label: 'Boire rapide (eau douce prioritaire)' },
-  { id: 'lockOn', label: 'Lock-On creature la plus proche (toggle)' }
+  { id: 'lockOn', label: 'Lock-On creature la plus proche (toggle)' },
+  { id: 'openMap', label: 'Agrandir la Carte au Tresor (U)' }
 ];
 
 export function getPresetKeybinds(layout = 'azerty') {
@@ -29,7 +30,8 @@ export function getPresetKeybinds(layout = 'azerty') {
     rotate: { code: 'KeyR', label: 'R' },
     quickEat: { code: 'KeyF', label: 'F' },
     quickDrink: { code: 'KeyG', label: 'G' },
-    lockOn: { code: 'ControlLeft', label: 'Ctrl' }
+    lockOn: { code: 'ControlLeft', label: 'Ctrl' },
+    openMap: { code: 'KeyU', label: 'U' }
   };
 }
 

@@ -12,12 +12,12 @@ import { refreshInventoryUI, closeInventory, toggleSmartInventory } from './craf
 import { updateDynamicKeyLabels } from './tutorial.js';
 import {
   getBuildPreview, dismantleUnderMouse, useSelectedItem, handleInteractKey,
-  quickEat, quickDrink, toggleLockOn
+  quickEat, quickDrink, toggleLockOn, toggleTreasureMap
 } from './combat.js';
 
 export function isMenuOrModalVisible() {
   if (state.mode !== 'playing' || state.paused || state.isDead) return true;
-  if (state.invOpen || state.activeFurnace || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen || state.activeMap) return true;
+  if (state.invOpen || state.activeFurnace || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen) return true;
   if (!dom.controlsModal.classList.contains('hidden')) return true;
   return false;
 }
@@ -252,6 +252,7 @@ export function bindInputEvents() {
     if (isActionCode('dismantle', e.code)) { dismantleUnderMouse(); return; }
     if (isActionCode('quickEat', e.code)) { quickEat(); return; }
     if (isActionCode('quickDrink', e.code)) { quickDrink(); return; }
+    if (isActionCode('openMap', e.code)) { toggleTreasureMap(); return; }
     const isLockKey = isActionCode('lockOn', e.code) || (state.keybinds.lockOn.code === 'ControlLeft' && e.code === 'ControlRight');
     if (isLockKey) {
       if (!e.repeat) toggleLockOn();

@@ -277,10 +277,12 @@ export function performAttack() {
       state.screenShake = Math.max(state.screenShake, isDagger ? 0.22 : 0.42);
       if (!isTorch && !isClub) playSfx(mob.mobType === 'skeleton' ? 'bone' : 'hitMob');
 
-      const kbDist = isDagger ? 11 : 22;
-      const kbAngle = Math.atan2(mob.y - state.player.y, mob.x - state.player.x);
-      const nx = mob.x + Math.cos(kbAngle) * kbDist; const ny = mob.y + Math.sin(kbAngle) * kbDist;
-      if (!isBlocked(state.world, nx, ny, mob.radius)) { mob.x = nx; mob.y = ny; }
+      if (!(mob.trappedTimer > 0)) {
+        const kbDist = isDagger ? 11 : 22;
+        const kbAngle = Math.atan2(mob.y - state.player.y, mob.x - state.player.x);
+        const nx = mob.x + Math.cos(kbAngle) * kbDist; const ny = mob.y + Math.sin(kbAngle) * kbDist;
+        if (!isBlocked(state.world, nx, ny, mob.radius)) { mob.x = nx; mob.y = ny; }
+      }
 
       addParticles(mob.x, mob.y, mob.mobType === 'skeleton' ? '#e8e0d0' : '#e74c3c', 7);
       addFloatingText(mob.x, mob.y - 20, `-${dmg}`, isClub ? '#ffe066' : (isTorch ? '#ff9f43' : '#ff7675'));
@@ -315,9 +317,11 @@ export function performAttack() {
 
       alertHerd(animal.herdId);
 
-      const kbAngle = Math.atan2(animal.y - state.player.y, animal.x - state.player.x);
-      const nx = animal.x + Math.cos(kbAngle) * 14; const ny = animal.y + Math.sin(kbAngle) * 14;
-      if (!isBlocked(state.world, nx, ny, animal.radius)) { animal.x = nx; animal.y = ny; }
+      if (!(animal.trappedTimer > 0)) {
+        const kbAngle = Math.atan2(animal.y - state.player.y, animal.x - state.player.x);
+        const nx = animal.x + Math.cos(kbAngle) * 14; const ny = animal.y + Math.sin(kbAngle) * 14;
+        if (!isBlocked(state.world, nx, ny, animal.radius)) { animal.x = nx; animal.y = ny; }
+      }
 
       addParticles(animal.x, animal.y, '#e74c3c', 6);
       addFloatingText(animal.x, animal.y - 20, `-${dmg}`, isClub ? '#ffe066' : '#ff7675');
@@ -514,6 +518,12 @@ export function useSelectedItem(allowBedClick = false) {
     if (tryHammerAction(wm.x, wm.y)) return;
   }
 
+  // Clic Droit sur un trou contenant des pierres/bois trouves en creusant -> ramasser !
+  {
+    const wm = screenToWorld(mouse.x, mouse.y);
+    if (tryCollectHoleLootAt(wm.x, wm.y)) return;
+  }
+
   if (item && item.toolType === 'shovel') {
     const wm = screenToWorld(mouse.x, mouse.y);
     if (tryShovelRefill(wm.x, wm.y)) return;
@@ -521,7 +531,10 @@ export function useSelectedItem(allowBedClick = false) {
 
   if (item && item.type === 'map') {
     const slot = state.player.slots[state.player.selectedSlot];
-    if (slot) openTreasureMapModal(slot);
+    if (slot) {
+      if (state.activeMap) closeTreasureMapModal();
+      else openTreasureMapModal(slot);
+    }
     return;
   }
 
@@ -669,6 +682,7 @@ export function handleInteractKey() {
       if (emptyIdx !== -1) {
         state.player.slots[emptyIdx] = hidden;
         nearHole.item = null;
+        nearHole.naturalLoot = false;
         playSfx('chest');
         addFloatingText(nearHole.gx * TILE_SIZE + 24, nearHole.gy * TILE_SIZE, `Recupere : ${ITEMS[hidden.id]?.name || hidden.id}`, '#72e69b');
         refreshInventoryUI();
@@ -881,6 +895,9 @@ export function closeTreasureMapModal() {
 
 function spawnTreasureChestAt(gx, gy) {
   const chest = makeObject('chest', gx, gy, 0);
+  chest.isTreasure = true;
+  chest.emergeTimer = 0.75;
+  chest.emergeDuration = 0.75;
   chest.items[0] = { id: 'birch_wood', count: 8 };
   chest.items[1] = { id: 'flint', count: 6 };
   chest.items[2] = { id: 'coal', count: 8 };
@@ -964,12 +981,16 @@ function tryShovelDig(wx, wy, shovelItem) {
       state.world.corpses.push(createCorpse(cx, cy, ancientLoot));
       playSfx('treasure');
       addFloatingText(cx, cy - 26, 'Ancien cadavre decouvert !', '#f5c378');
-    } else if (roll < 0.22) {
-      addItem('stone', 1);
-      addFloatingText(cx, cy - 20, '+1 Petite Pierre', '#b8c4cc', true);
-    } else if (roll < 0.38) {
-      addItem('wood', 1);
-      addFloatingText(cx, cy - 20, '+1 Bout de Bois', '#d9a773', true);
+    } else if (roll < 0.26) {
+      const cnt = Math.random() < 0.45 ? 2 : 1;
+      hole.item = { id: 'stone', count: cnt };
+      hole.naturalLoot = true;
+      addFloatingText(cx, cy - 22, `Pierres trouvees (Clic Droit)`, '#b8c4cc', true);
+    } else if (roll < 0.44) {
+      const cnt = Math.random() < 0.45 ? 2 : 1;
+      hole.item = { id: 'wood', count: cnt };
+      hole.naturalLoot = true;
+      addFloatingText(cx, cy - 22, `Bois trouve (Clic Droit)`, '#d9a773', true);
     } else {
       addFloatingText(cx, cy - 20, 'Trou creuse', '#c9a682', true);
     }
@@ -1006,4 +1027,42 @@ function tryShovelRefill(wx, wy) {
   addParticles(cx, cy, '#6e4a26', 8);
   saveCurrentSurvival();
   return true;
+}
+
+export function toggleTreasureMap() {
+  if (state.paused || state.isDead || state.mode !== 'playing') return;
+  if (state.activeMap) {
+    closeTreasureMapModal();
+    return;
+  }
+  const mapSlot = state.player.slots.find(s => s && s.id === 'treasure_map' && !s.found)
+    || state.player.slots.find(s => s && s.id === 'treasure_map');
+  if (!mapSlot) {
+    playSfx('denied');
+    addFloatingText(state.player.x, state.player.y - 24, 'Aucune Carte au Tresor dans le sac', '#ffb142', true);
+    return;
+  }
+  openTreasureMapModal(mapSlot);
+}
+
+function tryCollectHoleLootAt(wx, wy) {
+  if (Math.hypot(wx - state.player.x, wy - state.player.y) > 135) return false;
+  const gx = Math.floor(wx / TILE_SIZE);
+  const gy = Math.floor(wy / TILE_SIZE);
+  const key = `${gx},${gy}`;
+  const hole = state.world.holes?.[key];
+  if (!hole || !hole.open || !hole.item || !hole.naturalLoot) return false;
+
+  const added = addItem(hole.item.id, hole.item.count);
+  if (added > 0) {
+    const cx = gx * TILE_SIZE + TILE_SIZE / 2;
+    const cy = gy * TILE_SIZE + TILE_SIZE / 2;
+    addFloatingText(cx, cy - 20, `+${added} ${ITEMS[hole.item.id]?.name || hole.item.id}`, '#72e69b');
+    hole.item.count -= added;
+    if (hole.item.count <= 0) { hole.item = null; hole.naturalLoot = false; }
+    playSfx('place');
+    saveCurrentSurvival();
+    return true;
+  }
+  return false;
 }

@@ -282,9 +282,11 @@ export function generateChunk(world, cx, cy) {
         const gx = cx * CHUNK_SIZE + lx;
         const gy = cy * CHUNK_SIZE + ly;
         const distLake = Math.hypot(gx - (-16), gy - 0);
+        const distBirch = Math.hypot(gx - 15, gy - (-10));
         let tile = 2;
         if (distLake < 4.8) tile = 0;
         else if (distLake < 6.3) tile = 1;
+        else if (distBirch < 6.2) tile = 4;
         row.push(tile);
         decorRow.push(null);
       }
@@ -648,13 +650,14 @@ export function createBasePlateWorld() {
     world.animals.push(makeAnimal('cow', ox * TILE_SIZE, oy * TILE_SIZE, cowHerd));
   }
 
-  // Bosquet de Bouleaux + Cochons + Cabane Abandonnee juste a cote sur la Base Plate !
-  for (const [gx, gy] of [[12, -9], [14, -10], [16, -8], [13, -12]]) {
+  // Vrai biome Foret de Bouleaux + Cochons + Cabane Abandonnee juste a cote sur la Base Plate !
+  for (const [gx, gy] of [[11, -9], [13, -12], [15, -7], [17, -11], [19, -9], [16, -14], [12, -6], [18, -13]]) {
     world.objects.push(makeObject('birch_tree', gx, gy));
   }
   const pigHerd = 'herd_bp_pigs';
-  world.animals.push(makeAnimal('pig', 14 * TILE_SIZE, -11 * TILE_SIZE, pigHerd, 'male'));
-  world.animals.push(makeAnimal('pig', 15.2 * TILE_SIZE, -10.5 * TILE_SIZE, pigHerd, 'female'));
+  world.animals.push(makeAnimal('pig', 14 * TILE_SIZE, -10 * TILE_SIZE, pigHerd, 'male'));
+  world.animals.push(makeAnimal('pig', 15.4 * TILE_SIZE, -9.5 * TILE_SIZE, pigHerd, 'female'));
+  world.animals.push(makeAnimal('pig', 16.2 * TILE_SIZE, -11.2 * TILE_SIZE, pigHerd, 'female'));
 
   buildAbandonedCabin(world, -14, -12, { gx: 16, gy: 10 });
 

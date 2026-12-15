@@ -1028,3 +1028,85 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.quadraticCurveTo(x, y, x + r, y);
   ctx.closePath();
 }
+
+export function drawArmorPaperdoll(canvas, armor = {}) {
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  ctx.save();
+  ctx.translate(w / 2, h / 2 + 8);
+
+  // Socle ombre
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+  ctx.beginPath(); ctx.ellipse(0, 56, 30, 8, 0, 0, Math.PI * 2); ctx.fill();
+
+  const hasHelmet = Boolean(armor?.helmet);
+  const hasChest = Boolean(armor?.chestplate);
+  const hasLegs = Boolean(armor?.leggings);
+
+  // Jambes (pantalon de base ou Jambieres en Cuir)
+  ctx.fillStyle = hasLegs ? '#7d4620' : '#3a4a5e';
+  ctx.strokeStyle = '#1c120b'; ctx.lineWidth = 2;
+  roundRect(ctx, -14, 16, 12, 38, 4); ctx.fill(); ctx.stroke();
+  roundRect(ctx, 2, 16, 12, 38, 4); ctx.fill(); ctx.stroke();
+  if (hasLegs) {
+    ctx.fillStyle = '#c98e57';
+    ctx.fillRect(-14, 16, 28, 5);
+    ctx.strokeStyle = '#c98e57'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(-8, 25); ctx.lineTo(-8, 48); ctx.moveTo(8, 25); ctx.lineTo(8, 48); ctx.stroke();
+  }
+
+  // Bottes de base
+  ctx.fillStyle = '#3b2414'; ctx.strokeStyle = '#180e08'; ctx.lineWidth = 1.6;
+  roundRect(ctx, -15, 48, 13, 8, 3); ctx.fill(); ctx.stroke();
+  roundRect(ctx, 2, 48, 13, 8, 3); ctx.fill(); ctx.stroke();
+
+  // Bras
+  ctx.fillStyle = hasChest ? '#854b22' : '#4a6b48';
+  ctx.strokeStyle = '#1c120b'; ctx.lineWidth = 1.8;
+  roundRect(ctx, -27, -22, 11, 34, 4); ctx.fill(); ctx.stroke();
+  roundRect(ctx, 16, -22, 11, 34, 4); ctx.fill(); ctx.stroke();
+  // Mains
+  ctx.fillStyle = '#f0be97';
+  ctx.beginPath(); ctx.arc(-21.5, 13, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(21.5, 13, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+  // Torse (tunique ou Plastron en Cuir)
+  ctx.fillStyle = hasChest ? '#8c5025' : '#4f734d';
+  ctx.strokeStyle = '#1c120b'; ctx.lineWidth = 2;
+  roundRect(ctx, -16, -24, 32, 42, 5); ctx.fill(); ctx.stroke();
+  if (hasChest) {
+    ctx.strokeStyle = '#d49a62'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-14, -4); ctx.lineTo(14, -4); ctx.moveTo(0, -22); ctx.lineTo(0, 16); ctx.stroke();
+    ctx.fillStyle = '#e6c28b';
+    ctx.fillRect(-3, -7, 6, 6);
+  }
+
+  // Tete
+  ctx.fillStyle = '#f0be97'; ctx.strokeStyle = '#331d10'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(0, -40, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  // Yeux
+  ctx.fillStyle = '#241810';
+  ctx.beginPath(); ctx.arc(-5, -39, 1.8, 0, Math.PI * 2); ctx.arc(5, -39, 1.8, 0, Math.PI * 2); ctx.fill();
+
+  if (hasHelmet) {
+    // Casque en Cuir
+    ctx.fillStyle = '#8c5228'; ctx.strokeStyle = '#241206'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, -42, 15.5, Math.PI, 0);
+    ctx.lineTo(15.5, -34); ctx.lineTo(10, -34); ctx.lineTo(10, -42);
+    ctx.lineTo(-10, -42); ctx.lineTo(-10, -34); ctx.lineTo(-15.5, -34);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#d49a62'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(0, -42, 11.5, Math.PI + 0.3, -0.3); ctx.stroke();
+  } else {
+    // Cheveux
+    ctx.fillStyle = '#3d2618';
+    ctx.beginPath(); ctx.arc(0, -43, 13.5, Math.PI, 0); ctx.fill();
+  }
+
+  ctx.restore();
+}

@@ -133,7 +133,7 @@ function update(dt, now) {
 
   updateTutorialUI(false);
 
-  const uiBusy = state.invOpen || Boolean(state.activeFurnace) || Boolean(state.activePurifier) || Boolean(state.activeChest) || Boolean(state.activeCorpse) || state.bestiaryOpen || Boolean(state.activeMap);
+  const uiBusy = state.invOpen || Boolean(state.activeFurnace) || Boolean(state.activePurifier) || Boolean(state.activeChest) || Boolean(state.activeCorpse) || state.bestiaryOpen;
 
   if (!uiBusy) {
     let dx = state.gpMoveX, dy = state.gpMoveY;
@@ -424,6 +424,7 @@ function update(dt, now) {
   state.emberTimer -= dt;
   for (const obj of state.world.objects) {
     if (obj.shakeTimer > 0) obj.shakeTimer = Math.max(0, obj.shakeTimer - dt);
+    if (obj.emergeTimer > 0) obj.emergeTimer = Math.max(0, obj.emergeTimer - dt);
     if ((obj.type === 'campfire' || obj.type === 'bone_torch' || (obj.type === 'furnace' && (obj.burnRemaining || 0) > 0)) && state.emberTimer <= 0 && Math.random() < 0.45) {
       const oy = obj.type === 'bone_torch' ? obj.y - 22 : obj.y - 4;
       addParticles(obj.x + (Math.random() - 0.5) * 8, oy, Math.random() < 0.5 ? '#ff9f43' : '#ffd166', 1, true);
@@ -980,7 +981,15 @@ function loop(now) {
   }
   pollGamepad(dt);
   update(dt, now);
-  if (state.activeMap && state.mode === 'playing') renderTreasureMap(dom.treasureMapCanvas, state.world, state.player, state.activeMap);
+  if (state.activeMap && state.mode === 'playing') {
+    renderTreasureMap(dom.treasureMapCanvas, state.world, state.player, state.activeMap);
+    if (dom.treasureMapHint) {
+      const dM = Math.round(Math.hypot(state.activeMap.tx * TILE_SIZE + 24 - state.player.x, state.activeMap.ty * TILE_SIZE + 24 - state.player.y) / TILE_SIZE);
+      dom.treasureMapHint.textContent = state.activeMap.found
+        ? 'Tresor deterre ! Ouvrez le coffre avec E.'
+        : `Croix rouge a ${dM}m — Marchez librement et creusez sur place (U pour fermer)`;
+    }
+  }
   const preview = state.mode === 'playing' && !state.paused && !state.isDead && !state.invOpen && !state.activeFurnace && !state.activePurifier && !state.activeChest && !state.activeCorpse && !state.bestiaryOpen && !state.activeMap ? getBuildPreview() : null;
   renderGame(dom.ctx, dom.canvas, {
     world: state.world, player: state.player, camera: state.camera, timeOfDay: state.timeOfDay, now,
