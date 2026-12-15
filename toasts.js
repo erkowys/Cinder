@@ -1,9 +1,10 @@
 import { drawItemSprite } from './sprites.js';
 import { dom } from './state.js';
 
-export function showGameToast(kicker, title, spriteId, isAch = false) {
+export function showGameToast(kicker, title, spriteId, variant = false) {
   const toast = document.createElement('div');
-  toast.className = 'game-toast' + (isAch ? ' ach-toast' : '');
+  const cls = variant === 'craft' ? ' craft-toast' : (variant ? ' ach-toast' : '');
+  toast.className = 'game-toast' + cls;
 
   const icon = document.createElement('canvas');
   icon.width = 48; icon.height = 48; icon.className = 'toast-icon';

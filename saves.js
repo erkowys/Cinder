@@ -200,6 +200,8 @@ export function saveCurrentSurvival(showFeedback = false) {
     id: state.currentSurvivalId, name: state.currentSurvivalName, isBasePlate: state.isCurrentBasePlate,
     version: GAME_VERSION, updatedAt: Date.now(), dayCount: state.dayCount, timeOfDay: state.timeOfDay, isDead: state.isDead,
     discovered: [...state.discoveredSet],
+    seenMaterials: [...state.seenMaterials],
+    unlockedRecipes: [...state.unlockedRecipes],
     tutorialStep: state.tutorialStep, tutorialDismissed: state.tutorialDismissed, uiMemory: state.uiMemory,
     player: {
       x: state.player.x, y: state.player.y, hp: state.player.hp, hunger: state.player.hunger, thirst: state.player.thirst, oxygen: state.player.oxygen,
@@ -210,7 +212,7 @@ export function saveCurrentSurvival(showFeedback = false) {
       seed: state.world.seed, profileIndex: state.world.profileIndex ?? 0, profileName: state.world.profileName,
       isBasePlate: state.isCurrentBasePlate, spawnX: state.world.spawnX, spawnY: state.world.spawnY,
       chunks: state.world.chunks, floors: state.world.floors, roofs: state.world.roofs,
-      holes: state.world.holes || {}, treasures: state.world.treasures || [], waypoints: state.world.waypoints || [],
+      holes: state.world.holes || {}, treasures: state.world.treasures || [], waypoints: state.world.waypoints || [], saplings: state.world.saplings || [],
       objects: state.world.objects, animals: state.world.animals, corpses: state.world.corpses, mobs: state.world.mobs
     }
   };
@@ -264,6 +266,7 @@ export function launchSurvivalRecord(rec) {
     holes: migratedWorld.holes || {},
     treasures: migratedWorld.treasures || [],
     waypoints: migratedWorld.waypoints || [],
+    saplings: migratedWorld.saplings || [],
     mobs: upgradedMobs, animals: upgradedAnimals,
     projectiles: [], footprints: [], particles: [], slashes: [], floatingTexts: []
   };
@@ -301,6 +304,12 @@ export function launchSurvivalRecord(rec) {
   state.spawnTimer = 2; state.screenShake = 0; state.paused = false;
   state.invOpen = false; state.activeCorpse = null; state.activeFurnace = null; state.activePurifier = null; state.activeChest = null; state.bestiaryOpen = false;
   state.discoveredSet = new Set(Array.isArray(rec.discovered) ? rec.discovered : []);
+  state.seenMaterials = new Set(Array.isArray(rec.seenMaterials) ? rec.seenMaterials : []);
+  state.unlockedRecipes = new Set(Array.isArray(rec.unlockedRecipes) ? rec.unlockedRecipes : []);
+  for (const s of (state.player?.slots || [])) {
+    if (s && s.id) state.seenMaterials.add(s.id);
+  }
+  state.selectedRecipeKey = null;
   state.uiMemory = {
     hand: { view: rec.uiMemory?.hand?.view || 'craft', category: rec.uiMemory?.hand?.category || 'all' },
     workbench: { view: rec.uiMemory?.workbench?.view || 'craft', category: rec.uiMemory?.workbench?.category || 'all' },

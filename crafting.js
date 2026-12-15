@@ -4,7 +4,7 @@ import { playSfx } from './audio.js';
 import { drawItemSprite, drawArmorPaperdoll } from './sprites.js';
 import { dom, state, mouse, closeAllModals, hideTooltip, addFloatingText } from './state.js';
 import { saveCurrentSurvival } from './saves.js';
-import { countItem, addItem, consumeItem, buildSlotElement, renderSlotContent, ensurePlayerArmor, updateArmorHud, handleArmorSlotClick, dropPlayerToArmorSlot } from './inventory.js';
+import { countItem, addItem, consumeItem, buildSlotElement, renderSlotContent, ensurePlayerArmor, updateArmorHud, handleArmorSlotClick, dropPlayerToArmorSlot, isRecipeUnlocked, getRecipeKey } from './inventory.js';
 
 export function openInventory(station = 'hand') {
   if (state.paused || state.isDead) return;
@@ -113,6 +113,7 @@ export function refreshInventoryUI() {
   );
 
   const visibleRecipes = RECIPES.filter(r => {
+    if (!isRecipeUnlocked(r)) return false;
     if (state.invStation === 'combiner') return r.station === 'combiner';
     if (state.invStation === 'workbench') {
       if (r.station !== 'workbench' && r.station !== 'hand') return false;
@@ -131,117 +132,150 @@ export function refreshInventoryUI() {
     return 0;
   });
 
-  for (const r of visibleRecipes) {
-    const outItem = ITEMS[r.output];
-    const haveCanteenTotal = countItem('canteen_empty') + countItem('canteen_salt') + countItem('canteen_full');
-    const haveBigCanteenTotal = BIG_CANTEEN_IDS.reduce((acc, id) => acc + countItem(id), 0);
-    const canCraftCanteen = !r.anyCanteen || haveCanteenTotal >= 1;
-    const canCraftBigCanteen = !r.anyBigCanteen || haveBigCanteenTotal >= 1;
-    const canCraft = canCraftCanteen && canCraftBigCanteen && Object.entries(r.cost).every(([k, v]) => countItem(k) >= v);
+  if (visibleRecipes.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'craft-empty-state';
+    empty.textContent = state.invStation === 'hand'
+      ? 'Recoltez du Bois pour debloquer vos premiers plans de fabrication.'
+      : 'Aucun plan debloque dans cette categorie. Explorez et recoltez de nouveaux materiaux.';
+    dom.craftList.appendChild(empty);
+    return;
+  }
 
-    const card = document.createElement('div');
-    card.className = 'recipe-card ' + (canCraft ? 'craftable' : 'locked');
+  let selectedR = visibleRecipes.find(r => getRecipeKey(r) === state.selectedRecipeKey) || visibleRecipes[0];
+  state.selectedRecipeKey = getRecipeKey(selectedR);
 
-    const iconCanvas = document.createElement('canvas');
-    iconCanvas.width = 42; iconCanvas.height = 42; iconCanvas.className = 'recipe-icon';
-    drawItemSprite(iconCanvas.getContext('2d'), r.output, 42);
-    card.appendChild(iconCanvas);
-
-    const body = document.createElement('div');
-    body.className = 'recipe-body';
-    const baseName = r.displayTitle || outItem.name;
-    const titleText = r.amount > 1 ? `${baseName} x${r.amount}` : baseName;
-    body.innerHTML = `<div class="recipe-head"><strong>${titleText}</strong></div><div class="recipe-desc">${r.desc}</div>`;
-
-    const costsWrap = document.createElement('div');
-    costsWrap.className = 'recipe-costs';
-
+  const executeCraft = (r) => {
+    if (!isRecipeCraftable(r)) { playSfx('denied'); return; }
+    let outId = r.output;
+    let carryFresh = 0;
+    let carrySalt = 0;
     if (r.anyCanteen) {
-      const pill = document.createElement('span');
-      pill.className = 'cost-pill ' + (haveCanteenTotal >= 1 ? 'ok' : 'miss');
-      const mini = document.createElement('canvas');
-      mini.width = 16; mini.height = 16;
-      drawItemSprite(mini.getContext('2d'), 'canteen_empty', 16);
-      pill.appendChild(mini);
-      const txt = document.createElement('span');
-      txt.textContent = `${haveCanteenTotal}/1`;
-      pill.appendChild(txt);
-      costsWrap.appendChild(pill);
+      const cSlot = state.player.slots.find(s => s && (s.id === 'canteen_full' || s.id === 'canteen_salt' || s.id === 'canteen_empty'));
+      if (cSlot) {
+        if (cSlot.id === 'canteen_full') outId = 'big_canteen_1';
+        else if (cSlot.id === 'canteen_salt') outId = 'big_canteen_salt_1';
+        consumeItem(cSlot.id, 1);
+      }
     }
     if (r.anyBigCanteen) {
-      const pill = document.createElement('span');
-      pill.className = 'cost-pill ' + (haveBigCanteenTotal >= 1 ? 'ok' : 'miss');
-      const mini = document.createElement('canvas');
-      mini.width = 16; mini.height = 16;
-      drawItemSprite(mini.getContext('2d'), 'big_canteen_0', 16);
-      pill.appendChild(mini);
-      const txt = document.createElement('span');
-      txt.textContent = `${haveBigCanteenTotal}/1`;
-      pill.appendChild(txt);
-      costsWrap.appendChild(pill);
+      const bSlot = state.player.slots.find(s => s && BIG_CANTEEN_IDS.includes(s.id));
+      if (bSlot) {
+        if (bSlot.id === 'big_canteen_1') carryFresh = 1;
+        else if (bSlot.id === 'big_canteen_2') carryFresh = 2;
+        else if (bSlot.id === 'big_canteen_salt_1') carrySalt = 1;
+        else if (bSlot.id === 'big_canteen_salt_2') carrySalt = 2;
+        consumeItem(bSlot.id, 1);
+      }
+    }
+    for (const [k, v] of Object.entries(r.cost)) consumeItem(k, v);
+    addItem(outId, r.amount);
+    if (outId === 'purifying_canteen' && (carryFresh > 0 || carrySalt > 0)) {
+      const pc = state.player.slots.find(s => s && s.id === 'purifying_canteen');
+      if (pc) { pc.fresh = carryFresh; pc.salt = carrySalt; pc.purifyProgress = 0; }
+    }
+    playSfx('craft');
+    addFloatingText(state.player.x, state.player.y - 26, `+${r.amount} ${ITEMS[outId].name}`, '#72e69b');
+    refreshInventoryUI();
+    saveCurrentSurvival();
+  };
+
+  const grid = document.createElement('div');
+  grid.className = 'craft-engram-grid';
+
+  for (const r of visibleRecipes) {
+    const canCraft = isRecipeCraftable(r);
+    const rKey = getRecipeKey(r);
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = 'craft-engram-tile ' + (canCraft ? 'craftable' : 'locked') + (rKey === state.selectedRecipeKey ? ' selected' : '');
+    tile.title = r.displayTitle || ITEMS[r.output].name;
+
+    const iconCv = document.createElement('canvas');
+    iconCv.width = 40; iconCv.height = 40;
+    drawItemSprite(iconCv.getContext('2d'), r.output, 40);
+    tile.appendChild(iconCv);
+
+    if (r.amount > 1) {
+      const qty = document.createElement('span');
+      qty.className = 'engram-qty';
+      qty.textContent = `x${r.amount}`;
+      tile.appendChild(qty);
     }
 
-    for (const [matId, needed] of Object.entries(r.cost)) {
-      const have = countItem(matId);
-      const pill = document.createElement('span');
-      pill.className = 'cost-pill ' + (have >= needed ? 'ok' : 'miss');
-      const mini = document.createElement('canvas');
-      mini.width = 16; mini.height = 16;
-      drawItemSprite(mini.getContext('2d'), matId, 16);
-      pill.appendChild(mini);
-      const txt = document.createElement('span');
-      txt.textContent = `${have}/${needed}`;
-      pill.appendChild(txt);
-      costsWrap.appendChild(pill);
-    }
-    body.appendChild(costsWrap);
-    card.appendChild(body);
-
-    const tag = document.createElement('div');
-    tag.className = 'craft-tag';
-    tag.textContent = state.invStation === 'combiner' ? 'COMBINER' : 'CRAFT';
-    card.appendChild(tag);
-
-    if (canCraft) {
-      card.onclick = () => {
-        let outId = r.output;
-        let carryFresh = 0;
-        let carrySalt = 0;
-        if (r.anyCanteen) {
-          if (countItem('canteen_full') >= 1) {
-            consumeItem('canteen_full', 1); outId = 'big_canteen_1';
-          } else if (countItem('canteen_salt') >= 1) {
-            consumeItem('canteen_salt', 1); outId = 'big_canteen_salt_1';
-          } else {
-            consumeItem('canteen_empty', 1); outId = 'big_canteen_0';
-          }
-        }
-        if (r.anyBigCanteen) {
-          for (const bid of BIG_CANTEEN_IDS) {
-            if (countItem(bid) >= 1) {
-              consumeItem(bid, 1);
-              if (bid === 'big_canteen_2') carryFresh = 2;
-              else if (bid === 'big_canteen_1') carryFresh = 1;
-              else if (bid === 'big_canteen_salt_2') carrySalt = 2;
-              else if (bid === 'big_canteen_salt_1') carrySalt = 1;
-              break;
-            }
-          }
-        }
-        for (const [k, v] of Object.entries(r.cost)) consumeItem(k, v);
-        addItem(outId, r.amount);
-        if (outId === 'purifying_canteen') {
-          const slot = state.player.slots.find(s => s && s.id === 'purifying_canteen' && s.fresh === undefined);
-          if (slot) { slot.fresh = carryFresh; slot.salt = carrySalt; slot.purifyProgress = 0; }
-          refreshInventoryUI();
-        }
-        playSfx('craft');
-        addFloatingText(state.player.x, state.player.y - 26, `+${r.amount} ${baseName}`, '#f5c378');
-        saveCurrentSurvival();
-      };
-    }
-    dom.craftList.appendChild(card);
+    tile.onclick = () => {
+      if (state.selectedRecipeKey === rKey && canCraft) {
+        executeCraft(r);
+      } else {
+        state.selectedRecipeKey = rKey;
+        refreshInventoryUI();
+      }
+    };
+    tile.ondblclick = () => executeCraft(r);
+    grid.appendChild(tile);
   }
+  dom.craftList.appendChild(grid);
+
+  const detail = document.createElement('div');
+  detail.className = 'craft-engram-detail';
+
+  const outItem = ITEMS[selectedR.output];
+  const canCraftSel = isRecipeCraftable(selectedR);
+  const head = document.createElement('div');
+  head.className = 'engram-detail-head';
+
+  const bigCv = document.createElement('canvas');
+  bigCv.width = 48; bigCv.height = 48; bigCv.className = 'recipe-icon';
+  drawItemSprite(bigCv.getContext('2d'), selectedR.output, 48);
+  head.appendChild(bigCv);
+
+  const infoCol = document.createElement('div');
+  infoCol.className = 'engram-detail-info';
+  const titleText = selectedR.amount > 1 ? `${selectedR.displayTitle || outItem.name} x${selectedR.amount}` : (selectedR.displayTitle || outItem.name);
+  infoCol.innerHTML = `<div class="engram-detail-title">${titleText}</div><div class="engram-detail-desc">${selectedR.desc}</div>`;
+  head.appendChild(infoCol);
+  detail.appendChild(head);
+
+  const costsWrap = document.createElement('div');
+  costsWrap.className = 'recipe-costs engram-detail-costs';
+  if (selectedR.anyCanteen) {
+    const pill = document.createElement('span');
+    pill.className = 'cost-pill ' + (haveCanteenGlobal >= 1 ? 'ok' : 'miss');
+    const mini = document.createElement('canvas'); mini.width = 18; mini.height = 18;
+    drawItemSprite(mini.getContext('2d'), 'canteen_empty', 18);
+    pill.appendChild(mini);
+    const txt = document.createElement('span'); txt.textContent = `${haveCanteenGlobal}/1`;
+    pill.appendChild(txt); costsWrap.appendChild(pill);
+  }
+  if (selectedR.anyBigCanteen) {
+    const pill = document.createElement('span');
+    pill.className = 'cost-pill ' + (haveBigCanteenGlobal >= 1 ? 'ok' : 'miss');
+    const mini = document.createElement('canvas'); mini.width = 18; mini.height = 18;
+    drawItemSprite(mini.getContext('2d'), 'big_canteen_0', 18);
+    pill.appendChild(mini);
+    const txt = document.createElement('span'); txt.textContent = `${haveBigCanteenGlobal}/1`;
+    pill.appendChild(txt); costsWrap.appendChild(pill);
+  }
+  for (const [matId, needed] of Object.entries(selectedR.cost)) {
+    const have = countItem(matId);
+    const pill = document.createElement('span');
+    pill.className = 'cost-pill ' + (have >= needed ? 'ok' : 'miss');
+    const mini = document.createElement('canvas'); mini.width = 18; mini.height = 18;
+    drawItemSprite(mini.getContext('2d'), matId, 18);
+    pill.appendChild(mini);
+    const txt = document.createElement('span'); txt.textContent = `${ITEMS[matId]?.name || matId} ${have}/${needed}`;
+    pill.appendChild(txt); costsWrap.appendChild(pill);
+  }
+  detail.appendChild(costsWrap);
+
+  const craftBtn = document.createElement('button');
+  craftBtn.type = 'button';
+  craftBtn.className = 'engram-craft-btn ' + (canCraftSel ? 'ready' : 'disabled');
+  craftBtn.textContent = state.invStation === 'combiner' ? 'COMBINER' : 'FABRIQUER';
+  craftBtn.onclick = () => executeCraft(selectedR);
+  detail.appendChild(craftBtn);
+
+  dom.craftList.appendChild(detail);
 }
 
 export function toggleSmartInventory() {

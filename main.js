@@ -1,6 +1,6 @@
 import { TILE_SIZE, ITEMS } from './data.js';
 import {
-  ensureChunksAround, createCorpse, getTileAt, getBiomeNameAt, getWaterDepthAt, getWaterSpeedMultiplier,
+  ensureChunksAround, makeObject, markObjectGridDirty, createCorpse, getTileAt, getBiomeNameAt, getWaterDepthAt, getWaterSpeedMultiplier,
   isBlocked, isNearWater, findNearestWorkbench, findNearestInteractable, findBedAtPoint,
   hasWallBetween, getConnectedRoofKeys, checkEnclosedIndoors, computeZombieFlowField,
   getFlowDirection, computePathToPoint, findSiegeTarget, findNearestZombieForRaid, spawnMobAroundPlayer
@@ -34,7 +34,7 @@ import {
   closeFurnaceModal, tickAllFurnaces, closeSmelterModal, tickAllSmelters, closePurifierModal, tickAllPurifiers, tickPurifyingCanteens,
   sortChest, depositDuplicatesToChest, closeChestModal, closeCorpseModal, takeAllFromCorpse
 } from './stations.js';
-import { alertHerd, handleAnimalDeath, handleMobDeath, moveMobSmart, moveAnimalFlee } from './ai.js';
+import { alertHerd, handleAnimalDeath, handleMobDeath, moveMobSmart, moveAnimalFlee, tickEntityRethink } from './ai.js';
 import {
   findHammerActionAtPoint, findStructureHpAtPoint, renderCostPrompt, hideCostPrompt,
   performAttack, getBuildPreview, useSelectedItem, findNearestOpenHole, closeTreasureMapModal, closeWorldMapModal
@@ -121,6 +121,29 @@ function update(dt, now) {
   ensureChunksAround(state.world, state.player.x, state.player.y, 2);
   tickAllFurnaces(dt);
   tickAllSmelters(dt);
+
+  if (Array.isArray(state.world.saplings) && state.world.saplings.length > 0) {
+    for (let si = state.world.saplings.length - 1; si >= 0; si--) {
+      const sp = state.world.saplings[si];
+      sp.growTimer -= dt;
+      if (sp.growTimer <= 0) {
+        const sKey = `${sp.gx},${sp.gy}`;
+        const blockedByStruct = Boolean(state.world.floors[sKey]) || state.world.objects.some(o => o.gx === sp.gx && o.gy === sp.gy);
+        const playerOnTile = Math.hypot(state.player.x - sp.x, state.player.y - sp.y) < 34;
+        if (!blockedByStruct && !playerOnTile) {
+          const grown = makeObject(sp.targetType, sp.gx, sp.gy);
+          if (grown) {
+            state.world.objects.push(grown);
+            markObjectGridDirty(state.world);
+            addParticles(sp.x, sp.y, '#72e69b', 8, true);
+          }
+          state.world.saplings.splice(si, 1);
+        } else {
+          sp.growTimer = 5;
+        }
+      }
+    }
+  }
   tickAllPurifiers(dt);
   tickPurifyingCanteens(dt);
 
@@ -615,7 +638,8 @@ function update(dt, now) {
             vy += toCenterY * 0.28;
           }
         }
-        const desiredAng = Math.atan2(vy, vx);
+        const isRethinking = tickEntityRethink(a, dt, false, true);
+        const desiredAng = isRethinking ? a.rethinkAngle : Math.atan2(vy, vx);
         moveAnimalFlee(a, desiredAng, a.fleeSpeed * getWaterSpeedMultiplier(state.world, a.x, a.y) * dt);
       }
     } else {
@@ -639,7 +663,8 @@ function update(dt, now) {
         vy += ((centerY - a.y) / distToHerd) * pull;
       }
 
-      const moveAng = Math.atan2(vy, vx);
+      const isRethinking = tickEntityRethink(a, dt, false, true);
+      const moveAng = isRethinking ? a.rethinkAngle : Math.atan2(vy, vx);
       const speedMul = (herd && herd.count > 1 && distToHerd > maxSpread * 1.4) ? 1.55 : 1.0;
       const step = a.wanderSpeed * speedMul * getWaterSpeedMultiplier(state.world, a.x, a.y) * dt;
       const nx = a.x + Math.cos(moveAng) * step;
@@ -735,6 +760,14 @@ function update(dt, now) {
         mob.loseAggroTimer = (mob.loseAggroTimer || 0) + dt;
         if (mob.loseAggroTimer > 4.5) { mob.aiState = 'wander'; mob.loseAggroTimer = 0; mob.raidTargetId = null; }
       } else { mob.loseAggroTimer = 0; }
+    }
+
+    const mobTryingMove = mob.aiState === 'chase' || mob.aiState === 'wander' || mob.aiState === 'recruit';
+    if (tickEntityRethink(mob, dt, true, mobTryingMove)) {
+      const rSpeed = mob.aiState === 'wander' ? (mob.wanderSpeed || 40) : mob.speed;
+      moveMobSmart(mob, mob.rethinkAngle, rSpeed * dt);
+      mob.angle = mob.rethinkAngle;
+      continue;
     }
 
     if (mob.aiState !== 'chase') {

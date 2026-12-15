@@ -499,6 +499,7 @@ export function createWorld() {
     holes: {},
     treasures: [],
     waypoints: [],
+    saplings: [],
     objects: [],
     animals: [],
     corpses: [],
@@ -559,6 +560,7 @@ export function createBasePlateWorld() {
     holes: {},
     treasures: [],
     waypoints: [],
+    saplings: [],
     objects: [],
     animals: [],
     corpses: [],
@@ -1314,7 +1316,8 @@ export function spawnMobAroundPlayer(world, player) {
     if (tooClose) continue;
 
     if (!isBlocked(world, x, y, 16, false)) {
-      const isSkeleton = Math.random() < 0.45;
+      const skelCount = world.mobs.filter(m => m.mobType === 'skeleton').length;
+      const isSkeleton = skelCount < 4 && Math.random() < 0.22;
       world.mobs.push({
         id: nextObjId++,
         mobType: isSkeleton ? 'skeleton' : 'zombie',

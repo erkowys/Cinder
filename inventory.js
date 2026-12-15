@@ -1,8 +1,9 @@
-import { ITEMS, AUTO_PURIFY_TIME } from './data.js';
+import { ITEMS, RECIPES, AUTO_PURIFY_TIME } from './data.js';
 import { playSfx } from './audio.js';
 import { drawItemSprite } from './sprites.js';
 import { dom, state, callbacks, showTooltip, hideTooltip, addFloatingText } from './state.js';
 import { discoverCodexEntry, unlockAchievement } from './codex.js';
+import { showGameToast } from './toasts.js';
 
 export function countItem(id) {
   let total = 0;
@@ -36,10 +37,54 @@ export function addItemToArray(arr, id, amount) {
   return amount - remaining;
 }
 
+const BIG_CANTEEN_IDS_UNLOCK = ['big_canteen_0', 'big_canteen_salt_1', 'big_canteen_salt_2', 'big_canteen_1', 'big_canteen_2'];
+const CANTEEN_IDS_UNLOCK = ['canteen_empty', 'canteen_salt', 'canteen_full'];
+
+export function getRecipeKey(r) {
+  return `${r.station}:${r.output}`;
+}
+
+export function isRecipeUnlocked(r) {
+  if (state.isCurrentBasePlate) return true;
+  const rKey = getRecipeKey(r);
+  if (state.unlockedRecipes.has(rKey)) return true;
+  const hasCanteen = !r.anyCanteen || CANTEEN_IDS_UNLOCK.some(id => state.seenMaterials.has(id));
+  const hasBigCanteen = !r.anyBigCanteen || BIG_CANTEEN_IDS_UNLOCK.some(id => state.seenMaterials.has(id));
+  const hasAllMats = Object.keys(r.cost).every(k => state.seenMaterials.has(k));
+  if (hasCanteen && hasBigCanteen && hasAllMats) {
+    state.unlockedRecipes.add(rKey);
+    return true;
+  }
+  return false;
+}
+
+export function checkRecipeUnlocksForItem(id) {
+  if (!id) return;
+  state.seenMaterials.add(id);
+  if (state.isCurrentBasePlate) return;
+  let shownCount = 0;
+  for (const r of RECIPES) {
+    const rKey = getRecipeKey(r);
+    if (state.unlockedRecipes.has(rKey)) continue;
+    const hasCanteen = !r.anyCanteen || CANTEEN_IDS_UNLOCK.some(cid => state.seenMaterials.has(cid));
+    const hasBigCanteen = !r.anyBigCanteen || BIG_CANTEEN_IDS_UNLOCK.some(cid => state.seenMaterials.has(cid));
+    const hasAllMats = Object.keys(r.cost).every(k => state.seenMaterials.has(k));
+    if (hasCanteen && hasBigCanteen && hasAllMats) {
+      state.unlockedRecipes.add(rKey);
+      if (shownCount < 3) {
+        const outName = r.displayTitle || ITEMS[r.output]?.name || r.output;
+        showGameToast('CRAFT DEBLOQUE', outName, r.output, 'craft');
+        shownCount++;
+      }
+    }
+  }
+}
+
 export function addItem(id, amount) {
   const added = addItemToArray(state.player.slots, id, amount);
   if (added > 0) {
     discoverCodexEntry(id);
+    checkRecipeUnlocksForItem(id);
     if (id === 'wood') unlockAchievement('first_wood');
     else if (id === 'stone') unlockAchievement('first_stone');
     else if (id === 'flint') unlockAchievement('first_flint');
@@ -240,7 +285,7 @@ export function buildSlotElement(index, isHudHotbar = false) {
   if (isHudHotbar && index === state.player.selectedSlot) slot.classList.add('active');
   if (!isHudHotbar && index === state.pickedSlotIndex) slot.classList.add('picked');
 
-  renderSlotContent(slot, state.player.slots[index], isHudHotbar ? 32 : 36);
+  renderSlotContent(slot, state.player.slots[index], isHudHotbar ? 48 : 36);
 
   if (index < 6) {
     const keyLabel = document.createElement('span');

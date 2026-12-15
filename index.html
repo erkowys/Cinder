@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>CINDER v0.12.9 - Survie 2D</title>
+  <title>CINDER v0.12.9.1 - Survie 2D</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -26,7 +26,7 @@
         <button id="btn-settings" class="menu-btn">PARAMETRES</button>
         <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
       </div>
-      <div class="menu-version">v0.12.9 &mdash; Complete Survival Encyclopedia</div>
+      <div class="menu-version">v0.12.9.1 &mdash; AI Rethink, Craft Discovery &amp; Regrowth Patch</div>
     </div>
   </div>
 
@@ -117,6 +117,16 @@
         <button class="close-btn" data-close="changelog-modal">X</button>
       </div>
       <div class="modal-body changelog-content">
+        <div class="log-entry">
+          <div class="log-ver">v0.12.9.1 &mdash; AI Rethink, Craft Discovery &amp; Regrowth Patch</div>
+          <ul>
+            <li>Equilibrage nocturne : cap strict a 4 Squelettes maximum simultanes (taux reduit), laissant les Zombies mener la pression de la nuit.</li>
+            <li>Nouvel etat IA "Remise en question" (rethink) : chaque seconde, toutes les creatures (animaux et monstres) detectent si elles foncent dans un mur ou un cul-de-sac et choisissent un itineraire de sortie degage.</li>
+            <li>Decouverte progressive des crafts + Notifications bleues : les recettes se debloquent uniquement apres avoir recolte leurs materiaux, avec notification bleue dediee (craft de base limite a l'Etabli et au set en bois).</li>
+            <li>Nouvelle UI de craft style ARK / Minecraft : grille visuelle d'icones + panneau d'apercu detaille avec ingredients et bouton Fabriquer, et barre rapide agrandie de +50%.</li>
+            <li>Anti-farm infini des trous (2 etats : fouille / non fouille), repousse naturelle des arbres et buissons a baies (50% de chance de laisser une pousse, hors Grand Bouleau), sprite Epee en Pierre Bouleau bien distinct, et orientation realiste de la Torche en main.</li>
+          </ul>
+        </div>
         <div class="log-entry">
           <div class="log-ver">v0.12.9 &mdash; Complete Survival Encyclopedia</div>
           <ul>

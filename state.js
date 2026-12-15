@@ -220,6 +220,9 @@ export const state = {
   achievementsSortedMode: true,
   selectedBestiaryId: null,
   discoveredSet: new Set(),
+  seenMaterials: new Set(),
+  unlockedRecipes: new Set(),
+  selectedRecipeKey: null,
   unlockedAchievements: new Set(),
   discoverScanTimer: 0,
 

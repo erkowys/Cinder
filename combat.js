@@ -404,6 +404,19 @@ export function performAttack() {
           }
           if (obj.type === 'rock' && Math.random() < 0.30) { addItem('flint', 1); addFloatingText(obj.x, obj.y - 34, '+1 Silex', '#a4b0be'); }
           if (obj.type === 'coal_rock') { addItem('stone', 1); addFloatingText(obj.x, obj.y - 34, '+1 Pierre', '#95a5a6'); }
+
+          const REGROW_TYPES = new Set(['bush', 'tree', 'big_tree', 'apple_big_tree', 'birch_tree']);
+          if (REGROW_TYPES.has(obj.type) && Math.random() < 0.50) {
+            if (!Array.isArray(state.world.saplings)) state.world.saplings = [];
+            const growDuration = obj.type === 'bush' ? 90 : 300;
+            state.world.saplings.push({
+              gx: obj.gx, gy: obj.gy, x: obj.x, y: obj.y,
+              targetType: obj.type,
+              growTimer: growDuration,
+              maxGrow: growDuration
+            });
+            addFloatingText(obj.x, obj.y - 34, 'Jeune pousse laissee', '#8be072', true);
+          }
         }
         state.world.objects.splice(i, 1);
         markObjectGridDirty(state.world);
@@ -975,9 +988,10 @@ function tryShovelDig(wx, wy, shovelItem) {
   const requiredHits = shovelItem.digHits || 4;
   if (!hole || hole.filled) {
     const buriedItem = hole?.item || null;
+    const wasLooted = Boolean(hole?.looted);
     const vr = Math.random();
     const variant = vr < 0.34 ? 'deep' : (vr < 0.67 ? 'stony' : 'normal');
-    hole = { gx, gy, hits: 0, maxHits: requiredHits, open: false, filled: false, variant, soil: isSandTile ? 'sand' : 'dirt', item: buriedItem };
+    hole = { gx, gy, hits: 0, maxHits: requiredHits, open: false, filled: false, variant, soil: isSandTile ? 'sand' : 'dirt', item: buriedItem, looted: wasLooted };
     state.world.holes[key] = hole;
   }
   hole.maxHits = Math.min(hole.maxHits || requiredHits, requiredHits);
@@ -1019,10 +1033,18 @@ function tryShovelDig(wx, wy, shovelItem) {
     }
 
     if (hole.item) {
+      hole.looted = true;
       addFloatingText(cx, cy - 22, `Objet deterre : ${ITEMS[hole.item.id]?.name || hole.item.id}`, '#72e69b');
       saveCurrentSurvival();
       return true;
     }
+
+    if (hole.looted) {
+      addFloatingText(cx, cy - 20, 'Zone deja fouillee', '#b8a692', true);
+      saveCurrentSurvival();
+      return true;
+    }
+    hole.looted = true;
 
     const roll = Math.random();
     if (roll < 0.04) {

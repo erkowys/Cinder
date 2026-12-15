@@ -473,6 +473,39 @@ export function renderGame(ctx, canvas, state) {
     }
   }
 
+  // 3c. Jeunes pousses (arbres et buissons a baies en cours de repousse)
+  if (Array.isArray(world.saplings) && world.saplings.length > 0) {
+    for (const sp of world.saplings) {
+      if (sp.x < camera.x - halfW - 40 || sp.x > camera.x + halfW + 40 || sp.y < camera.y - halfH - 40 || sp.y > camera.y + halfH + 40) continue;
+      const prog = Math.max(0, Math.min(1, 1 - (sp.growTimer / (sp.maxGrow || 120))));
+      const sc = 0.72 + prog * 0.45;
+      ctx.save();
+      ctx.translate(sp.x, sp.y);
+      ctx.scale(sc, sc);
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.beginPath(); ctx.ellipse(0, 5, 8, 4, 0, 0, Math.PI * 2); ctx.fill();
+      if (sp.targetType === 'bush') {
+        ctx.fillStyle = '#2c7a3b'; ctx.strokeStyle = '#143d1c'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(-3, 0, 5, 0, Math.PI * 2); ctx.arc(3, 1, 4.5, 0, Math.PI * 2); ctx.arc(0, -3, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        if (prog > 0.55) {
+          ctx.fillStyle = '#e74c3c';
+          ctx.beginPath(); ctx.arc(-2, -2, 1.5, 0, Math.PI * 2); ctx.arc(2.5, 0.5, 1.4, 0, Math.PI * 2); ctx.fill();
+        }
+      } else {
+        const isBirch = sp.targetType === 'birch_tree';
+        ctx.fillStyle = isBirch ? '#ede7db' : '#6e4520';
+        ctx.strokeStyle = '#24150a'; ctx.lineWidth = 1.3;
+        ctx.fillRect(-2, -4, 4, 9); ctx.strokeRect(-2, -4, 4, 9);
+        ctx.fillStyle = isBirch ? '#6ec95f' : '#3a8c3c';
+        ctx.strokeStyle = '#174219'; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.arc(0, -8, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = isBirch ? '#a4eb8a' : '#5bb850';
+        ctx.beginPath(); ctx.arc(-2, -9.5, 3, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
   // 4. Cadavres
   for (const corpse of world.corpses) {
     if (
@@ -2032,9 +2065,9 @@ function drawPlayer(ctx, player, now, world) {
   ctx.beginPath(); ctx.arc(10, -11, 4.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   if (player.armor?.offhand && (player.armor.offhand.id === 'torch' || player.armor.offhand.id === 'bone_torch')) {
     ctx.save();
-    ctx.translate(13, -12);
-    ctx.rotate(-player.angle);
-    ctx.translate(-12, -17);
+    ctx.translate(12, -11);
+    ctx.rotate(Math.PI / 2 - 0.12);
+    ctx.translate(-12, -18);
     drawItemSprite(ctx, player.armor.offhand.id, 24);
     ctx.restore();
   }
@@ -2048,9 +2081,9 @@ function drawPlayer(ctx, player, now, world) {
     const isTorch = player.heldItemId === 'torch' || player.heldItemId === 'bone_torch';
     if (isTorch) {
       ctx.save();
-      ctx.translate(15, 10);
-      ctx.rotate(-(player.angle + swing));
-      ctx.translate(-13, -18);
+      ctx.translate(13, 10);
+      ctx.rotate(Math.PI / 2 + 0.12);
+      ctx.translate(-13, -19);
       drawItemSprite(ctx, player.heldItemId, 26);
       ctx.restore();
     } else {

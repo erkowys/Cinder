@@ -181,18 +181,22 @@ export function drawItemSprite(ctx, itemId, size = 32, slotData = null) {
 
     case 'stone_sword_birch': {
       ctx.rotate(-0.7);
-      ctx.fillStyle = '#ede7db'; ctx.strokeStyle = '#2b241c'; ctx.lineWidth = 1.4;
-      ctx.fillRect(-13, -2, 7, 4); ctx.strokeRect(-13, -2, 7, 4);
-      ctx.fillStyle = '#332f2a';
-      ctx.fillRect(-11, -1.6, 1.5, 2.2); ctx.fillRect(-8.2, -0.5, 1.5, 2.2);
-      ctx.fillStyle = '#b88844';
-      ctx.fillRect(-6, -6.5, 3.2, 13); ctx.strokeRect(-6, -6.5, 3.2, 13);
-      ctx.fillStyle = '#b4c0c9'; ctx.strokeStyle = '#2c3338';
+      ctx.fillStyle = '#faf7f0'; ctx.strokeStyle = '#1f1b16'; ctx.lineWidth = 1.6;
+      ctx.fillRect(-14, -2.6, 8.5, 5.2); ctx.strokeRect(-14, -2.6, 8.5, 5.2);
+      ctx.fillStyle = '#26221c';
+      ctx.fillRect(-12, -2.2, 1.8, 2.5); ctx.fillRect(-9, 0, 2.0, 2.2);
+      ctx.fillStyle = '#f5efe2'; ctx.strokeStyle = '#1f1b16'; ctx.lineWidth = 1.6;
+      ctx.fillRect(-5.8, -8.2, 4.2, 16.4); ctx.strokeRect(-5.8, -8.2, 4.2, 16.4);
+      ctx.fillStyle = '#26221c';
+      ctx.fillRect(-5.2, -5.8, 2.6, 1.6); ctx.fillRect(-5.2, 4.2, 2.6, 1.6);
+      ctx.fillStyle = '#adb9c2'; ctx.strokeStyle = '#252c30'; ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(-2.8, -3.5); ctx.lineTo(9.5, -2.6); ctx.lineTo(14, 0); ctx.lineTo(9.5, 2.6); ctx.lineTo(-2.8, 3.5);
+      ctx.moveTo(-1.6, -3.8); ctx.lineTo(9.5, -2.8); ctx.lineTo(14.5, 0); ctx.lineTo(9.5, 2.8); ctx.lineTo(-1.6, 3.8);
       ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = '#edf4fa'; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(-1, 0); ctx.lineTo(11, 0); ctx.stroke();
+      ctx.fillStyle = '#fffaf0';
+      ctx.fillRect(-1.5, -2.6, 3.4, 5.2);
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(2, 0); ctx.lineTo(11.5, 0); ctx.stroke();
       break;
     }
 

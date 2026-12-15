@@ -1,4 +1,4 @@
-export const GAME_VERSION = '0.12.9';
+export const GAME_VERSION = '0.12.9.1';
 export const TILE_SIZE = 48;
 export const CHUNK_SIZE = 16;
 
