@@ -4,7 +4,7 @@ import { playSfx } from './audio.js';
 import { drawItemSprite } from './sprites.js';
 import { dom, state, mouse, closeAllModals, hideTooltip, addFloatingText } from './state.js';
 import { saveCurrentSurvival } from './saves.js';
-import { countItem, addItem, consumeItem, buildSlotElement } from './inventory.js';
+import { countItem, addItem, consumeItem, buildSlotElement, renderSlotContent, ensurePlayerArmor, updateArmorHud, handleArmorSlotClick } from './inventory.js';
 
 export function openInventory(station = 'hand') {
   if (state.paused || state.isDead) return;
@@ -39,6 +39,7 @@ export function closeInventory() {
 export function refreshInventoryUI() {
   dom.hotbarEl.innerHTML = '';
   for (let i = 0; i < 6; i++) dom.hotbarEl.appendChild(buildSlotElement(i, true));
+  updateArmorHud();
   if (!state.invOpen) return;
 
   dom.bagGrid.innerHTML = '';
@@ -47,7 +48,27 @@ export function refreshInventoryUI() {
   dom.invHotbarGrid.innerHTML = '';
   for (let i = 0; i < 6; i++) dom.invHotbarGrid.appendChild(buildSlotElement(i, false));
 
+  ensurePlayerArmor();
+  for (const [aKey, el] of [
+    ['helmet', dom.armorSlotHelmet],
+    ['chestplate', dom.armorSlotChestplate],
+    ['leggings', dom.armorSlotLeggings]
+  ]) {
+    if (!el) continue;
+    renderSlotContent(el, state.player.armor[aKey], 36);
+    el.onclick = () => handleArmorSlotClick(aKey);
+  }
+
   dom.craftList.innerHTML = '';
+  const BIG_CANTEEN_IDS = ['big_canteen_0', 'big_canteen_salt_1', 'big_canteen_salt_2', 'big_canteen_1', 'big_canteen_2'];
+  const haveCanteenGlobal = countItem('canteen_empty') + countItem('canteen_salt') + countItem('canteen_full');
+  const haveBigCanteenGlobal = BIG_CANTEEN_IDS.reduce((acc, id) => acc + countItem(id), 0);
+  const isRecipeCraftable = r => (
+    (!r.anyCanteen || haveCanteenGlobal >= 1) &&
+    (!r.anyBigCanteen || haveBigCanteenGlobal >= 1) &&
+    Object.entries(r.cost).every(([k, v]) => countItem(k) >= v)
+  );
+
   const visibleRecipes = RECIPES.filter(r => {
     if (state.invStation === 'combiner') return r.station === 'combiner';
     if (state.invStation === 'workbench') {
@@ -60,11 +81,13 @@ export function refreshInventoryUI() {
   });
 
   visibleRecipes.sort((a, b) => {
+    const ca = isRecipeCraftable(a) ? 1 : 0;
+    const cb = isRecipeCraftable(b) ? 1 : 0;
+    if (ca !== cb) return cb - ca;
     if (state.invStation === 'workbench' && a.station !== b.station) return a.station === 'workbench' ? -1 : 1;
     return 0;
   });
 
-  const BIG_CANTEEN_IDS = ['big_canteen_0', 'big_canteen_salt_1', 'big_canteen_salt_2', 'big_canteen_1', 'big_canteen_2'];
   for (const r of visibleRecipes) {
     const outItem = ITEMS[r.output];
     const haveCanteenTotal = countItem('canteen_empty') + countItem('canteen_salt') + countItem('canteen_full');

@@ -225,6 +225,9 @@ export function renderGame(ctx, canvas, state) {
           ctx.fillStyle = ((x + y) & 1) === 0 ? '#579146' : '#518840';
           ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
         }
+      } else if (t === 4) {
+        ctx.fillStyle = ((x + y) & 1) === 0 ? '#74b552' : '#6bab4b';
+        ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
       } else {
         if (graphicsUltra) {
           ctx.drawImage(tileCache.forest[hIdx & 3], px, py);
@@ -292,6 +295,44 @@ export function renderGame(ctx, canvas, state) {
 
   // 3. Previsualisation sol/objet
   if (!isMenu && preview && preview.layer !== 'roof') drawPreview(ctx, preview);
+
+  // 3b. Trous creuses & creusage en cours
+  if (world.holes) {
+    for (const key in world.holes) {
+      const h = world.holes[key];
+      if (!h) continue;
+      const hx = h.gx * TILE_SIZE + TILE_SIZE / 2;
+      const hy = h.gy * TILE_SIZE + TILE_SIZE / 2;
+      if (hx < camera.x - halfW - 40 || hx > camera.x + halfW + 40 || hy < camera.y - halfH - 40 || hy > camera.y + halfH + 40) continue;
+
+      if (h.open) {
+        ctx.fillStyle = '#4a321e';
+        ctx.beginPath(); ctx.ellipse(hx, hy, 20, 15, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#1c120a';
+        ctx.beginPath(); ctx.ellipse(hx, hy + 1, 16, 11.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#6e4c2e'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(hx, hy, 19.5, 14.5, 0, 0, Math.PI * 2); ctx.stroke();
+        if (h.item && ITEMS[h.item.id]) {
+          ctx.save();
+          ctx.translate(hx - 9, hy - 9);
+          ctx.globalAlpha = 0.85;
+          drawItemSprite(ctx, h.item.id, 18, h.item);
+          ctx.restore();
+        }
+      } else if (h.filled) {
+        ctx.fillStyle = 'rgba(94, 62, 34, 0.72)';
+        ctx.beginPath(); ctx.ellipse(hx, hy, 15, 11, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(130, 88, 50, 0.6)';
+        ctx.beginPath(); ctx.ellipse(hx - 4, hy - 2, 5, 3, 0.2, 0, Math.PI * 2); ctx.fill();
+      } else if (h.hits > 0) {
+        const ratio = Math.min(1, h.hits / Math.max(1, h.maxHits));
+        ctx.fillStyle = 'rgba(72, 46, 24, 0.75)';
+        ctx.beginPath(); ctx.ellipse(hx, hy, 8 + ratio * 10, 6 + ratio * 7, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#140f0c'; ctx.fillRect(hx - 14, hy - 22, 28, 5);
+        ctx.fillStyle = '#e0a94f'; ctx.fillRect(hx - 13, hy - 21, 26 * ratio, 3);
+      }
+    }
+  }
 
   // 4. Cadavres
   for (const corpse of world.corpses) {
@@ -737,6 +778,7 @@ export function renderMinimap(minimapCanvas, world, player) {
       if (t === 1) col = '#d8c088';
       else if (t === 2) col = '#558c44';
       else if (t === 3) col = '#3d6e31';
+      else if (t === 4) col = '#74b552';
 
       if (world.floors[key]) {
         const ft = typeof world.floors[key] === 'string' ? world.floors[key] : world.floors[key].type;
@@ -859,6 +901,21 @@ function drawAnimal(ctx, a, now, world) {
       ctx.moveTo(10, 4 + bob); ctx.quadraticCurveTo(15, 9 + bob, 12, 10 + bob);
       ctx.stroke();
     }
+  } else if (a.animalType === 'pig') {
+    ctx.fillStyle = a.hurtTimer > 0 ? '#ffd6d6' : '#f0a6b4';
+    ctx.strokeStyle = '#5c2e38'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.ellipse(-1, bob, 13.5, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#d98496'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(-14.5, bob, 2.5, 0, Math.PI * 1.6); ctx.stroke();
+    ctx.fillStyle = a.hurtTimer > 0 ? '#ffd6d6' : '#f2b0bc';
+    ctx.strokeStyle = '#5c2e38'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(11, bob, 6.2, 5.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#e0899a';
+    ctx.fillRect(8, -7.2 + bob, 3.8, 3.2); ctx.fillRect(8, 4.0 + bob, 3.8, 3.2);
+    ctx.fillStyle = '#e07b8e';
+    ctx.beginPath(); ctx.ellipse(16, bob, 3.0, 3.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#5c2e38';
+    ctx.fillRect(15.3, -1.6 + bob, 1.3, 1.3); ctx.fillRect(15.3, 0.6 + bob, 1.3, 1.3);
   } else {
     ctx.fillStyle = a.hurtTimer > 0 ? '#ffb3b3' : '#ece7df';
     ctx.strokeStyle = '#2e261f'; ctx.lineWidth = 1.7;
@@ -1084,7 +1141,20 @@ function drawObject(ctx, obj, now, spawnBedId, sun = { sx: 5, sy: 12, alpha: 0.2
   ctx.save();
   if (obj.rotation) ctx.rotate(obj.rotation * (Math.PI / 2));
 
-  if (obj.type === 'tree') {
+  if (obj.type === 'birch_tree') {
+    ctx.fillStyle = `rgba(8, 12, 10, ${sun.alpha})`;
+    ctx.beginPath(); ctx.ellipse(sun.sx * 0.9, 11 + sun.sy * 0.6, 25, 13, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#efeae0'; ctx.strokeStyle = '#2e2a24'; ctx.lineWidth = 1.8;
+    ctx.fillRect(-6.5, -4, 13, 20); ctx.strokeRect(-6.5, -4, 13, 20);
+    ctx.fillStyle = '#302c26';
+    ctx.fillRect(-5.5, 0, 6, 2); ctx.fillRect(-1, 5, 6.5, 2); ctx.fillRect(-5, 10, 5.5, 1.8);
+    ctx.fillStyle = '#3e8c3a'; ctx.beginPath(); ctx.arc(wind * 0.7, -11, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#1f4f1d'; ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.fillStyle = '#62b853';
+    ctx.beginPath(); ctx.arc(-7 + wind, -15, 14, 0, Math.PI * 2); ctx.arc(8 + wind, -11, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#89db72';
+    ctx.beginPath(); ctx.arc(-6 + wind, -18, 8, 0, Math.PI * 2); ctx.fill();
+  } else if (obj.type === 'tree') {
     ctx.fillStyle = `rgba(8, 12, 10, ${sun.alpha})`;
     ctx.beginPath(); ctx.ellipse(sun.sx, 10 + sun.sy * 0.55, 24, 13, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#5e391c'; ctx.strokeStyle = '#29170a'; ctx.lineWidth = 1.6;
@@ -1461,6 +1531,15 @@ function drawPlayer(ctx, player, now, world) {
   ctx.fillStyle = '#3d2618';
   ctx.beginPath(); ctx.arc(0, 0, 8.5, Math.PI * 0.55, Math.PI * 1.45); ctx.fill();
   ctx.restore();
+
+  if (player.trappedHoleKey) {
+    const pct = Math.min(1, (player.escapeProgress || 0) / 1.2);
+    ctx.save();
+    ctx.translate(player.x, player.y - 30);
+    ctx.fillStyle = '#140f0c'; ctx.fillRect(-18, 0, 36, 6);
+    ctx.fillStyle = '#ffd166'; ctx.fillRect(-17, 1, 34 * pct, 4);
+    ctx.restore();
+  }
 }
 
 function drawFireSprite(ctx, now, seed) {
@@ -1557,4 +1636,71 @@ function punchLight(ctx, x, y, radius) {
   grad.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = grad;
   ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+}
+
+export function renderTreasureMap(mapCanvas, world, player, mapData) {
+  if (!mapCanvas || !world || !mapData) return;
+  const mctx = mapCanvas.getContext('2d');
+  const w = mapCanvas.width;
+  const h = mapCanvas.height;
+  const tx = mapData.tx;
+  const ty = mapData.ty;
+  const halfSpan = 28;
+  const cell = w / (halfSpan * 2);
+
+  mctx.fillStyle = '#d8be8b';
+  mctx.fillRect(0, 0, w, h);
+
+  for (let dy = -halfSpan; dy < halfSpan; dy++) {
+    for (let dx = -halfSpan; dx < halfSpan; dx++) {
+      const gx = tx + dx;
+      const gy = ty + dy;
+      const t = getTileAtGrid(world, gx, gy);
+      let col = '#b8a06a';
+      if (t === 0) col = '#6f97a8';
+      else if (t === 1) col = '#e3cc98';
+      else if (t === 2) col = '#a9b576';
+      else if (t === 3) col = '#7b9459';
+      else if (t === 4) col = '#bdd184';
+      mctx.fillStyle = col;
+      mctx.fillRect((dx + halfSpan) * cell, (dy + halfSpan) * cell, cell + 0.6, cell + 0.6);
+    }
+  }
+
+  mctx.strokeStyle = '#6e4a26';
+  mctx.lineWidth = 4;
+  mctx.strokeRect(2, 2, w - 4, h - 4);
+  mctx.fillStyle = '#472c14';
+  mctx.font = '900 13px sans-serif';
+  mctx.textAlign = 'center';
+  mctx.fillText('N', w / 2, 18);
+
+  const cx = w / 2;
+  const cy = h / 2;
+  mctx.strokeStyle = mapData.found ? '#2ecc71' : '#d63031';
+  mctx.lineWidth = 4.5;
+  mctx.lineCap = 'round';
+  mctx.beginPath();
+  mctx.moveTo(cx - 10, cy - 10); mctx.lineTo(cx + 10, cy + 10);
+  mctx.moveTo(cx + 10, cy - 10); mctx.lineTo(cx - 10, cy + 10);
+  mctx.stroke();
+
+  const pgx = player.x / TILE_SIZE;
+  const pgy = player.y / TILE_SIZE;
+  const rawX = (pgx - tx + halfSpan) * cell;
+  const rawY = (pgy - ty + halfSpan) * cell;
+  const px = Math.max(10, Math.min(w - 10, rawX));
+  const py = Math.max(10, Math.min(h - 10, rawY));
+
+  mctx.save();
+  mctx.translate(px, py);
+  mctx.rotate(player.angle || 0);
+  mctx.fillStyle = '#ffffff';
+  mctx.strokeStyle = '#1b140e';
+  mctx.lineWidth = 2;
+  mctx.beginPath();
+  mctx.moveTo(9, 0); mctx.lineTo(-6, -5.5); mctx.lineTo(-3, 0); mctx.lineTo(-6, 5.5);
+  mctx.closePath();
+  mctx.fill(); mctx.stroke();
+  mctx.restore();
 }

@@ -7,7 +7,7 @@ import {
 } from './world.js';
 import { drawHudIcon, drawDayNightClock, drawLogoEmblem } from './sprites.js';
 import { playSfx, isSoundEnabled, setSoundEnabled } from './audio.js';
-import { renderGame, renderMinimap } from './render.js';
+import { renderGame, renderMinimap, renderTreasureMap } from './render.js';
 import {
   BASE_ZOOM, INDOOR_ZOOM, INDOOR_NIGHT_ZOOM, ANIMAL_VISION_RANGE, CONTINUOUS_BUILD_TYPES,
   dom, state, keys, mouse, callbacks,
@@ -27,7 +27,7 @@ import {
   handleImportFile, updatePauseExportStatus, exportCurrentSurvivalFromGame, exportFullBackup,
   initMenuPreviewWorld, returnToMenu, resetCurrentSurvival, respawnInWorld
 } from './saves.js';
-import { sortBackpack } from './inventory.js';
+import { sortBackpack, applyPlayerDamage, updateArmorHud } from './inventory.js';
 import { refreshInventoryUI, closeInventory, toggleSmartInventory } from './crafting.js';
 import { updateTutorialUI, updateDynamicKeyLabels } from './tutorial.js';
 import {
@@ -37,7 +37,7 @@ import {
 import { alertHerd, handleAnimalDeath, handleMobDeath, moveMobSmart, moveAnimalFlee } from './ai.js';
 import {
   findHammerActionAtPoint, findStructureHpAtPoint, renderCostPrompt, hideCostPrompt,
-  performAttack, getBuildPreview, useSelectedItem
+  performAttack, getBuildPreview, useSelectedItem, findNearestOpenHole, closeTreasureMapModal
 } from './combat.js';
 import { pollGamepad, bindInputEvents } from './input.js';
 
@@ -55,7 +55,7 @@ document.querySelectorAll('.vital-icon').forEach(el => {
 function togglePause() {
   if (state.mode !== 'playing' || state.isDead) return;
   if (!dom.controlsModal.classList.contains('hidden')) { closeControlsModal(); return; }
-  if (state.invOpen || state.activeFurnace || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen) { closeAllModals(); refreshInventoryUI(); return; }
+  if (state.invOpen || state.activeFurnace || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen || state.activeMap) { closeAllModals(); refreshInventoryUI(); return; }
   state.paused = !state.paused;
   mouse.down = false; hideTooltip();
   if (state.paused) {
@@ -133,7 +133,7 @@ function update(dt, now) {
 
   updateTutorialUI(false);
 
-  const uiBusy = state.invOpen || Boolean(state.activeFurnace) || Boolean(state.activePurifier) || Boolean(state.activeChest) || Boolean(state.activeCorpse) || state.bestiaryOpen;
+  const uiBusy = state.invOpen || Boolean(state.activeFurnace) || Boolean(state.activePurifier) || Boolean(state.activeChest) || Boolean(state.activeCorpse) || state.bestiaryOpen || Boolean(state.activeMap);
 
   if (!uiBusy) {
     let dx = state.gpMoveX, dy = state.gpMoveY;
@@ -142,8 +142,43 @@ function update(dt, now) {
     if (keys[state.keybinds.left.code] || (!isArrowBoundElsewhere('ArrowLeft') && keys['ArrowLeft'])) dx -= 1;
     if (keys[state.keybinds.right.code] || (!isArrowBoundElsewhere('ArrowRight') && keys['ArrowRight'])) dx += 1;
 
+    if (state.player.holeImmunityTimer > 0) state.player.holeImmunityTimer = Math.max(0, state.player.holeImmunityTimer - dt);
+    const pHoleKey = `${Math.floor(state.player.x / TILE_SIZE)},${Math.floor(state.player.y / TILE_SIZE)}`;
+    const curHole = state.world.holes?.[pHoleKey];
+    if (!state.player.trappedHoleKey && curHole && curHole.open && !(state.player.holeImmunityTimer > 0)) {
+      const hx = curHole.gx * TILE_SIZE + TILE_SIZE / 2;
+      const hy = curHole.gy * TILE_SIZE + TILE_SIZE / 2;
+      if (Math.hypot(state.player.x - hx, state.player.y - hy) < 16) {
+        state.player.trappedHoleKey = pHoleKey;
+        state.player.escapeProgress = 0;
+        state.player.x = hx; state.player.y = hy;
+        addFloatingText(hx, hy - 26, 'Tombe dans un trou ! Maintenez une direction pour sortir', '#ffd166', true);
+      }
+    }
+    if (state.player.trappedHoleKey && !state.world.holes?.[state.player.trappedHoleKey]?.open) {
+      state.player.trappedHoleKey = null;
+      state.player.escapeProgress = 0;
+    }
+
     state.player.isMoving = false;
-    if (dx !== 0 || dy !== 0) {
+    if (state.player.trappedHoleKey) {
+      if (dx !== 0 || dy !== 0) {
+        const len = Math.hypot(dx, dy); dx /= len; dy /= len;
+        state.player.escapeProgress = (state.player.escapeProgress || 0) + dt;
+        if (state.player.escapeProgress >= 1.2) {
+          state.player.trappedHoleKey = null;
+          state.player.escapeProgress = 0;
+          state.player.holeImmunityTimer = 1.6;
+          const ex = state.player.x + dx * 32;
+          const ey = state.player.y + dy * 32;
+          if (!isBlocked(state.world, ex, ey, state.player.radius)) { state.player.x = ex; state.player.y = ey; }
+          playSfx('dig');
+          addFloatingText(state.player.x, state.player.y - 24, 'Sorti du trou !', '#72e69b', true);
+        }
+      } else {
+        state.player.escapeProgress = Math.max(0, (state.player.escapeProgress || 0) - dt * 0.6);
+      }
+    } else if (dx !== 0 || dy !== 0) {
       const len = Math.hypot(dx, dy); dx /= len; dy /= len;
       const oldX = state.player.x; const oldY = state.player.y;
       const waterMul = getWaterSpeedMultiplier(state.world, state.player.x, state.player.y);
@@ -345,11 +380,17 @@ function update(dt, now) {
       else if (near && near.kind === 'combiner') { dom.contextPrompt.textContent = `${kInt} : Ouvrir le Combineur`; dom.contextPrompt.classList.remove('hidden'); }
       else if (near && near.kind === 'door') { dom.contextPrompt.textContent = near.ref.open ? `${kInt} : Fermer la porte` : `${kInt} : Ouvrir la porte`; dom.contextPrompt.classList.remove('hidden'); }
       else if (nearBench) { dom.contextPrompt.textContent = `${kInv} : Ouvrir l Etabli`; dom.contextPrompt.classList.remove('hidden'); }
-      else if (nearWater) {
-        const canFill = heldItem && (heldItem.type === 'canteen_empty' || heldItem.type === 'purifying_canteen' || heldItem.fillItem);
-        dom.contextPrompt.textContent = canFill ? `${kInt} / ${kUse} : Puiser de l eau salee` : 'Gourde requise pour puiser l eau';
-        dom.contextPrompt.classList.remove('hidden');
-      } else { dom.contextPrompt.classList.add('hidden'); }
+      else {
+        const nearHole = findNearestOpenHole(state.player.x, state.player.y, 72);
+        if (nearHole) {
+          dom.contextPrompt.textContent = nearHole.item ? `${kInt} : Recuperer l objet cache` : (heldItem ? `${kInt} : Cacher l objet dans le trou` : 'Trou ouvert (Pelle + Clic Droit : reboucher)');
+          dom.contextPrompt.classList.remove('hidden');
+        } else if (nearWater) {
+          const canFill = heldItem && (heldItem.type === 'canteen_empty' || heldItem.type === 'purifying_canteen' || heldItem.fillItem);
+          dom.contextPrompt.textContent = canFill ? `${kInt} / ${kUse} : Puiser de l eau salee` : 'Gourde requise pour puiser l eau';
+          dom.contextPrompt.classList.remove('hidden');
+        } else { dom.contextPrompt.classList.add('hidden'); }
+      }
     }
   } else {
     dom.contextPrompt.classList.add('hidden');
@@ -362,8 +403,14 @@ function update(dt, now) {
     state.deathLockTimer = 1.05;
     mouse.down = false; mouse.rightDown = false; state.gpAttackDown = false;
     closeAllModals();
-    const hasLoot = state.player.slots.some(Boolean);
-    if (hasLoot) { state.world.corpses.push(createCorpse(state.player.x, state.player.y, state.player.slots)); state.player.slots = Array(24).fill(null); }
+    const armorPieces = state.player.armor ? Object.values(state.player.armor).filter(Boolean) : [];
+    const allLoot = [...state.player.slots.filter(Boolean), ...armorPieces];
+    const hasLoot = allLoot.length > 0;
+    if (hasLoot) {
+      state.world.corpses.push(createCorpse(state.player.x, state.player.y, allLoot));
+      state.player.slots = Array(24).fill(null);
+      state.player.armor = { helmet: null, chestplate: null, leggings: null };
+    }
     refreshInventoryUI();
     playSfx('hurt');
     dom.gameoverStats.textContent = `Vous avez survecu jusqu'au Jour ${state.dayCount}. ${hasLoot ? 'Votre equipement repose sur votre cadavre.' : ''}`;
@@ -434,10 +481,10 @@ function update(dt, now) {
       }
     } else if (!hit && p.owner === 'skeleton') {
       if (Math.hypot(p.x - state.player.x, p.y - state.player.y) < state.player.radius + 5) {
-        state.player.hp = Math.max(0, state.player.hp - p.damage);
+        const dealt = applyPlayerDamage(p.damage);
         state.player.hurtTimer = 0.22; state.screenShake = Math.max(state.screenShake, 0.45);
         playSfx('hurt'); addParticles(state.player.x, state.player.y, '#e74c3c', 6);
-        addFloatingText(state.player.x, state.player.y - 22, `-${p.damage}`, '#ff7675');
+        addFloatingText(state.player.x, state.player.y - 22, `-${dealt}`, '#ff7675');
         hit = true;
       }
     }
@@ -471,6 +518,22 @@ function update(dt, now) {
     }
 
     if (a.stunTimer > 0) { a.stunTimer -= dt; continue; }
+    if (a.holeImmunityTimer > 0) a.holeImmunityTimer -= dt;
+    if (a.trappedTimer > 0) {
+      a.trappedTimer -= dt;
+      if (a.trappedTimer <= 0) a.holeImmunityTimer = 2.5;
+      continue;
+    }
+    const aHole = state.world.holes?.[`${Math.floor(a.x / TILE_SIZE)},${Math.floor(a.y / TILE_SIZE)}`];
+    if (aHole && aHole.open && !(a.holeImmunityTimer > 0)) {
+      const hx = aHole.gx * TILE_SIZE + TILE_SIZE / 2;
+      const hy = aHole.gy * TILE_SIZE + TILE_SIZE / 2;
+      if (Math.hypot(a.x - hx, a.y - hy) < 16) {
+        a.x = hx; a.y = hy; a.trappedTimer = 10.0;
+        addParticles(hx, hy, '#6e4a26', 6);
+        continue;
+      }
+    }
 
     const herd = herdStats.get(a.herdId);
     const centerX = herd && herd.count > 0 ? herd.sumX / herd.count : a.x;
@@ -606,6 +669,22 @@ function update(dt, now) {
     }
 
     if (mob.stunTimer > 0) { mob.stunTimer -= dt; continue; }
+    if (mob.holeImmunityTimer > 0) mob.holeImmunityTimer -= dt;
+    if (mob.trappedTimer > 0) {
+      mob.trappedTimer -= dt;
+      if (mob.trappedTimer <= 0) mob.holeImmunityTimer = 2.5;
+      continue;
+    }
+    const mHole = state.world.holes?.[`${Math.floor(mob.x / TILE_SIZE)},${Math.floor(mob.y / TILE_SIZE)}`];
+    if (mHole && mHole.open && !(mob.holeImmunityTimer > 0)) {
+      const hx = mHole.gx * TILE_SIZE + TILE_SIZE / 2;
+      const hy = mHole.gy * TILE_SIZE + TILE_SIZE / 2;
+      if (Math.hypot(mob.x - hx, mob.y - hy) < 16) {
+        mob.x = hx; mob.y = hy; mob.trappedTimer = 10.0;
+        addParticles(hx, hy, '#6e4a26', 6);
+        continue;
+      }
+    }
 
     const oldMx = mob.x; const oldMy = mob.y;
     const distToPlayer = Math.hypot(state.player.x - mob.x, state.player.y - mob.y);
@@ -715,10 +794,10 @@ function update(dt, now) {
       if (canHitPlayerDirectly) {
         mob.angle = Math.atan2(state.player.y - mob.y, state.player.x - mob.x);
         if (mob.attackCooldown <= 0) {
-          state.player.hp = Math.max(0, state.player.hp - 12);
+          const dealt = applyPlayerDamage(12);
           state.player.hurtTimer = 0.22; state.screenShake = Math.max(state.screenShake, 0.55);
           mob.attackCooldown = 1.0; playSfx('hurt');
-          addFloatingText(state.player.x, state.player.y - 20, '-12', '#ff7675');
+          addFloatingText(state.player.x, state.player.y - 20, `-${dealt}`, '#ff7675');
         }
       } else {
         const flow = getFlowDirection(state.world, state.zombieFlowField, mob.x, mob.y, state.player.x, state.player.y);
@@ -867,6 +946,7 @@ document.getElementById('chest-sort-btn').onclick = sortChest;
 document.getElementById('chest-deposit-btn').onclick = depositDuplicatesToChest;
 document.getElementById('chest-close').onclick = closeChestModal;
 document.getElementById('corpse-close').onclick = closeCorpseModal;
+document.getElementById('map-close').onclick = closeTreasureMapModal;
 document.getElementById('corpse-take-all').onclick = takeAllFromCorpse;
 
 document.getElementById('pause-toggle').onclick = togglePause;
@@ -900,7 +980,8 @@ function loop(now) {
   }
   pollGamepad(dt);
   update(dt, now);
-  const preview = state.mode === 'playing' && !state.paused && !state.isDead && !state.invOpen && !state.activeFurnace && !state.activePurifier && !state.activeChest && !state.activeCorpse && !state.bestiaryOpen ? getBuildPreview() : null;
+  if (state.activeMap && state.mode === 'playing') renderTreasureMap(dom.treasureMapCanvas, state.world, state.player, state.activeMap);
+  const preview = state.mode === 'playing' && !state.paused && !state.isDead && !state.invOpen && !state.activeFurnace && !state.activePurifier && !state.activeChest && !state.activeCorpse && !state.bestiaryOpen && !state.activeMap ? getBuildPreview() : null;
   renderGame(dom.ctx, dom.canvas, {
     world: state.world, player: state.player, camera: state.camera, timeOfDay: state.timeOfDay, now,
     shake: state.screenShake, preview,

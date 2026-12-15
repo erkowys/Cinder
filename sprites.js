@@ -7,6 +7,170 @@ export function drawItemSprite(ctx, itemId, size = 32, slotData = null) {
   ctx.translate(16, 16);
 
   switch (itemId) {
+    case 'birch_wood': {
+      ctx.save(); ctx.rotate(-0.2);
+      ctx.fillStyle = '#ece6da'; ctx.strokeStyle = '#332e26'; ctx.lineWidth = 1.6;
+      roundRect(ctx, -11, -6, 22, 12, 3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#36322d';
+      ctx.fillRect(-7, -3.5, 5, 1.8); ctx.fillRect(1, 1.5, 6, 1.8); ctx.fillRect(-3, 2, 3.5, 1.5);
+      ctx.fillStyle = '#d9c5a0';
+      ctx.beginPath(); ctx.ellipse(9, 0, 2.8, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+      break;
+    }
+
+    case 'pork_raw': {
+      ctx.save(); ctx.rotate(-0.2);
+      ctx.fillStyle = '#f2a2ae'; ctx.strokeStyle = '#6e2c38'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(0, 0, 11, 7.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffd9df';
+      ctx.beginPath(); ctx.ellipse(-2, -1.5, 5.5, 3, -0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff3e6'; ctx.strokeStyle = '#6e2c38'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(6.5, 1.5, 2.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+      break;
+    }
+
+    case 'pork_cooked': {
+      ctx.save(); ctx.rotate(-0.2);
+      ctx.fillStyle = '#b5562d'; ctx.strokeStyle = '#471e0c'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(0, 0, 11, 7.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#d97a4a';
+      ctx.beginPath(); ctx.ellipse(-2, -1.5, 5.5, 3, -0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#471e0c'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(-2, 4); ctx.moveTo(0, -4.5); ctx.lineTo(4, 3.5); ctx.stroke();
+      ctx.fillStyle = '#fff3e6';
+      ctx.beginPath(); ctx.arc(6.5, 1.5, 2.4, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      break;
+    }
+
+    case 'entity_pig': {
+      ctx.fillStyle = '#f0a6b4'; ctx.strokeStyle = '#5c2e38'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(-1, 2, 10, 7.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(8.5, 1, 5.2, 4.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e07b8e';
+      ctx.beginPath(); ctx.ellipse(12, 1.5, 2.6, 3.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#5c2e38';
+      ctx.fillRect(11.3, 0.2, 1.2, 1.4); ctx.fillRect(11.3, 2.1, 1.2, 1.4);
+      break;
+    }
+
+    case 'entity_birch_tree': {
+      ctx.fillStyle = '#ece6da'; ctx.strokeStyle = '#2e2a24'; ctx.lineWidth = 1.3;
+      ctx.fillRect(-3.5, 1, 7, 11); ctx.strokeRect(-3.5, 1, 7, 11);
+      ctx.fillStyle = '#2e2a24'; ctx.fillRect(-3, 4, 4, 1.4); ctx.fillRect(-1, 8, 4, 1.4);
+      ctx.fillStyle = '#4ea649'; ctx.strokeStyle = '#1f4d1d'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(0, -4, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#7ed46a';
+      ctx.beginPath(); ctx.arc(-3, -7, 5, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+
+    case 'wood_shovel':
+    case 'stone_shovel':
+    case 'stone_shovel_birch':
+    case 'flint_shovel': {
+      const isBirch = itemId.endsWith('_birch');
+      const isFlint = itemId.startsWith('flint_');
+      const isWood = itemId.startsWith('wood_');
+      ctx.save(); ctx.rotate(-Math.PI / 4);
+      ctx.fillStyle = isBirch ? '#ede7db' : '#7a4d24';
+      ctx.strokeStyle = '#261508'; ctx.lineWidth = 1.4;
+      ctx.fillRect(-1.8, -4, 3.6, 17); ctx.strokeRect(-1.8, -4, 3.6, 17);
+      if (isBirch) {
+        ctx.fillStyle = '#332f2a';
+        ctx.fillRect(-1.6, 1, 2.4, 1.3); ctx.fillRect(-0.8, 6, 2.4, 1.3); ctx.fillRect(-1.6, 10, 2.2, 1.3);
+      }
+      ctx.fillStyle = isWood ? '#b3814f' : (isFlint ? '#485460' : '#9aa7b0');
+      ctx.strokeStyle = '#1d2226'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-5.5, -4); ctx.lineTo(5.5, -4); ctx.lineTo(4.5, -11); ctx.quadraticCurveTo(0, -14.5, -4.5, -11);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+      break;
+    }
+
+    case 'stone_axe_birch': {
+      ctx.save(); ctx.rotate(-Math.PI / 4);
+      ctx.fillStyle = '#ede7db'; ctx.strokeStyle = '#261508'; ctx.lineWidth = 1.4;
+      ctx.fillRect(-2, -10, 4, 22); ctx.strokeRect(-2, -10, 4, 22);
+      ctx.fillStyle = '#332f2a';
+      ctx.fillRect(-1.8, -1, 2.6, 1.4); ctx.fillRect(-0.8, 4, 2.6, 1.4); ctx.fillRect(-1.8, 8.5, 2.4, 1.4);
+      ctx.fillStyle = '#9aa7b0'; ctx.strokeStyle = '#21272b'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(-1, -11); ctx.lineTo(10, -13); ctx.quadraticCurveTo(13, -6, 9, -1); ctx.lineTo(-1, -3); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+      break;
+    }
+
+    case 'stone_pick_birch': {
+      ctx.save(); ctx.rotate(-Math.PI / 4);
+      ctx.fillStyle = '#ede7db'; ctx.strokeStyle = '#261508'; ctx.lineWidth = 1.4;
+      ctx.fillRect(-2, -9, 4, 21); ctx.strokeRect(-2, -9, 4, 21);
+      ctx.fillStyle = '#332f2a';
+      ctx.fillRect(-1.8, -1, 2.6, 1.4); ctx.fillRect(-0.8, 4, 2.6, 1.4); ctx.fillRect(-1.8, 8.5, 2.4, 1.4);
+      ctx.fillStyle = '#9aa7b0'; ctx.strokeStyle = '#21272b'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(-12, -7); ctx.quadraticCurveTo(0, -14, 12, -7); ctx.lineTo(10, -4); ctx.quadraticCurveTo(0, -9.5, -10, -4); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+      break;
+    }
+
+    case 'stone_sword_birch': {
+      ctx.save(); ctx.rotate(-Math.PI / 4);
+      ctx.fillStyle = '#ede7db'; ctx.strokeStyle = '#261508'; ctx.lineWidth = 1.3;
+      ctx.fillRect(-2, 4, 4, 9); ctx.strokeRect(-2, 4, 4, 9);
+      ctx.fillStyle = '#332f2a';
+      ctx.fillRect(-1.8, 6.5, 2.5, 1.3); ctx.fillRect(-0.7, 9.8, 2.4, 1.3);
+      ctx.fillStyle = '#6b4728'; ctx.fillRect(-6, 2.5, 12, 3); ctx.strokeRect(-6, 2.5, 12, 3);
+      ctx.fillStyle = '#b4c2cc'; ctx.strokeStyle = '#20262b'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(-3.2, 2.5); ctx.lineTo(-2.6, -11); ctx.lineTo(0, -14.5); ctx.lineTo(2.6, -11); ctx.lineTo(3.2, 2.5); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+      break;
+    }
+
+    case 'leather_helmet': {
+      ctx.fillStyle = '#8c5228'; ctx.strokeStyle = '#2b1608'; ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.arc(0, 1, 10.5, Math.PI, 0);
+      ctx.lineTo(10.5, 8); ctx.lineTo(5.5, 8); ctx.lineTo(5.5, 2); ctx.lineTo(-5.5, 2); ctx.lineTo(-5.5, 8); ctx.lineTo(-10.5, 8);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#c98e57'; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.arc(0, 1, 7.5, Math.PI + 0.3, -0.3); ctx.stroke();
+      break;
+    }
+
+    case 'leather_chestplate': {
+      ctx.fillStyle = '#854b22'; ctx.strokeStyle = '#2b1608'; ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.moveTo(-11, -9); ctx.lineTo(-4.5, -10); ctx.lineTo(0, -5); ctx.lineTo(4.5, -10); ctx.lineTo(11, -9);
+      ctx.lineTo(12, -1); ctx.lineTo(8, 0); ctx.lineTo(8, 11); ctx.lineTo(-8, 11); ctx.lineTo(-8, 0); ctx.lineTo(-12, -1);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#c98e57'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(-6, 2); ctx.lineTo(6, 2); ctx.moveTo(0, -4); ctx.lineTo(0, 10); ctx.stroke();
+      break;
+    }
+
+    case 'leather_leggings': {
+      ctx.fillStyle = '#75411c'; ctx.strokeStyle = '#2b1608'; ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.moveTo(-8.5, -10); ctx.lineTo(8.5, -10); ctx.lineTo(9.5, 11); ctx.lineTo(2.5, 11);
+      ctx.lineTo(0, -1); ctx.lineTo(-2.5, 11); ctx.lineTo(-9.5, 11);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#c98e57'; ctx.fillRect(-8, -10, 16, 3);
+      break;
+    }
+
+    case 'treasure_map': {
+      ctx.fillStyle = '#e0c692'; ctx.strokeStyle = '#5c3c1a'; ctx.lineWidth = 1.7;
+      roundRect(ctx, -10, -10, 20, 20, 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#9c7846'; ctx.lineWidth = 1.1; ctx.setLineDash([2, 2]);
+      ctx.beginPath(); ctx.moveTo(-6, 5); ctx.quadraticCurveTo(-1, -1, 4, -4); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#d63031'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(2, -7); ctx.lineTo(7, -2); ctx.moveTo(7, -7); ctx.lineTo(2, -2); ctx.stroke();
+      break;
+    }
+
     case 'wood': {
       ctx.rotate(-0.35);
       ctx.fillStyle = '#5c381c'; ctx.strokeStyle = '#2b180b'; ctx.lineWidth = 1.6;
@@ -731,6 +895,12 @@ export function drawHudIcon(canvas, type) {
     ctx.moveTo(0, -8);
     ctx.bezierCurveTo(6.5, -1, 7, 7, 0, 7.5);
     ctx.bezierCurveTo(-7, 7, -6.5, -1, 0, -8);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  } else if (type === 'armor') {
+    ctx.fillStyle = '#c98e57'; ctx.strokeStyle = '#2b1608'; ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, -7.5); ctx.lineTo(6.5, -5); ctx.lineTo(5.5, 2.5); ctx.quadraticCurveTo(0, 7.5, 0, 7.5);
+    ctx.quadraticCurveTo(0, 7.5, -5.5, 2.5); ctx.lineTo(-6.5, -5);
     ctx.closePath(); ctx.fill(); ctx.stroke();
   } else if (type === 'oxygen') {
     // Bulles d'air pour la barre d'oxygene

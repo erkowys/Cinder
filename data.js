@@ -1,4 +1,4 @@
-export const GAME_VERSION = '0.11.6';
+export const GAME_VERSION = '0.12.0';
 export const TILE_SIZE = 48;
 export const CHUNK_SIZE = 16;
 
@@ -11,6 +11,7 @@ export const PLAYER_STRUCTURES = new Set([
 export const ITEMS = {
   // Ressources
   wood: { id: 'wood', name: 'Bois', type: 'resource', sortGroup: 4, maxStack: 64, color: '#8b5a2b', info: 'Materiau de base et combustible (1 cuisson au Four).' },
+  birch_wood: { id: 'birch_wood', name: 'Bois Bouleau', type: 'resource', sortGroup: 4, maxStack: 64, color: '#e8e2d5', info: 'Bois blanc de la Foret de Bouleaux. Renforce les outils en pierre au Combineur (durabilite x2).' },
   stone: { id: 'stone', name: 'Pierre', type: 'resource', sortGroup: 4, maxStack: 64, color: '#7f8c8d', info: 'Permet de forger des outils, le Four et des fortifications.' },
   coal: { id: 'coal', name: 'Charbon', type: 'resource', sortGroup: 4, maxStack: 64, color: '#2b2d30', info: 'Combustible puissant : 1 Charbon cuit 2 viandes au Four.' },
   flint: { id: 'flint', name: 'Silex', type: 'resource', sortGroup: 4, maxStack: 64, color: '#485460', info: 'Pierre tranchante (30% sur les rochers).' },
@@ -26,26 +27,45 @@ export const ITEMS = {
   mutton_cooked: { id: 'mutton_cooked', name: 'Mouton Cuit', type: 'food', sortGroup: 2, maxStack: 32, color: '#9e4724', hunger: 45, heal: 20, info: 'Viande de mouton grillee au Four.' },
   beef_raw: { id: 'beef_raw', name: 'Boeuf Cru', type: 'food', sortGroup: 2, maxStack: 32, color: '#b83c3c', hunger: 22, heal: 5, info: 'A cuire dans un Four pour un gros gain de faim et vie.' },
   beef_cooked: { id: 'beef_cooked', name: 'Steak Cuit', type: 'food', sortGroup: 2, maxStack: 32, color: '#7a3118', hunger: 60, heal: 28, info: 'Viande de vache cuite au Four. Tres nourrissant.' },
+  pork_raw: { id: 'pork_raw', name: 'Cotelette Crue', type: 'food', sortGroup: 2, maxStack: 32, color: '#e88b98', hunger: 20, heal: 4, info: 'Viande de cochon crue. A cuire dans un Four.' },
+  pork_cooked: { id: 'pork_cooked', name: 'Cotelette Cuite', type: 'food', sortGroup: 2, maxStack: 32, color: '#b85a32', hunger: 52, heal: 24, info: 'Cotelette de porc grillee au Four (+52 Faim, +24 Vie).' },
 
-  // Outils & Armes - Tier Bois (recyclables au Four)
-  wood_axe: { id: 'wood_axe', name: 'Hache Bois', type: 'tool', toolType: 'axe', sortGroup: 1, tier: 1, power: 24, cooldown: 0.30, maxStack: 1, slashColor: 'rgba(215, 165, 105, 0.75)', color: '#a67c52', info: 'Coupe les arbres (requise pour Grands Arbres). Recyclable au Four.' },
-  wood_pick: { id: 'wood_pick', name: 'Pioche Bois', type: 'tool', toolType: 'pick', sortGroup: 1, tier: 1, power: 24, cooldown: 0.32, maxStack: 1, slashColor: 'rgba(215, 165, 105, 0.7)', color: '#9c7853', info: 'Indispensable pour miner la pierre et le charbon. Recyclable au Four.' },
-  wood_sword: { id: 'wood_sword', name: 'Epee Bois', type: 'tool', toolType: 'sword', sortGroup: 1, tier: 1, power: 22, cooldown: 0.28, maxStack: 1, slashColor: 'rgba(235, 195, 130, 0.8)', color: '#b5844e', info: 'Arme legere de debut de survie. Recyclable au Four.' },
+  // Outils & Armes - Tier Bois (50 durabilite, recyclables au Four)
+  wood_axe: { id: 'wood_axe', name: 'Hache Bois', type: 'tool', toolType: 'axe', sortGroup: 1, tier: 1, power: 24, cooldown: 0.30, maxDurability: 50, maxStack: 1, slashColor: 'rgba(215, 165, 105, 0.75)', color: '#a67c52', info: 'Coupe les arbres (requise pour Grands Arbres). 50 durabilite.' },
+  wood_pick: { id: 'wood_pick', name: 'Pioche Bois', type: 'tool', toolType: 'pick', sortGroup: 1, tier: 1, power: 24, cooldown: 0.32, maxDurability: 50, maxStack: 1, slashColor: 'rgba(215, 165, 105, 0.7)', color: '#9c7853', info: 'Indispensable pour miner la pierre et le charbon. 50 durabilite.' },
+  wood_sword: { id: 'wood_sword', name: 'Epee Bois', type: 'tool', toolType: 'sword', sortGroup: 1, tier: 1, power: 22, cooldown: 0.28, maxDurability: 50, maxStack: 1, slashColor: 'rgba(235, 195, 130, 0.8)', color: '#b5844e', info: 'Arme legere de debut de survie. 50 durabilite.' },
+  wood_shovel: { id: 'wood_shovel', name: 'Pelle Bois', type: 'tool', toolType: 'shovel', sortGroup: 1, tier: 1, power: 14, digHits: 6, cooldown: 0.34, maxDurability: 50, maxStack: 1, slashColor: 'rgba(215, 165, 105, 0.7)', color: '#a67c52', info: 'Creuse des trous (6 coups) et rebouche (Clic Droit). 50 durabilite.' },
 
   // Outils & Armes - Tier Silex
-  flint_axe: { id: 'flint_axe', name: 'Hache Silex', type: 'tool', toolType: 'axe', sortGroup: 1, tier: 2, power: 24, cooldown: 0.16, maxStack: 1, slashColor: 'rgba(255, 210, 120, 0.85)', color: '#576574', info: 'Meme puissance que le bois, mais coupe tres rapidement.' },
-  flint_pick: { id: 'flint_pick', name: 'Pioche Silex', type: 'tool', toolType: 'pick', sortGroup: 1, tier: 2, power: 24, cooldown: 0.17, maxStack: 1, slashColor: 'rgba(255, 210, 120, 0.85)', color: '#576574', info: 'Meme puissance que le bois, mais mine tres rapidement.' },
-  flint_dagger: { id: 'flint_dagger', name: 'Dague Silex', type: 'tool', toolType: 'dagger', sortGroup: 1, tier: 2, power: 16, bushPower: 25, cooldown: 0.13, maxStack: 1, slashColor: 'rgba(255, 210, 120, 0.9)', color: '#576574', info: 'Attaque ultra rapide + coupe les buissons a baies en un coup.' },
+  flint_axe: { id: 'flint_axe', name: 'Hache Silex', type: 'tool', toolType: 'axe', sortGroup: 1, tier: 2, power: 24, cooldown: 0.16, maxDurability: 200, maxStack: 1, slashColor: 'rgba(255, 210, 120, 0.85)', color: '#576574', info: 'Coupe tres rapidement. 200 durabilite.' },
+  flint_pick: { id: 'flint_pick', name: 'Pioche Silex', type: 'tool', toolType: 'pick', sortGroup: 1, tier: 2, power: 24, cooldown: 0.17, maxDurability: 200, maxStack: 1, slashColor: 'rgba(255, 210, 120, 0.85)', color: '#576574', info: 'Mine tres rapidement. 200 durabilite.' },
+  flint_dagger: { id: 'flint_dagger', name: 'Dague Silex', type: 'tool', toolType: 'dagger', sortGroup: 1, tier: 2, power: 16, bushPower: 25, cooldown: 0.13, maxDurability: 100, maxStack: 1, slashColor: 'rgba(255, 210, 120, 0.9)', color: '#576574', info: 'Attaque ultra rapide + coupe les buissons en un coup. 100 durabilite.' },
+  flint_shovel: { id: 'flint_shovel', name: 'Pelle Silex', type: 'tool', toolType: 'shovel', sortGroup: 1, tier: 2, power: 18, digHits: 2, cooldown: 0.20, maxDurability: 180, maxStack: 1, slashColor: 'rgba(255, 210, 120, 0.85)', color: '#576574', info: 'Creuse tres vite (2 coups par trou !). 180 durabilite.' },
 
-  // Outils & Armes - Tier Pierre
-  stone_axe: { id: 'stone_axe', name: 'Hache Pierre', type: 'tool', toolType: 'axe', sortGroup: 1, tier: 2, power: 42, cooldown: 0.28, maxStack: 1, slashColor: 'rgba(205, 218, 230, 0.82)', color: '#95a5a6', info: 'Abat les arbres et Grands Arbres tres rapidement.' },
-  stone_pick: { id: 'stone_pick', name: 'Pioche Pierre', type: 'tool', toolType: 'pick', sortGroup: 1, tier: 2, power: 42, cooldown: 0.30, maxStack: 1, slashColor: 'rgba(205, 218, 230, 0.82)', color: '#95a5a6', info: 'Mine la pierre et le charbon a grande vitesse.' },
-  stone_sword: { id: 'stone_sword', name: 'Epee Pierre', type: 'tool', toolType: 'sword', sortGroup: 1, tier: 2, power: 40, cooldown: 0.28, maxStack: 1, slashColor: 'rgba(240, 245, 255, 0.9)', color: '#bdc3c7', info: 'Lame lourde tres efficace la nuit.' },
+  // Outils & Armes - Tier Pierre (150 durabilite)
+  stone_axe: { id: 'stone_axe', name: 'Hache Pierre', type: 'tool', toolType: 'axe', sortGroup: 1, tier: 2, power: 42, cooldown: 0.28, maxDurability: 150, maxStack: 1, slashColor: 'rgba(205, 218, 230, 0.82)', color: '#95a5a6', info: 'Abat les arbres tres rapidement. 150 durabilite (renforcable au Bouleau).' },
+  stone_pick: { id: 'stone_pick', name: 'Pioche Pierre', type: 'tool', toolType: 'pick', sortGroup: 1, tier: 2, power: 42, cooldown: 0.30, maxDurability: 150, maxStack: 1, slashColor: 'rgba(205, 218, 230, 0.82)', color: '#95a5a6', info: 'Mine la pierre et le charbon a grande vitesse. 150 durabilite.' },
+  stone_sword: { id: 'stone_sword', name: 'Epee Pierre', type: 'tool', toolType: 'sword', sortGroup: 1, tier: 2, power: 40, cooldown: 0.28, maxDurability: 150, maxStack: 1, slashColor: 'rgba(240, 245, 255, 0.9)', color: '#bdc3c7', info: 'Lame lourde efficace la nuit. 150 durabilite.' },
+  stone_shovel: { id: 'stone_shovel', name: 'Pelle Pierre', type: 'tool', toolType: 'shovel', sortGroup: 1, tier: 2, power: 20, digHits: 4, cooldown: 0.30, maxDurability: 150, maxStack: 1, slashColor: 'rgba(205, 218, 230, 0.8)', color: '#95a5a6', info: 'Creuse des trous efficacement (4 coups). 150 durabilite.' },
 
-  // Armes speciales
-  club: { id: 'club', name: 'Gourdin', type: 'tool', toolType: 'club', sortGroup: 1, tier: 2, power: 10, stunDuration: 3.6, cooldown: 0.38, maxStack: 1, slashColor: 'rgba(255, 226, 130, 0.85)', color: '#7d502b', info: 'Faibles degats, mais met KO (etourdit) ennemis et animaux.' },
-  bow: { id: 'bow', name: 'Arc', type: 'tool', toolType: 'bow', sortGroup: 1, tier: 2, power: 34, cooldown: 0.44, maxStack: 1, color: '#8f5d30', info: 'Tire des fleches a distance (Clic Gauche). Consomme des Fleches.' },
-  hammer: { id: 'hammer', name: 'Marteau', type: 'tool', toolType: 'hammer', sortGroup: 1, tier: 3, power: 18, cooldown: 0.36, maxStack: 1, slashColor: 'rgba(215, 200, 175, 0.8)', color: '#5c6670', info: 'Fortifie Murs/Portes en Pierre (3 Bois) et repare toutes constructions endommagees (murs, portes, sols, toits).' },
+  // Outils Pierre renforces au Bois de Bouleau (Combineur : 300 durabilite !)
+  stone_axe_birch: { id: 'stone_axe_birch', name: 'Hache Pierre (Bouleau)', type: 'tool', toolType: 'axe', birchReinforced: true, sortGroup: 1, tier: 3, power: 42, cooldown: 0.28, maxDurability: 300, maxStack: 1, slashColor: 'rgba(235, 240, 245, 0.9)', color: '#e8e2d5', info: 'Hache en pierre a manche de bouleau : durabilite doublee (300).' },
+  stone_pick_birch: { id: 'stone_pick_birch', name: 'Pioche Pierre (Bouleau)', type: 'tool', toolType: 'pick', birchReinforced: true, sortGroup: 1, tier: 3, power: 42, cooldown: 0.30, maxDurability: 300, maxStack: 1, slashColor: 'rgba(235, 240, 245, 0.9)', color: '#e8e2d5', info: 'Pioche en pierre a manche de bouleau : durabilite doublee (300).' },
+  stone_sword_birch: { id: 'stone_sword_birch', name: 'Epee Pierre (Bouleau)', type: 'tool', toolType: 'sword', birchReinforced: true, sortGroup: 1, tier: 3, power: 40, cooldown: 0.28, maxDurability: 300, maxStack: 1, slashColor: 'rgba(245, 248, 255, 0.95)', color: '#e8e2d5', info: 'Epee en pierre a manche de bouleau : durabilite doublee (300).' },
+  stone_shovel_birch: { id: 'stone_shovel_birch', name: 'Pelle Pierre (Bouleau)', type: 'tool', toolType: 'shovel', birchReinforced: true, sortGroup: 1, tier: 3, power: 20, digHits: 4, cooldown: 0.30, maxDurability: 300, maxStack: 1, slashColor: 'rgba(235, 240, 245, 0.9)', color: '#e8e2d5', info: 'Pelle en pierre a manche de bouleau : durabilite doublee (300).' },
+
+  // Armes & Outils speciaux
+  club: { id: 'club', name: 'Gourdin', type: 'tool', toolType: 'club', sortGroup: 1, tier: 2, power: 10, stunDuration: 3.6, cooldown: 0.38, maxDurability: 80, maxStack: 1, slashColor: 'rgba(255, 226, 130, 0.85)', color: '#7d502b', info: 'Met KO ennemis et animaux. 80 durabilite.' },
+  bow: { id: 'bow', name: 'Arc', type: 'tool', toolType: 'bow', sortGroup: 1, tier: 2, power: 34, cooldown: 0.44, maxDurability: 120, maxStack: 1, color: '#8f5d30', info: 'Tire des fleches a distance. 120 durabilite.' },
+  hammer: { id: 'hammer', name: 'Marteau', type: 'tool', toolType: 'hammer', sortGroup: 1, tier: 3, power: 18, cooldown: 0.36, maxDurability: 160, maxStack: 1, slashColor: 'rgba(215, 200, 175, 0.8)', color: '#5c6670', info: 'Fortifie Murs/Portes en Pierre et repare vos constructions. 160 durabilite.' },
+
+  // Armures en Cuir (3 pieces : Casque, Plastron, Jambieres)
+  leather_helmet: { id: 'leather_helmet', name: 'Casque Cuir', type: 'armor', armorSlot: 'helmet', defense: 0.10, maxDurability: 100, sortGroup: 1, maxStack: 1, color: '#8c5228', info: 'Armure en cuir : reduit les degats recus de 10% (100 durabilite).' },
+  leather_chestplate: { id: 'leather_chestplate', name: 'Plastron Cuir', type: 'armor', armorSlot: 'chestplate', defense: 0.20, maxDurability: 150, sortGroup: 1, maxStack: 1, color: '#7d4620', info: 'Armure en cuir : reduit les degats recus de 20% (150 durabilite).' },
+  leather_leggings: { id: 'leather_leggings', name: 'Jambieres Cuir', type: 'armor', armorSlot: 'leggings', defense: 0.15, maxDurability: 125, sortGroup: 1, maxStack: 1, color: '#6e3c1a', info: 'Armure en cuir : reduit les degats recus de 15% (125 durabilite).' },
+
+  // Carte au Tresor
+  treasure_map: { id: 'treasure_map', name: 'Carte au Tresor', type: 'map', sortGroup: 2, maxStack: 1, color: '#d8be8b', info: 'Clic Droit ou C pour ouvrir la carte et localiser le tresor enterre.' },
 
   // Survie, Lumiere & Gourdes
   torch: { id: 'torch', name: 'Torche', type: 'light', sortGroup: 2, maxStack: 16, color: '#f59833', info: 'Eclaire loin la nuit et enflamme les ennemis si vous les frappez.' },
@@ -87,15 +107,21 @@ export const RECIPES = [
   { output: 'wood_axe', amount: 1, station: 'hand', category: 'tools', cost: { wood: 3 }, desc: 'Coupe les arbres plus vite (requise pour Grands Arbres)' },
   { output: 'wood_pick', amount: 1, station: 'hand', category: 'tools', cost: { wood: 3 }, desc: 'Indispensable pour miner la pierre et le charbon' },
   { output: 'wood_sword', amount: 1, station: 'hand', category: 'tools', cost: { wood: 3 }, desc: 'Arme legere pour se defendre au debut' },
+  { output: 'wood_shovel', amount: 1, station: 'hand', category: 'tools', cost: { wood: 3 }, desc: 'Creuse des trous (pieges, cachettes et tresors)' },
 
   // Etabli - Outils & Armes
   { output: 'club', amount: 1, station: 'workbench', category: 'tools', cost: { bone: 2, wood: 4, stone: 4, leather: 3 }, desc: 'Gourdin : met KO (etourdit) ennemis et animaux' },
   { output: 'flint_axe', amount: 1, station: 'workbench', category: 'tools', cost: { wood: 2, flint: 2 }, desc: 'Puissance du bois mais cadence ultra rapide' },
   { output: 'flint_pick', amount: 1, station: 'workbench', category: 'tools', cost: { wood: 2, flint: 2 }, desc: 'Puissance du bois mais minage ultra rapide' },
   { output: 'flint_dagger', amount: 1, station: 'workbench', category: 'tools', cost: { wood: 1, flint: 2 }, desc: 'Attaque fulgurante + recolte rapide des baies' },
+  { output: 'flint_shovel', amount: 1, station: 'workbench', category: 'tools', cost: { wood: 2, flint: 2 }, desc: 'Pelle ultra rapide (2 coups par trou, 180 durabilite)' },
   { output: 'stone_axe', amount: 1, station: 'workbench', category: 'tools', cost: { wood: 2, stone: 3 }, desc: 'Abat les arbres et Grands Arbres avec grosse puissance' },
   { output: 'stone_pick', amount: 1, station: 'workbench', category: 'tools', cost: { wood: 2, stone: 3 }, desc: 'Brise la pierre et le charbon avec grosse puissance' },
   { output: 'stone_sword', amount: 1, station: 'workbench', category: 'tools', cost: { wood: 2, stone: 3 }, desc: 'Gros degats au corps a corps' },
+  { output: 'stone_shovel', amount: 1, station: 'workbench', category: 'tools', cost: { wood: 2, stone: 2 }, desc: 'Pelle solide (4 coups par trou, 150 durabilite)' },
+  { output: 'leather_helmet', amount: 1, station: 'workbench', category: 'tools', cost: { leather: 4 }, desc: 'Casque en cuir : -10% degats recus (100 durabilite)' },
+  { output: 'leather_chestplate', amount: 1, station: 'workbench', category: 'tools', cost: { leather: 7 }, desc: 'Plastron en cuir : -20% degats recus (150 durabilite)' },
+  { output: 'leather_leggings', amount: 1, station: 'workbench', category: 'tools', cost: { leather: 5 }, desc: 'Jambieres en cuir : -15% degats recus (125 durabilite)' },
   { output: 'bow', amount: 1, station: 'workbench', category: 'tools', cost: { flint: 5, stone: 3, wood: 4 }, desc: 'Arc de chasse puissant (tire des fleches a distance)' },
   { output: 'arrow', amount: 4, station: 'workbench', category: 'tools', cost: { wood: 2, stone: 1 }, desc: 'Lot de 4 fleches pour l Arc' },
   { output: 'hammer', amount: 1, station: 'workbench', category: 'tools', cost: { flint: 4, stone: 6, coal: 3, wood: 4, leather: 3 }, desc: 'Fortifie Murs et Portes en Pierre avec du Bois (+110 / +95 PV)' },
@@ -123,6 +149,10 @@ export const RECIPES = [
 
   // Combineur (recettes uniques, zero doublon)
   { output: 'bone_torch', amount: 1, station: 'combiner', category: 'survival', cost: { torch: 1, bone: 1 }, desc: 'Torche + Os : grande torche plantable au sol' },
+  { output: 'stone_axe_birch', amount: 1, station: 'combiner', category: 'tools', cost: { stone_axe: 1, birch_wood: 4 }, desc: 'Hache Pierre + 4 Bois Bouleau : durabilite x2 (300) + manche blanc' },
+  { output: 'stone_pick_birch', amount: 1, station: 'combiner', category: 'tools', cost: { stone_pick: 1, birch_wood: 4 }, desc: 'Pioche Pierre + 4 Bois Bouleau : durabilite x2 (300) + manche blanc' },
+  { output: 'stone_sword_birch', amount: 1, station: 'combiner', category: 'tools', cost: { stone_sword: 1, birch_wood: 4 }, desc: 'Epee Pierre + 4 Bois Bouleau : durabilite x2 (300) + manche blanc' },
+  { output: 'stone_shovel_birch', amount: 1, station: 'combiner', category: 'tools', cost: { stone_shovel: 1, birch_wood: 4 }, desc: 'Pelle Pierre + 4 Bois Bouleau : durabilite x2 (300) + manche blanc' },
   {
     output: 'big_canteen_0',
     displayTitle: 'Gourde en Cuir',
@@ -150,6 +180,7 @@ export const AUTO_PURIFY_TIME = 30.0;
 
 export const PURIFIER_FUEL_VALUES = {
   wood: PURIFY_TIME_PER_ITEM * 2,   // 2 purifications par Bois
+  birch_wood: PURIFY_TIME_PER_ITEM * 2,
   coal: PURIFY_TIME_PER_ITEM * 4    // 4 purifications par Charbon
 };
 
@@ -163,6 +194,8 @@ export const COOK_TIME_PER_ITEM = 5.0; // 5 secondes par viande
 
 export const FURNACE_FUEL_VALUES = {
   wood: COOK_TIME_PER_ITEM * 1,       // 1 cuisson
+  birch_wood: COOK_TIME_PER_ITEM * 1,
+  wood_shovel: COOK_TIME_PER_ITEM * 1,
   coal: COOK_TIME_PER_ITEM * 2,       // 2 cuissons
   wood_axe: COOK_TIME_PER_ITEM * 1,   // recyclage 1 cuisson
   wood_pick: COOK_TIME_PER_ITEM * 1,
@@ -171,7 +204,8 @@ export const FURNACE_FUEL_VALUES = {
 
 export const FURNACE_COOK_MAP = {
   mutton_raw: 'mutton_cooked',
-  beef_raw: 'beef_cooked'
+  beef_raw: 'beef_cooked',
+  pork_raw: 'pork_cooked'
 };
 
 export const CODEX_ENTITIES = [
@@ -205,8 +239,16 @@ export const CODEX_ENTITIES = [
     tab: 'creatures',
     name: 'Vache',
     sprite: 'entity_cow',
-    stats: '75 PV | Troupeau de 5 | Loot : Boeuf Cru + 50% Cuir',
-    lore: 'Se deplace en troupeau de 5. Le Gourdin permet d en etourdir une pour la chasser avant que tout le troupeau ne s enfuie.'
+    stats: '75 PV | Troupeau | Loot : Boeuf Cru + 50% Cuir + 30% Os',
+    lore: 'Se deplace en troupeau soude. Le Gourdin permet d en etourdir une pour la chasser avant que tout le troupeau ne s enfuie.'
+  },
+  {
+    id: 'entity_pig',
+    tab: 'creatures',
+    name: 'Cochon',
+    sprite: 'entity_pig',
+    stats: '55 PV | Foret de Bouleaux | Loot : Cotelette Crue (100%)',
+    lore: 'Vit surtout dans la Foret de Bouleaux. Fournit uniquement des cotelettes de porc a cuire au Four.'
   },
 
   // Ressources naturelles du monde
@@ -217,6 +259,14 @@ export const CODEX_ENTITIES = [
     sprite: 'entity_tree',
     stats: '60 PV | Recolte : +3 Bois',
     lore: 'Abattable a mains nues ou bien plus vite avec une Hache.'
+  },
+  {
+    id: 'entity_birch_tree',
+    tab: 'nature',
+    name: 'Bouleau',
+    sprite: 'entity_birch_tree',
+    stats: '75 PV | Recolte : +2 Bois de Bouleau',
+    lore: 'Arbre a ecorce blanche striee typique de la Foret de Bouleaux.'
   },
   {
     id: 'entity_big_tree',
@@ -277,6 +327,22 @@ export const CODEX_BONUS_INFO = {
 
   // Ressources
   wood: 'Le bois est le pilier de toute survie : il sert aux premiers outils, aux constructions, aux fortifications au Marteau (3 Bois) et comme combustible de base dans le Four (1 cuisson).',
+  birch_wood: 'Recolte sur les Bouleaux dans la Foret de Bouleaux. Au Combineur, 4 Bois de Bouleau doublent la durabilite de n importe quel outil en pierre (300 utilisations).',
+  entity_birch_tree: 'Reconnaissable a son tronc blanc strie et son feuillage vert clair, le Bouleau pousse en forets ou vivent de nombreux cochons.',
+  entity_pig: 'Le Cochon vit surtout dans la Foret de Bouleaux. Il donne uniquement des Cotelettes de Porc crues (+52 Faim, +24 Vie une fois cuites au Four).',
+  pork_raw: 'Cotelette de porc crue (+20 Faim). A cuire au Four pour un excellent apport.',
+  pork_cooked: 'Cotelette de porc grillee au Four (+52 Faim, +24 Vie) : excellent compromis entre le mouton et le steak.',
+  wood_shovel: 'Pelle de base (50 durabilite, 6 coups par trou). Clic Gauche creuse, Clic Droit rebouche.',
+  stone_shovel: 'Pelle solide (150 durabilite, 4 coups par trou). Renforcable au Bois de Bouleau au Combineur.',
+  flint_shovel: 'La pelle la plus rapide (2 coups par trou, 180 durabilite). Ideale pour les tresors et pieges.',
+  stone_axe_birch: 'Hache en pierre a manche de bouleau : durabilite doublee a 300.',
+  stone_pick_birch: 'Pioche en pierre a manche de bouleau : durabilite doublee a 300.',
+  stone_sword_birch: 'Epee en pierre a manche de bouleau : durabilite doublee a 300.',
+  stone_shovel_birch: 'Pelle en pierre a manche de bouleau : durabilite doublee a 300.',
+  leather_helmet: 'Casque en cuir (-10% degats recus, 100 durabilite). S equipe dans les slots d armure de l inventaire.',
+  leather_chestplate: 'Plastron en cuir (-20% degats recus, 150 durabilite). La piece la plus protectrice.',
+  leather_leggings: 'Jambieres en cuir (-15% degats recus, 125 durabilite). Complete le set de cuir a -45% degats.',
+  treasure_map: 'Trouvee dans les Cabanes Abandonnees. Ouvrez-la (Clic Droit / C) pour voir la croix rouge et creusez sur place avec une pelle !',
   stone: 'La pierre est un materiau indispensable pour passer aux outils puissants, construire un Four et batir une forteresse resistante aux sieges nocturnes.',
   coal: 'Le charbon brule deux fois plus longtemps que le bois dans un Four : 1 Charbon permet de cuire 2 viandes completes. Il entre aussi dans la fabrication du Marteau.',
   flint: 'Le silex est une pierre tranchante qui permet de forger la gamme d outils rapides (Dague, Hache et Pioche en Silex) ainsi que l Arc et le Marteau.',

@@ -15,13 +15,18 @@ export function handleAnimalDeath(animal, idx) {
   state.world.animals.splice(idx, 1);
   state.screenShake = Math.max(state.screenShake, 0.38);
   playSfx('animal');
-  discoverCodexEntry(animal.animalType === 'sheep' ? 'entity_sheep' : 'entity_cow');
-  unlockAchievement(animal.animalType === 'sheep' ? 'hunt_sheep' : 'hunt_cow');
+  discoverCodexEntry(animal.animalType === 'sheep' ? 'entity_sheep' : animal.animalType === 'pig' ? 'entity_pig' : 'entity_cow');
+  if (animal.animalType === 'sheep') unlockAchievement('hunt_sheep');
+  else if (animal.animalType === 'cow') unlockAchievement('hunt_cow');
   if (animal.animalType === 'sheep') {
     addParticles(animal.x, animal.y, '#f2ede4', 12);
     addItem('mutton_raw', 1);
     addFloatingText(animal.x, animal.y - 22, '+1 Mouton Cru', '#fab1a0');
     if (Math.random() < 0.50) { addItem('wool', 1); addFloatingText(animal.x, animal.y - 38, '+1 Laine', '#ffffff'); }
+  } else if (animal.animalType === 'pig') {
+    addParticles(animal.x, animal.y, '#f0a6b4', 12);
+    addItem('pork_raw', 1);
+    addFloatingText(animal.x, animal.y - 22, '+1 Cotelette Crue', '#ffb3c1');
   } else {
     addParticles(animal.x, animal.y, '#8f4d24', 12);
     addItem('beef_raw', 1);

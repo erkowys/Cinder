@@ -126,6 +126,12 @@ export function playSfx(name) {
       playTone({ freq: 68, endFreq: 46, duration: 0.11, type: 'sine', gain: 0.14 });
       setTimeout(() => playTone({ freq: 58, endFreq: 40, duration: 0.10, type: 'sine', gain: 0.10 }), 140);
       break;
+    case 'dig': playTone({ freq: 145, endFreq: 75, duration: 0.09, type: 'triangle', gain: 0.14 }); break;
+    case 'breakTool': playTone({ freq: 240, endFreq: 52, duration: 0.24, type: 'sawtooth', gain: 0.18 }); break;
+    case 'treasure':
+      playTone({ freq: 440, endFreq: 554, duration: 0.12, type: 'triangle', gain: 0.14 });
+      setTimeout(() => playTone({ freq: 659, endFreq: 880, duration: 0.20, type: 'triangle', gain: 0.14 }), 110);
+      break;
     case 'lowOxygen':
       playTone({ freq: 420, endFreq: 760, duration: 0.09, type: 'sine', gain: 0.09 });
       break;

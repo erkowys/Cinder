@@ -1,7 +1,7 @@
 import { ITEMS, AUTO_PURIFY_TIME } from './data.js';
 import { playSfx } from './audio.js';
 import { drawItemSprite } from './sprites.js';
-import { state, callbacks, showTooltip, hideTooltip } from './state.js';
+import { dom, state, callbacks, showTooltip, hideTooltip, addFloatingText } from './state.js';
 import { discoverCodexEntry, unlockAchievement } from './codex.js';
 
 export function countItem(id) {
@@ -28,7 +28,9 @@ export function addItemToArray(arr, id, amount) {
   for (let i = 0; i < arr.length && remaining > 0; i++) {
     if (!arr[i]) {
       const add = Math.min(remaining, maxStack);
-      arr[i] = { id, count: add }; remaining -= add;
+      const entry = { id, count: add };
+      if (item.maxDurability) entry.durability = item.maxDurability;
+      arr[i] = entry; remaining -= add;
     }
   }
   return amount - remaining;
@@ -116,6 +118,19 @@ export function renderSlotContent(slotEl, data, iconSize = 36) {
     slotEl.appendChild(barWrap);
   }
 
+  if (item.maxDurability) {
+    if (data.durability === undefined) data.durability = item.maxDurability;
+    const ratio = Math.max(0, Math.min(1, data.durability / item.maxDurability));
+    const dWrap = document.createElement('div');
+    dWrap.className = 'slot-dur-bar';
+    const dFill = document.createElement('div');
+    dFill.className = 'slot-dur-fill';
+    dFill.style.width = `${ratio * 100}%`;
+    dFill.style.background = ratio > 0.5 ? '#5ee886' : ratio > 0.25 ? '#ffd166' : '#ff5e57';
+    dWrap.appendChild(dFill);
+    slotEl.appendChild(dWrap);
+  }
+
   slotEl.onmouseenter = e => showTooltip(data.id, e.clientX, e.clientY, data);
   slotEl.onmousemove = e => showTooltip(data.id, e.clientX, e.clientY, data);
   slotEl.onmouseleave = hideTooltip;
@@ -157,6 +172,16 @@ export function handleSlotClick(index, isShift) {
   if (isShift) {
     const src = state.player.slots[index];
     if (!src) return;
+    const itemDef = ITEMS[src.id];
+    if (itemDef && itemDef.type === 'armor' && itemDef.armorSlot && state.player.armor) {
+      const prev = state.player.armor[itemDef.armorSlot];
+      state.player.armor[itemDef.armorSlot] = src;
+      state.player.slots[index] = prev || null;
+      state.pickedSlotIndex = null;
+      playSfx('place');
+      callbacks.refreshInventoryUI();
+      return;
+    }
     const isHotbar = index < 6;
     const start = isHotbar ? 6 : 0; const end = isHotbar ? 24 : 6;
     const maxStack = ITEMS[src.id].maxStack || 64;
@@ -171,7 +196,7 @@ export function handleSlotClick(index, isShift) {
     }
     if (src.count > 0) {
       for (let i = start; i < end; i++) {
-        if (!state.player.slots[i]) { state.player.slots[i] = { id: src.id, count: src.count }; src.count = 0; break; }
+        if (!state.player.slots[i]) { state.player.slots[i] = { ...src }; src.count = 0; break; }
       }
     }
     if (src.count <= 0) state.player.slots[index] = null;
@@ -218,4 +243,119 @@ export function buildSlotElement(index, isHudHotbar = false) {
     else { handleSlotClick(index, e.shiftKey); }
   };
   return slot;
+}
+
+export function ensureDurabilityOnSlots(arr) {
+  if (!Array.isArray(arr)) return;
+  for (const s of arr) {
+    if (!s || !ITEMS[s.id]) continue;
+    const maxD = ITEMS[s.id].maxDurability;
+    if (maxD && (typeof s.durability !== 'number' || Number.isNaN(s.durability))) {
+      s.durability = maxD;
+    }
+  }
+}
+
+export function ensurePlayerArmor() {
+  if (!state.player) return;
+  if (!state.player.armor || typeof state.player.armor !== 'object') {
+    state.player.armor = { helmet: null, chestplate: null, leggings: null };
+  }
+  for (const k of ['helmet', 'chestplate', 'leggings']) {
+    const piece = state.player.armor[k];
+    if (piece && ITEMS[piece.id]?.maxDurability && typeof piece.durability !== 'number') {
+      piece.durability = ITEMS[piece.id].maxDurability;
+    }
+  }
+}
+
+export function getArmorDefense() {
+  ensurePlayerArmor();
+  let total = 0;
+  for (const k of ['helmet', 'chestplate', 'leggings']) {
+    const piece = state.player.armor[k];
+    if (piece && ITEMS[piece.id]?.defense) total += ITEMS[piece.id].defense;
+  }
+  return Math.min(0.60, total);
+}
+
+export function updateArmorHud() {
+  const defPct = Math.round(getArmorDefense() * 100);
+  if (dom.hudArmor && dom.hudArmorVal) {
+    dom.hudArmor.classList.toggle('hidden', defPct <= 0);
+    dom.hudArmorVal.textContent = `-${defPct}%`;
+  }
+  if (dom.invArmorSummary) {
+    dom.invArmorSummary.textContent = `(Protection : -${defPct}% degats)`;
+  }
+}
+
+export function damageHeldTool(amount = 1) {
+  const slot = state.player.slots[state.player.selectedSlot];
+  if (!slot || !ITEMS[slot.id]?.maxDurability) return;
+  if (typeof slot.durability !== 'number') slot.durability = ITEMS[slot.id].maxDurability;
+  slot.durability -= amount;
+  if (slot.durability <= 0) {
+    const brokenName = ITEMS[slot.id].name;
+    state.player.slots[state.player.selectedSlot] = null;
+    playSfx('breakTool');
+    addFloatingText(state.player.x, state.player.y - 28, `${brokenName} casse !`, '#ff5e57');
+  }
+  callbacks.refreshInventoryUI();
+}
+
+export function applyPlayerDamage(rawDmg) {
+  ensurePlayerArmor();
+  const def = getArmorDefense();
+  const finalDmg = Math.max(1, Math.round(rawDmg * (1 - def)));
+  state.player.hp = Math.max(0, state.player.hp - finalDmg);
+
+  let brokeAny = false;
+  for (const k of ['helmet', 'chestplate', 'leggings']) {
+    const piece = state.player.armor[k];
+    if (!piece || !ITEMS[piece.id]?.maxDurability) continue;
+    piece.durability = (piece.durability ?? ITEMS[piece.id].maxDurability) - 1;
+    if (piece.durability <= 0) {
+      addFloatingText(state.player.x, state.player.y - 34, `${ITEMS[piece.id].name} casse !`, '#ff5e57');
+      state.player.armor[k] = null;
+      brokeAny = true;
+    }
+  }
+  if (brokeAny) {
+    playSfx('breakTool');
+    callbacks.refreshInventoryUI();
+  }
+  return finalDmg;
+}
+
+export function handleArmorSlotClick(armorKey) {
+  ensurePlayerArmor();
+  const current = state.player.armor[armorKey];
+
+  if (state.pickedSlotIndex !== null) {
+    const picked = state.player.slots[state.pickedSlotIndex];
+    const item = picked ? ITEMS[picked.id] : null;
+    if (item && item.type === 'armor' && item.armorSlot === armorKey) {
+      state.player.armor[armorKey] = picked;
+      state.player.slots[state.pickedSlotIndex] = current || null;
+      state.pickedSlotIndex = null;
+      playSfx('place');
+      callbacks.refreshInventoryUI();
+      return;
+    }
+    playSfx('denied');
+    return;
+  }
+
+  if (current) {
+    const emptyIdx = state.player.slots.findIndex(s => !s);
+    if (emptyIdx !== -1) {
+      state.player.slots[emptyIdx] = current;
+      state.player.armor[armorKey] = null;
+      playSfx('place');
+      callbacks.refreshInventoryUI();
+    } else {
+      playSfx('denied');
+    }
+  }
 }

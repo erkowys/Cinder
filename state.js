@@ -118,7 +118,16 @@ export const dom = {
   bestiaryTitle: document.getElementById('bestiary-title'),
   bestiaryContent: document.getElementById('bestiary-content'),
   toastContainer: document.getElementById('toast-container'),
-  gamepadCursorEl: document.getElementById('gamepad-cursor')
+  gamepadCursorEl: document.getElementById('gamepad-cursor'),
+  hudArmor: document.getElementById('hud-armor'),
+  hudArmorVal: document.getElementById('hud-armor-val'),
+  invArmorSummary: document.getElementById('inv-armor-summary'),
+  armorSlotHelmet: document.getElementById('armor-slot-helmet'),
+  armorSlotChestplate: document.getElementById('armor-slot-chestplate'),
+  armorSlotLeggings: document.getElementById('armor-slot-leggings'),
+  mapOverlay: document.getElementById('map-overlay'),
+  treasureMapCanvas: document.getElementById('treasure-map-canvas'),
+  treasureMapHint: document.getElementById('treasure-map-hint')
 };
 
 export const state = {
@@ -134,6 +143,7 @@ export const state = {
   activePurifier: null,
   activeChest: null,
   bestiaryOpen: false,
+  activeMap: null,
   bestiaryTab: 'creatures',
   showMinimap: true,
   graphicsUltra: true,
@@ -253,7 +263,14 @@ export function showTooltip(itemId, x, y, slotData = null) {
   let statsHtml = '';
   if (item.type === 'tool') {
     const speedTxt = item.cooldown <= 0.18 ? 'Tres rapide' : item.cooldown <= 0.28 ? 'Rapide' : 'Normale';
-    statsHtml += `<div class="tt-stat">Puissance : ${item.power} &bull; Vitesse : ${speedTxt}</div>`;
+    const durTxt = item.maxDurability ? ` &bull; Durabilite : ${slotData?.durability ?? item.maxDurability}/${item.maxDurability}` : '';
+    statsHtml += `<div class="tt-stat">Puissance : ${item.power} &bull; Vitesse : ${speedTxt}${durTxt}</div>`;
+  } else if (item.type === 'armor') {
+    const pct = Math.round((item.defense || 0) * 100);
+    const dur = slotData?.durability ?? item.maxDurability;
+    statsHtml += `<div class="tt-stat">Protection : -${pct}% degats &bull; Durabilite : ${dur}/${item.maxDurability}</div>`;
+  } else if (item.type === 'map') {
+    statsHtml += `<div class="tt-stat">${slotData?.found ? 'Tresor deja deterre' : 'Clic Droit ou C pour ouvrir la carte'}</div>`;
   } else if (item.type === 'food') {
     statsHtml += `<div class="tt-stat">+${item.hunger} Faim &bull; +${item.heal} Vie${item.thirst ? ` &bull; +${item.thirst} Soif` : ''}</div>`;
   } else if (item.type === 'drink') {
@@ -280,7 +297,7 @@ export function showTooltip(itemId, x, y, slotData = null) {
 export function hideTooltip() { dom.tooltipEl.classList.add('hidden'); }
 
 export function closeAllModals() {
-  state.invOpen = false; state.activeCorpse = null; state.activeFurnace = null; state.activePurifier = null; state.activeChest = null; state.bestiaryOpen = false;
+  state.invOpen = false; state.activeCorpse = null; state.activeFurnace = null; state.activePurifier = null; state.activeChest = null; state.bestiaryOpen = false; state.activeMap = null;
   state.pickedSlotIndex = null; state.chestPicked = null;
   hideTooltip();
   dom.invOverlay.classList.add('hidden');
@@ -289,4 +306,5 @@ export function closeAllModals() {
   dom.chestOverlay.classList.add('hidden');
   dom.corpseOverlay.classList.add('hidden');
   dom.bestiaryOverlay.classList.add('hidden');
+  if (dom.mapOverlay) dom.mapOverlay.classList.add('hidden');
 }

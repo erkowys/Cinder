@@ -17,7 +17,7 @@ import {
 
 export function isMenuOrModalVisible() {
   if (state.mode !== 'playing' || state.paused || state.isDead) return true;
-  if (state.invOpen || state.activeFurnace || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen) return true;
+  if (state.invOpen || state.activeFurnace || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen || state.activeMap) return true;
   if (!dom.controlsModal.classList.contains('hidden')) return true;
   return false;
 }
@@ -45,7 +45,7 @@ export function closeTopOverlayFromGamepad() {
     dom.changelogModal.classList.add('hidden');
     return;
   }
-  if (state.invOpen || state.activeFurnace || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen) {
+  if (state.invOpen || state.activeFurnace || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen || state.activeMap) {
     closeAllModals(); refreshInventoryUI(); return;
   }
   if (state.paused) { callbacks.togglePause(); }

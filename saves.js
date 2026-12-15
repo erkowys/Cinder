@@ -11,6 +11,7 @@ import {
 import { showGameToast } from './toasts.js';
 import { saveGlobalAchievements, saveBestiarySettings } from './codex.js';
 import { KEYBIND_ACTIONS, getPresetKeybinds, saveKeybinds } from './keybinds.js';
+import { ensureDurabilityOnSlots, ensurePlayerArmor } from './inventory.js';
 
 export function formatExportStatusText() {
   if (!state.lastExportAt) return { text: 'Dernier export : Jamais exportee', warn: true };
@@ -202,7 +203,7 @@ export function saveCurrentSurvival(showFeedback = false) {
     tutorialStep: state.tutorialStep, tutorialDismissed: state.tutorialDismissed,
     player: {
       x: state.player.x, y: state.player.y, hp: state.player.hp, hunger: state.player.hunger, thirst: state.player.thirst, oxygen: state.player.oxygen,
-      slots: state.player.slots, selectedSlot: state.player.selectedSlot,
+      slots: state.player.slots, armor: state.player.armor || { helmet: null, chestplate: null, leggings: null }, selectedSlot: state.player.selectedSlot,
       spawnX: state.player.spawnX, spawnY: state.player.spawnY, spawnBedId: state.player.spawnBedId
     },
     world: {
@@ -259,6 +260,8 @@ export function launchSurvivalRecord(rec) {
 
   state.world = {
     ...migratedWorld,
+    holes: migratedWorld.holes || {},
+    treasures: migratedWorld.treasures || [],
     mobs: upgradedMobs, animals: upgradedAnimals,
     projectiles: [], footprints: [], particles: [], slashes: [], floatingTexts: []
   };
@@ -272,12 +275,21 @@ export function launchSurvivalRecord(rec) {
     oxygen: rec.player.oxygen ?? 15, maxOxygen: 15,
     swingTimer: 0, attackCooldown: 0, hurtTimer: 0, stepDist: 0, stepSide: 1,
     slots: rec.player.slots || Array(24).fill(null),
+    armor: rec.player.armor || { helmet: null, chestplate: null, leggings: null },
     selectedSlot: rec.player.selectedSlot || 0,
     spawnX: rec.player.spawnX ?? state.world.spawnX, spawnY: rec.player.spawnY ?? state.world.spawnY,
     spawnBedId: rec.player.spawnBedId ?? null,
     get heldItemId() { const s = this.slots[this.selectedSlot]; return s ? s.id : null; }
   };
 
+  ensureDurabilityOnSlots(state.player.slots);
+  ensurePlayerArmor();
+  for (const obj of state.world.objects) {
+    if (obj.type === 'chest' && Array.isArray(obj.items)) ensureDurabilityOnSlots(obj.items);
+  }
+  for (const c of (state.world.corpses || [])) {
+    if (Array.isArray(c.items)) ensureDurabilityOnSlots(c.items);
+  }
   ensureChunksAround(state.world, state.player.x, state.player.y, 2);
 
   state.camera = { x: state.player.x, y: state.player.y, zoom: BASE_ZOOM };
@@ -470,7 +482,7 @@ export function initMenuPreviewWorld() {
   state.world = createWorld();
   state.player = {
     x: state.world.spawnX, y: state.world.spawnY, angle: 0,
-    slots: Array(24).fill(null), selectedSlot: 0, spawnBedId: null,
+    slots: Array(24).fill(null), armor: { helmet: null, chestplate: null, leggings: null }, selectedSlot: 0, spawnBedId: null,
     get heldItemId() { return null; }
   };
   state.camera = { x: state.world.spawnX, y: state.world.spawnY, zoom: 1.25 };
@@ -514,7 +526,7 @@ export function respawnInWorld() {
   }
   state.player.x = rx; state.player.y = ry;
   state.player.hp = state.player.maxHp; state.player.hunger = 80; state.player.thirst = 80; state.player.oxygen = state.player.maxOxygen;
-  state.player.hurtTimer = 0; state.player.slots = Array(24).fill(null); state.player.selectedSlot = 0;
+  state.player.hurtTimer = 0; state.player.slots = Array(24).fill(null); state.player.armor = { helmet: null, chestplate: null, leggings: null }; state.player.selectedSlot = 0;
   state.isDead = false;
 
   for (const mob of state.world.mobs) {

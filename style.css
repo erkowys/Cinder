@@ -1961,3 +1961,113 @@ body {
 #furnace-window, #purifier-window, #chest-window, #inventory-window {
   margin-top: 26px;
 }
+
+/* ==================== v0.12.0 : DURABILITE, ARMURES & CARTE AU TRESOR ==================== */
+.slot-dur-bar {
+  position: absolute;
+  bottom: 2px;
+  left: 4px;
+  right: 4px;
+  height: 4px;
+  background: rgba(10, 8, 6, 0.9);
+  border-radius: 2px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.slot-dur-fill {
+  height: 100%;
+  border-radius: 2px;
+}
+
+.armor-hud-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: rgba(24, 18, 13, 0.88);
+  border: 2px solid #8f6239;
+  border-radius: 7px;
+  padding: 4px 9px;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+
+.armor-hud-lbl {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.7px;
+  color: #e6c39c;
+}
+
+.armor-hud-val {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 900;
+  color: #72e69b;
+}
+
+.armor-slots-row {
+  display: flex;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.armor-slot-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.armor-slot-lbl {
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.7px;
+  color: #c9a682;
+}
+
+.armor-slot {
+  width: 60px;
+  height: 60px;
+  border-color: #8f6239 !important;
+  background: rgba(34, 22, 14, 0.92) !important;
+}
+
+#map-window {
+  width: 390px;
+  max-width: 94vw;
+  background: linear-gradient(180deg, #362518 0%, #20150d 100%);
+  border: 3px solid #a87b48;
+  box-shadow: inset 0 0 0 2px #523822, 0 22px 60px rgba(0, 0, 0, 0.88);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+#map-window .panel-header {
+  width: 100%;
+}
+
+.map-parchment-wrap {
+  padding: 10px;
+  background: #d8be8b;
+  border: 4px solid #6e4a26;
+  border-radius: 8px;
+  box-shadow: inset 0 0 18px rgba(84, 52, 20, 0.55);
+}
+
+#treasure-map-canvas {
+  display: block;
+  border-radius: 4px;
+  image-rendering: pixelated;
+}
+
+.map-hint-text {
+  font-size: 12px;
+  font-weight: 800;
+  color: #f5d8a8;
+  text-align: center;
+}
