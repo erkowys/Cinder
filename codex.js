@@ -281,6 +281,7 @@ export function openBestiaryModal() {
   if (state.paused || state.isDead) return;
   closeAllModals();
   state.bestiaryOpen = true;
+  if (state.uiMemory?.bestiaryTab) state.bestiaryTab = state.uiMemory.bestiaryTab;
   mouse.down = false;
   playSfx('chest');
   dom.bestiaryOverlay.classList.remove('hidden');

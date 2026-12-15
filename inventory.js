@@ -242,6 +242,38 @@ export function buildSlotElement(index, isHudHotbar = false) {
     if (isHudHotbar) { state.player.selectedSlot = index; callbacks.refreshInventoryUI(); }
     else { handleSlotClick(index, e.shiftKey); }
   };
+
+  if (!isHudHotbar) {
+    const slotData = state.player.slots[index];
+    slot.draggable = Boolean(slotData);
+    slot.ondragstart = e => {
+      if (!state.player.slots[index]) { e.preventDefault(); return; }
+      state.dragPayload = { zone: 'player', index };
+      state.pickedSlotIndex = null;
+      slot.classList.add('dragging');
+      hideTooltip();
+      try { e.dataTransfer.setData('text/plain', `player:${index}`); e.dataTransfer.effectAllowed = 'move'; } catch {}
+    };
+    slot.ondragend = () => {
+      slot.classList.remove('dragging');
+      state.dragPayload = null;
+    };
+    slot.ondragover = e => {
+      if (!state.dragPayload) return;
+      e.preventDefault();
+      slot.classList.add('drag-over');
+    };
+    slot.ondragleave = () => slot.classList.remove('drag-over');
+    slot.ondrop = e => {
+      e.preventDefault();
+      slot.classList.remove('drag-over');
+      const payload = state.dragPayload;
+      state.dragPayload = null;
+      if (!payload) return;
+      if (payload.zone === 'player') movePlayerSlot(payload.index, index);
+      else if (payload.zone === 'armor') dropArmorToPlayerSlot(payload.armorKey, index);
+    };
+  }
   return slot;
 }
 
@@ -358,4 +390,69 @@ export function handleArmorSlotClick(armorKey) {
       playSfx('denied');
     }
   }
+}
+
+export function movePlayerSlot(fromIndex, toIndex) {
+  if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return;
+  const from = state.player.slots[fromIndex];
+  if (!from) return;
+  const to = state.player.slots[toIndex];
+  if (to && from.id === to.id) {
+    const maxStack = ITEMS[from.id]?.maxStack || 64;
+    if (maxStack > 1 && to.count < maxStack) {
+      const move = Math.min(from.count, maxStack - to.count);
+      to.count += move;
+      from.count -= move;
+      if (from.count <= 0) state.player.slots[fromIndex] = null;
+      state.pickedSlotIndex = null;
+      playSfx('place');
+      callbacks.refreshInventoryUI();
+      return;
+    }
+  }
+  state.player.slots[toIndex] = from;
+  state.player.slots[fromIndex] = to || null;
+  state.pickedSlotIndex = null;
+  playSfx('place');
+  callbacks.refreshInventoryUI();
+}
+
+export function dropPlayerToArmorSlot(fromIndex, armorKey) {
+  ensurePlayerArmor();
+  const src = state.player.slots[fromIndex];
+  if (!src) return;
+  const item = ITEMS[src.id];
+  if (!item || item.type !== 'armor' || item.armorSlot !== armorKey) {
+    playSfx('denied');
+    return;
+  }
+  const prev = state.player.armor[armorKey];
+  state.player.armor[armorKey] = src;
+  state.player.slots[fromIndex] = prev || null;
+  state.pickedSlotIndex = null;
+  playSfx('place');
+  callbacks.refreshInventoryUI();
+}
+
+export function dropArmorToPlayerSlot(armorKey, toIndex) {
+  ensurePlayerArmor();
+  const equipped = state.player.armor[armorKey];
+  if (!equipped) return;
+  const dst = state.player.slots[toIndex];
+  if (dst) {
+    const dstItem = ITEMS[dst.id];
+    if (dstItem && dstItem.type === 'armor' && dstItem.armorSlot === armorKey) {
+      state.player.armor[armorKey] = dst;
+      state.player.slots[toIndex] = equipped;
+      playSfx('place');
+      callbacks.refreshInventoryUI();
+      return;
+    }
+    playSfx('denied');
+    return;
+  }
+  state.player.slots[toIndex] = equipped;
+  state.player.armor[armorKey] = null;
+  playSfx('place');
+  callbacks.refreshInventoryUI();
 }

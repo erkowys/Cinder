@@ -4,14 +4,17 @@ import { playSfx } from './audio.js';
 import { drawItemSprite, drawArmorPaperdoll } from './sprites.js';
 import { dom, state, mouse, closeAllModals, hideTooltip, addFloatingText } from './state.js';
 import { saveCurrentSurvival } from './saves.js';
-import { countItem, addItem, consumeItem, buildSlotElement, renderSlotContent, ensurePlayerArmor, updateArmorHud, handleArmorSlotClick } from './inventory.js';
+import { countItem, addItem, consumeItem, buildSlotElement, renderSlotContent, ensurePlayerArmor, updateArmorHud, handleArmorSlotClick, dropPlayerToArmorSlot } from './inventory.js';
 
 export function openInventory(station = 'hand') {
   if (state.paused || state.isDead) return;
   closeAllModals();
-  state.invOpen = true; state.invStation = station; state.craftCategory = 'all'; state.invRightView = 'craft'; mouse.down = false;
+  state.invOpen = true; state.invStation = station; mouse.down = false;
+  const mem = state.uiMemory?.[station] || { view: 'craft', category: 'all' };
+  state.invRightView = mem.view || 'craft';
+  state.craftCategory = station === 'combiner' ? 'all' : (mem.category || 'all');
 
-  document.querySelectorAll('.craft-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.cat === 'all'));
+  document.querySelectorAll('.craft-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.cat === state.craftCategory));
 
   if (station === 'combiner') {
     dom.invTitle.textContent = 'COMBINEUR & INVENTAIRE';
@@ -64,8 +67,37 @@ export function refreshInventoryUI() {
     ['leggings', dom.armorSlotLeggings]
   ]) {
     if (!el) continue;
-    renderSlotContent(el, state.player.armor[aKey], 34);
+    const piece = state.player.armor[aKey];
+    renderSlotContent(el, piece, 34);
     el.onclick = () => handleArmorSlotClick(aKey);
+    el.draggable = Boolean(piece);
+    el.ondragstart = e => {
+      if (!state.player.armor[aKey]) { e.preventDefault(); return; }
+      state.dragPayload = { zone: 'armor', armorKey: aKey };
+      el.classList.add('dragging');
+      hideTooltip();
+      try { e.dataTransfer.setData('text/plain', `armor:${aKey}`); e.dataTransfer.effectAllowed = 'move'; } catch {}
+    };
+    el.ondragend = () => {
+      el.classList.remove('dragging');
+      state.dragPayload = null;
+    };
+    el.ondragover = e => {
+      if (!state.dragPayload || state.dragPayload.zone !== 'player') return;
+      e.preventDefault();
+      el.classList.add('drag-over');
+    };
+    el.ondragleave = () => el.classList.remove('drag-over');
+    el.ondrop = e => {
+      e.preventDefault();
+      el.classList.remove('drag-over');
+      const payload = state.dragPayload;
+      state.dragPayload = null;
+      if (payload && payload.zone === 'player') {
+        dropPlayerToArmorSlot(payload.index, aKey);
+        saveCurrentSurvival();
+      }
+    };
   }
   if (dom.armorPaperdoll) drawArmorPaperdoll(dom.armorPaperdoll, state.player.armor);
 

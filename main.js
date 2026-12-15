@@ -904,6 +904,10 @@ bindInputEvents();
 document.querySelectorAll('.craft-tab').forEach(btn => {
   btn.onclick = () => {
     state.craftCategory = btn.dataset.cat;
+    if (state.uiMemory && state.uiMemory[state.invStation]) {
+      state.uiMemory[state.invStation].category = state.craftCategory;
+      saveCurrentSurvival();
+    }
     document.querySelectorAll('.craft-tab').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     refreshInventoryUI();
@@ -914,7 +918,11 @@ document.getElementById('btn-survivals').onclick = () => { renderSurvivalsModal(
 document.getElementById('btn-achievements').onclick = () => { renderAchievementsInto(dom.achModalList, dom.achModalTitle, dom.achModalBar); dom.achievementsModal.classList.remove('hidden'); };
 document.getElementById('bestiary-close').onclick = closeBestiaryModal;
 document.querySelectorAll('[data-btab]').forEach(btn => {
-  btn.onclick = () => { state.bestiaryTab = btn.dataset.btab; renderBestiaryUI(); };
+  btn.onclick = () => {
+    state.bestiaryTab = btn.dataset.btab;
+    if (state.uiMemory) { state.uiMemory.bestiaryTab = state.bestiaryTab; saveCurrentSurvival(); }
+    renderBestiaryUI();
+  };
 });
 document.getElementById('btn-create-survival').onclick = createAndLaunchNewSurvival;
 document.getElementById('btn-export-all').onclick = exportFullBackup;
@@ -959,6 +967,10 @@ document.getElementById('sort-bag-btn').onclick = sortBackpack;
 
 const toggleInvRightView = () => {
   state.invRightView = state.invRightView === 'craft' ? 'armor' : 'craft';
+  if (state.uiMemory && state.uiMemory[state.invStation]) {
+    state.uiMemory[state.invStation].view = state.invRightView;
+    saveCurrentSurvival();
+  }
   playSfx('place');
   refreshInventoryUI();
 };

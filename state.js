@@ -145,6 +145,13 @@ export const state = {
   invOpen: false,
   invStation: 'hand',
   invRightView: 'craft',
+  uiMemory: {
+    hand: { view: 'craft', category: 'all' },
+    workbench: { view: 'craft', category: 'all' },
+    combiner: { view: 'craft', category: 'all' },
+    bestiaryTab: 'creatures'
+  },
+  dragPayload: null,
   mobileControlsMode: 'auto',
   touchMoveX: 0,
   touchMoveY: 0,

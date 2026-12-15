@@ -200,7 +200,7 @@ export function saveCurrentSurvival(showFeedback = false) {
     id: state.currentSurvivalId, name: state.currentSurvivalName, isBasePlate: state.isCurrentBasePlate,
     version: GAME_VERSION, updatedAt: Date.now(), dayCount: state.dayCount, timeOfDay: state.timeOfDay, isDead: state.isDead,
     discovered: [...state.discoveredSet],
-    tutorialStep: state.tutorialStep, tutorialDismissed: state.tutorialDismissed,
+    tutorialStep: state.tutorialStep, tutorialDismissed: state.tutorialDismissed, uiMemory: state.uiMemory,
     player: {
       x: state.player.x, y: state.player.y, hp: state.player.hp, hunger: state.player.hunger, thirst: state.player.thirst, oxygen: state.player.oxygen,
       slots: state.player.slots, armor: state.player.armor || { helmet: null, chestplate: null, leggings: null }, selectedSlot: state.player.selectedSlot,
@@ -299,6 +299,13 @@ export function launchSurvivalRecord(rec) {
   state.spawnTimer = 2; state.screenShake = 0; state.paused = false;
   state.invOpen = false; state.activeCorpse = null; state.activeFurnace = null; state.activePurifier = null; state.activeChest = null; state.bestiaryOpen = false;
   state.discoveredSet = new Set(Array.isArray(rec.discovered) ? rec.discovered : []);
+  state.uiMemory = {
+    hand: { view: rec.uiMemory?.hand?.view || 'craft', category: rec.uiMemory?.hand?.category || 'all' },
+    workbench: { view: rec.uiMemory?.workbench?.view || 'craft', category: rec.uiMemory?.workbench?.category || 'all' },
+    combiner: { view: rec.uiMemory?.combiner?.view || 'craft', category: 'all' },
+    bestiaryTab: rec.uiMemory?.bestiaryTab || 'creatures'
+  };
+  state.bestiaryTab = state.uiMemory.bestiaryTab;
   state.tutorialStep = typeof rec.tutorialStep === 'number' ? rec.tutorialStep : (state.isCurrentBasePlate ? 5 : 0);
   state.tutorialDismissed = Boolean(rec.tutorialDismissed) || state.isCurrentBasePlate;
   state.playTimeSinceExport = 0;

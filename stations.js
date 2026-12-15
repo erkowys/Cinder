@@ -88,6 +88,57 @@ export function renderFurnaceUI() {
     }
   };
 
+  const wireFurnaceDropTarget = (el, targetType) => {
+    el.ondragover = e => {
+      if (!state.dragPayload || state.dragPayload.zone !== 'furnacePlayer') return;
+      e.preventDefault();
+      el.classList.add('drag-over');
+    };
+    el.ondragleave = () => el.classList.remove('drag-over');
+    el.ondrop = e => {
+      e.preventDefault();
+      el.classList.remove('drag-over');
+      const p = state.dragPayload;
+      state.dragPayload = null;
+      if (!p || p.zone !== 'furnacePlayer') return;
+      const data = state.player.slots[p.index];
+      if (!data) return;
+      if (targetType === 'input') {
+        if (!FURNACE_COOK_MAP[data.id]) { playSfx('denied'); showFurnaceFeedback('Seules les viandes crues vont dans cette case.'); return; }
+        if (!f.input) {
+          f.input = { id: data.id, count: data.count };
+          consumeItem(data.id, data.count, p.index);
+          playSfx('place'); if (dom.furnaceFeedbackEl) dom.furnaceFeedbackEl.classList.add('hidden');
+          renderFurnaceUI(); saveCurrentSurvival();
+        } else if (f.input.id === data.id) {
+          const maxStack = ITEMS[data.id].maxStack || 32;
+          const take = Math.min(data.count, maxStack - f.input.count);
+          if (take > 0) {
+            f.input.count += take; consumeItem(data.id, take, p.index);
+            playSfx('place'); renderFurnaceUI(); saveCurrentSurvival();
+          } else { playSfx('denied'); showFurnaceFeedback("Case 'A cuire' pleine."); }
+        } else { playSfx('denied'); showFurnaceFeedback(`Case 'A cuire' occupee par ${ITEMS[f.input.id]?.name || 'une autre viande'}.`); }
+      } else {
+        if (!FURNACE_FUEL_VALUES[data.id]) { playSfx('denied'); showFurnaceFeedback('Inserez du Bois, Charbon ou un outil en bois comme combustible.'); return; }
+        if (!f.fuel) {
+          f.fuel = { id: data.id, count: data.count };
+          consumeItem(data.id, data.count, p.index);
+          playSfx('fire'); if (dom.furnaceFeedbackEl) dom.furnaceFeedbackEl.classList.add('hidden');
+          renderFurnaceUI(); saveCurrentSurvival();
+        } else if (f.fuel.id === data.id) {
+          const maxStack = ITEMS[data.id].maxStack || 64;
+          const take = Math.min(data.count, maxStack - f.fuel.count);
+          if (take > 0) {
+            f.fuel.count += take; consumeItem(data.id, take, p.index);
+            playSfx('fire'); renderFurnaceUI(); saveCurrentSurvival();
+          } else { playSfx('denied'); showFurnaceFeedback('Case Combustible pleine.'); }
+        } else { playSfx('denied'); showFurnaceFeedback('Case Combustible occupee par un autre combustible.'); }
+      }
+    };
+  };
+  wireFurnaceDropTarget(dom.furnaceInputSlotEl, 'input');
+  wireFurnaceDropTarget(dom.furnaceFuelSlotEl, 'fuel');
+
   dom.furnacePlayerGridEl.innerHTML = '';
   for (let i = 0; i < 24; i++) {
     const slot = document.createElement('div');
@@ -157,6 +208,15 @@ export function renderFurnaceUI() {
           showFurnaceFeedback('Seules les viandes crues et combustibles (Bois / Charbon) vont dans le Four.');
         }
       };
+    }
+    if (data) {
+      slot.draggable = true;
+      slot.ondragstart = e => {
+        state.dragPayload = { zone: 'furnacePlayer', index: i };
+        slot.classList.add('dragging'); hideTooltip();
+        try { e.dataTransfer.setData('text/plain', `fp:${i}`); e.dataTransfer.effectAllowed = 'move'; } catch {}
+      };
+      slot.ondragend = () => { slot.classList.remove('dragging'); state.dragPayload = null; };
     }
     dom.furnacePlayerGridEl.appendChild(slot);
   }
@@ -298,6 +358,50 @@ export function renderPurifierUI() {
     }
   };
 
+  const wirePurifierDropTarget = (el, targetType) => {
+    el.ondragover = e => {
+      if (!state.dragPayload || state.dragPayload.zone !== 'purifierPlayer') return;
+      e.preventDefault();
+      el.classList.add('drag-over');
+    };
+    el.ondragleave = () => el.classList.remove('drag-over');
+    el.ondrop = e => {
+      e.preventDefault();
+      el.classList.remove('drag-over');
+      const pl = state.dragPayload;
+      state.dragPayload = null;
+      if (!pl || pl.zone !== 'purifierPlayer') return;
+      const data = state.player.slots[pl.index];
+      if (!data) return;
+      if (targetType === 'input') {
+        if (!PURIFIER_MAP[data.id]) { playSfx('denied'); showPurifierFeedback('Inserez une gourde d eau salee ici.'); return; }
+        if (!p.input) {
+          p.input = { id: data.id, count: 1 };
+          consumeItem(data.id, 1, pl.index);
+          playSfx('place'); if (dom.purifierFeedbackEl) dom.purifierFeedbackEl.classList.add('hidden');
+          renderPurifierUI(); saveCurrentSurvival();
+        } else { playSfx('denied'); showPurifierFeedback('Une gourde salee est deja dans le Purificateur.'); }
+      } else {
+        if (!PURIFIER_FUEL_VALUES[data.id]) { playSfx('denied'); showPurifierFeedback('Inserez du Bois ou du Charbon comme combustible.'); return; }
+        if (!p.fuel) {
+          p.fuel = { id: data.id, count: data.count };
+          consumeItem(data.id, data.count, pl.index);
+          playSfx('fire'); if (dom.purifierFeedbackEl) dom.purifierFeedbackEl.classList.add('hidden');
+          renderPurifierUI(); saveCurrentSurvival();
+        } else if (p.fuel.id === data.id) {
+          const maxStack = ITEMS[data.id].maxStack || 64;
+          const take = Math.min(data.count, maxStack - p.fuel.count);
+          if (take > 0) {
+            p.fuel.count += take; consumeItem(data.id, take, pl.index);
+            playSfx('fire'); renderPurifierUI(); saveCurrentSurvival();
+          } else { playSfx('denied'); showPurifierFeedback('Case Combustible pleine.'); }
+        } else { playSfx('denied'); showPurifierFeedback('Case Combustible occupee par un autre combustible.'); }
+      }
+    };
+  };
+  wirePurifierDropTarget(dom.purifierInputSlotEl, 'input');
+  wirePurifierDropTarget(dom.purifierFuelSlotEl, 'fuel');
+
   dom.purifierPlayerGridEl.innerHTML = '';
   for (let i = 0; i < 24; i++) {
     const slot = document.createElement('div');
@@ -351,6 +455,15 @@ export function renderPurifierUI() {
           showPurifierFeedback('Inserez une gourde d eau salee ou du Bois / Charbon.');
         }
       };
+    }
+    if (data) {
+      slot.draggable = true;
+      slot.ondragstart = e => {
+        state.dragPayload = { zone: 'purifierPlayer', index: i };
+        slot.classList.add('dragging'); hideTooltip();
+        try { e.dataTransfer.setData('text/plain', `pp:${i}`); e.dataTransfer.effectAllowed = 'move'; } catch {}
+      };
+      slot.ondragend = () => { slot.classList.remove('dragging'); state.dragPayload = null; };
     }
     dom.purifierPlayerGridEl.appendChild(slot);
   }
@@ -618,6 +731,60 @@ export function handleChestSlotClick(zone, index, isShift) {
   saveCurrentSurvival();
 }
 
+function moveChestDrop(srcZone, srcIdx, dstZone, dstIdx) {
+  if (!state.activeChest) return;
+  if (srcZone === dstZone && srcIdx === dstIdx) return;
+  const srcArr = srcZone === 'chest' ? state.activeChest.items : state.player.slots;
+  const dstArr = dstZone === 'chest' ? state.activeChest.items : state.player.slots;
+  const from = srcArr[srcIdx];
+  if (!from) return;
+  const to = dstArr[dstIdx];
+  if (to && from.id === to.id) {
+    const maxStack = ITEMS[from.id]?.maxStack || 64;
+    if (maxStack > 1 && to.count < maxStack) {
+      const move = Math.min(from.count, maxStack - to.count);
+      to.count += move; from.count -= move;
+      if (from.count <= 0) srcArr[srcIdx] = null;
+      state.chestPicked = null;
+      playSfx('place'); renderChestUI(); refreshInventoryUI(); saveCurrentSurvival();
+      return;
+    }
+  }
+  dstArr[dstIdx] = from;
+  srcArr[srcIdx] = to || null;
+  state.chestPicked = null;
+  playSfx('place'); renderChestUI(); refreshInventoryUI(); saveCurrentSurvival();
+}
+
+function wireChestDrag(slot, zone, index, hasItem) {
+  slot.draggable = Boolean(hasItem);
+  slot.ondragstart = e => {
+    if (!hasItem) { e.preventDefault(); return; }
+    state.dragPayload = { zone, index };
+    state.chestPicked = null;
+    slot.classList.add('dragging');
+    hideTooltip();
+    try { e.dataTransfer.setData('text/plain', `${zone}:${index}`); e.dataTransfer.effectAllowed = 'move'; } catch {}
+  };
+  slot.ondragend = () => {
+    slot.classList.remove('dragging');
+    state.dragPayload = null;
+  };
+  slot.ondragover = e => {
+    if (!state.dragPayload || (state.dragPayload.zone !== 'chest' && state.dragPayload.zone !== 'player')) return;
+    e.preventDefault();
+    slot.classList.add('drag-over');
+  };
+  slot.ondragleave = () => slot.classList.remove('drag-over');
+  slot.ondrop = e => {
+    e.preventDefault();
+    slot.classList.remove('drag-over');
+    const p = state.dragPayload;
+    state.dragPayload = null;
+    if (p && (p.zone === 'chest' || p.zone === 'player')) moveChestDrop(p.zone, p.index, zone, index);
+  };
+}
+
 export function renderChestUI() {
   if (!state.activeChest) return;
   dom.chestGridEl.innerHTML = '';
@@ -627,6 +794,7 @@ export function renderChestUI() {
     if (state.chestPicked && state.chestPicked.zone === 'chest' && state.chestPicked.index === i) slot.classList.add('picked');
     renderSlotContent(slot, state.activeChest.items[i], 36);
     slot.onclick = e => handleChestSlotClick('chest', i, e.shiftKey);
+    wireChestDrag(slot, 'chest', i, Boolean(state.activeChest.items[i]));
     dom.chestGridEl.appendChild(slot);
   }
 
@@ -642,6 +810,7 @@ export function renderChestUI() {
       slot.appendChild(keyLabel);
     }
     slot.onclick = e => handleChestSlotClick('player', i, e.shiftKey);
+    wireChestDrag(slot, 'player', i, Boolean(state.player.slots[i]));
     dom.chestPlayerGridEl.appendChild(slot);
   }
 }

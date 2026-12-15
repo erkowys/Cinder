@@ -2372,3 +2372,36 @@ html, body, #gameCanvas {
     flex-direction: column !important;
   }
 }
+
+/* ==================== v0.12.3 : DRAG & DROP & ALIGNEMENT BOUCLIER / OXYGENE ==================== */
+.hud-sub-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 0;
+}
+
+.hud-sub-row .armor-hud-icon-only {
+  flex-shrink: 0;
+}
+
+.hud-sub-row .oxygen-row {
+  margin-top: 0 !important;
+  flex: 1;
+  min-width: 132px;
+}
+
+.slot[draggable="true"] {
+  cursor: grab;
+}
+
+.slot.dragging {
+  opacity: 0.42;
+  cursor: grabbing;
+}
+
+.slot.drag-over {
+  border-color: #ffd166 !important;
+  box-shadow: 0 0 12px rgba(255, 209, 102, 0.72), inset 0 0 8px rgba(255, 209, 102, 0.32) !important;
+  transform: scale(1.04);
+}
