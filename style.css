@@ -2842,3 +2842,14 @@ html, body, #gameCanvas {
   padding: 3px 10px;
   text-align: center;
 }
+
+/* ==================== v0.12.9 : LECTURE CONFORTABLE DU BESTIAIRE ENCYCLOPEDIQUE ==================== */
+.codex-detail-text {
+  line-height: 1.58 !important;
+  font-size: 13px !important;
+  color: #e6dccf;
+}
+
+.codex-detail-section {
+  padding: 12px 14px !important;
+}

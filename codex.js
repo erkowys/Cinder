@@ -1,5 +1,5 @@
 import {
-  ITEMS, CODEX_ENTITIES, CODEX_BONUS_INFO, ACHIEVEMENT_BRANCHES, ACHIEVEMENTS
+  ITEMS, CODEX_ENTITIES, CODEX_BASE_INFO, CODEX_BONUS_INFO, ACHIEVEMENT_BRANCHES, ACHIEVEMENTS
 } from './data.js';
 import { playSfx } from './audio.js';
 import { drawItemSprite } from './sprites.js';
@@ -325,8 +325,8 @@ export function getBestiaryEntriesForTab(tab) {
           id: item.id, name: item.name, sprite: item.id,
           category: item.type === 'food' ? 'Nourriture' : 'Ressource',
           stats: st,
-          baseInfo: item.info || 'Element recoltable en survie.',
-          bonusInfo: CODEX_BONUS_INFO[item.id] || item.info || ''
+          baseInfo: CODEX_BASE_INFO[item.id] || item.info || 'Element recoltable en survie.',
+          bonusInfo: CODEX_BONUS_INFO[item.id] || ''
         });
       }
     }
@@ -344,8 +344,8 @@ export function getBestiaryEntriesForTab(tab) {
           id: item.id, name: item.name, sprite: item.id,
           category: cat,
           stats: st,
-          baseInfo: item.info || 'Objet fabricable pour votre survie.',
-          bonusInfo: CODEX_BONUS_INFO[item.id] || item.info || ''
+          baseInfo: CODEX_BASE_INFO[item.id] || item.info || 'Objet fabricable pour votre survie.',
+          bonusInfo: CODEX_BONUS_INFO[item.id] || ''
         });
       }
     }
