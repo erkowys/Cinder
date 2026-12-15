@@ -136,6 +136,30 @@ function getSunShadow(timeOfDay) {
   return { sx: 2, sy: 6, alpha: 0.16 };
 }
 
+function getWindowOutwardAngle(world, obj, player) {
+  let ox = 0;
+  let oy = 0;
+  if (!world.roofs[`${obj.gx},${obj.gy - 1}`]) oy -= 1;
+  if (!world.roofs[`${obj.gx},${obj.gy + 1}`]) oy += 1;
+  if (!world.roofs[`${obj.gx - 1},${obj.gy}`]) ox -= 1;
+  if (!world.roofs[`${obj.gx + 1},${obj.gy}`]) ox += 1;
+  if (ox !== 0 || oy !== 0) return Math.atan2(oy, ox);
+  return Math.atan2(obj.y - player.y, obj.x - player.x);
+}
+
+function isPointInWindowArc(winObj, world, player, ex, ey, winRadius, halfSpread) {
+  const dx = ex - winObj.x;
+  const dy = ey - winObj.y;
+  const d = Math.hypot(dx, dy);
+  if (d > winRadius) return false;
+  if (d < 28) return true;
+  const outAng = getWindowOutwardAngle(world, winObj, player);
+  let diff = Math.atan2(dy, dx) - outAng;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return Math.abs(diff) <= halfSpread;
+}
+
 function isExteriorRoofTile(world, gx, gy) {
   return (
     !world.roofs[`${gx + 1},${gy}`] ||
@@ -439,10 +463,13 @@ export function renderGame(ctx, canvas, state) {
     drawObject(ctx, obj, now, player.spawnBedId, sun, graphicsUltra);
   }
 
+  const isNightTime = timeOfDay >= 0.72 && timeOfDay < 0.92;
+  const windowArcRadius = isNightTime ? 225 : 440;
+  const windowArcHalfSpread = isNightTime ? 0.88 : 1.15;
   const nearGlassWindows = (!isMenu && enclosedAlpha > 0.04)
-    ? visibleObjects.filter(o => (o.type === 'wood_glass_wall' || o.type === 'stone_glass_wall') && Math.hypot(o.x - player.x, o.y - player.y) <= 135)
+    ? visibleObjects.filter(o => (o.type === 'wood_glass_wall' || o.type === 'stone_glass_wall') && Math.hypot(o.x - player.x, o.y - player.y) <= 140)
     : [];
-  const seenThroughWindow = (ex, ey) => nearGlassWindows.some(w => Math.hypot(w.x - ex, w.y - ey) <= 220);
+  const seenThroughWindow = (ex, ey) => nearGlassWindows.some(w => isPointInWindowArc(w, world, player, ex, ey, windowArcRadius, windowArcHalfSpread));
 
   // 6. Animaux
   for (const animal of world.animals) {
@@ -611,6 +638,59 @@ export function renderGame(ctx, canvas, state) {
       else if (!world.roofs[`${obj.gx},${obj.gy - 1}`]) drawDoorEdge(px, py, TILE_SIZE, 8, true);
       else if (!world.roofs[`${obj.gx - 1},${obj.gy}`]) drawDoorEdge(px, py, 8, TILE_SIZE, false);
       else if (!world.roofs[`${obj.gx + 1},${obj.gy}`]) drawDoorEdge(px + TILE_SIZE - 8, py, 8, TILE_SIZE, false);
+      ctx.restore();
+    } else if (obj.type === 'wood_glass_wall' || obj.type === 'stone_glass_wall') {
+      // Fenetre 3D qui ressort vers l'exterieur sur la facade sous le toit !
+      const px = obj.gx * TILE_SIZE;
+      const py = obj.gy * TILE_SIZE;
+      const isStone = obj.type === 'stone_glass_wall';
+      const frameCol = isStone ? '#565f66' : '#633c1b';
+      const sillCol = isStone ? '#8c97a1' : '#8f5b2e';
+      const glassCol = isNightTime ? '#2d6a85' : '#7ae0ff';
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const drawExtWindow = (side) => {
+        // side: 'S', 'N', 'W', 'E' -> la fenetre ressort de 6px vers l'exterieur avec ombre 3D et rebord
+        if (side === 'S') {
+          ctx.fillStyle = 'rgba(0,0,0,0.38)';
+          ctx.fillRect(px + 6, py + TILE_SIZE + 2, TILE_SIZE - 12, 6);
+          ctx.fillStyle = frameCol; ctx.strokeStyle = '#1b140e'; ctx.lineWidth = 1.4;
+          ctx.fillRect(px + 7, py + TILE_SIZE - 8, TILE_SIZE - 14, 12); ctx.strokeRect(px + 7, py + TILE_SIZE - 8, TILE_SIZE - 14, 12);
+          ctx.fillStyle = glassCol;
+          ctx.fillRect(px + 10, py + TILE_SIZE - 6, TILE_SIZE - 20, 6);
+          ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(px + 12, py + TILE_SIZE - 5, 8, 2);
+          ctx.fillStyle = sillCol;
+          ctx.fillRect(px + 5, py + TILE_SIZE + 1, TILE_SIZE - 10, 4); ctx.strokeRect(px + 5, py + TILE_SIZE + 1, TILE_SIZE - 10, 4);
+        } else if (side === 'N') {
+          ctx.fillStyle = frameCol; ctx.strokeStyle = '#1b140e'; ctx.lineWidth = 1.4;
+          ctx.fillRect(px + 7, py - 4, TILE_SIZE - 14, 12); ctx.strokeRect(px + 7, py - 4, TILE_SIZE - 14, 12);
+          ctx.fillStyle = glassCol;
+          ctx.fillRect(px + 10, py, TILE_SIZE - 20, 6);
+          ctx.fillStyle = sillCol;
+          ctx.fillRect(px + 5, py - 5, TILE_SIZE - 10, 4); ctx.strokeRect(px + 5, py - 5, TILE_SIZE - 10, 4);
+        } else if (side === 'W') {
+          ctx.fillStyle = frameCol; ctx.strokeStyle = '#1b140e'; ctx.lineWidth = 1.4;
+          ctx.fillRect(px - 4, py + 7, 12, TILE_SIZE - 14); ctx.strokeRect(px - 4, py + 7, 12, TILE_SIZE - 14);
+          ctx.fillStyle = glassCol;
+          ctx.fillRect(px, py + 10, 6, TILE_SIZE - 20);
+          ctx.fillStyle = sillCol;
+          ctx.fillRect(px - 5, py + 5, 4, TILE_SIZE - 10); ctx.strokeRect(px - 5, py + 5, 4, TILE_SIZE - 10);
+        } else if (side === 'E') {
+          ctx.fillStyle = 'rgba(0,0,0,0.32)';
+          ctx.fillRect(px + TILE_SIZE + 2, py + 7, 5, TILE_SIZE - 12);
+          ctx.fillStyle = frameCol; ctx.strokeStyle = '#1b140e'; ctx.lineWidth = 1.4;
+          ctx.fillRect(px + TILE_SIZE - 8, py + 7, 12, TILE_SIZE - 14); ctx.strokeRect(px + TILE_SIZE - 8, py + 7, 12, TILE_SIZE - 14);
+          ctx.fillStyle = glassCol;
+          ctx.fillRect(px + TILE_SIZE - 6, py + 10, 6, TILE_SIZE - 20);
+          ctx.fillStyle = sillCol;
+          ctx.fillRect(px + TILE_SIZE + 1, py + 5, 4, TILE_SIZE - 10); ctx.strokeRect(px + TILE_SIZE + 1, py + 5, 4, TILE_SIZE - 10);
+        }
+      };
+      if (!world.roofs[`${obj.gx},${obj.gy + 1}`]) drawExtWindow('S');
+      else if (!world.roofs[`${obj.gx},${obj.gy - 1}`]) drawExtWindow('N');
+      else if (!world.roofs[`${obj.gx - 1},${obj.gy}`]) drawExtWindow('W');
+      else if (!world.roofs[`${obj.gx + 1},${obj.gy}`]) drawExtWindow('E');
       ctx.restore();
     } else if (obj.type === 'stone_wall' && obj.fortified) {
       // Renforts en bois visibles sur la bordure exterieure du mur fortifie meme sous le toit
@@ -797,17 +877,19 @@ export function renderGame(ctx, canvas, state) {
       const [gx, gy] = key.split(',').map(Number);
       indoorCtx.fillRect(gx * TILE_SIZE - 2, gy * TILE_SIZE - 2, TILE_SIZE + 4, TILE_SIZE + 4);
     }
-    // Fenetres (Murs Vitres) : quand le joueur s'approche a l'interieur, ouvre la vue sur l'exterieur (meme la nuit) !
-    for (const obj of visibleObjects) {
-      if (obj.type !== 'wood_glass_wall' && obj.type !== 'stone_glass_wall') continue;
-      if (Math.hypot(obj.x - player.x, obj.y - player.y) > 135) continue;
-      const g = indoorCtx.createRadialGradient(obj.x, obj.y, 35, obj.x, obj.y, 225);
+    // Fenetres (Murs Vitres) : champ de vision en ARC DE CERCLE oriente vers l'exterieur (enorme le jour, reduit la nuit) !
+    for (const obj of nearGlassWindows) {
+      const outAng = getWindowOutwardAngle(world, obj, player);
+      const r = windowArcRadius;
+      const g = indoorCtx.createRadialGradient(obj.x, obj.y, 28, obj.x, obj.y, r);
       g.addColorStop(0, 'rgba(0,0,0,1)');
-      g.addColorStop(0.7, 'rgba(0,0,0,0.85)');
+      g.addColorStop(0.78, 'rgba(0,0,0,0.92)');
       g.addColorStop(1, 'rgba(0,0,0,0)');
       indoorCtx.fillStyle = g;
       indoorCtx.beginPath();
-      indoorCtx.arc(obj.x, obj.y, 225, 0, Math.PI * 2);
+      indoorCtx.moveTo(obj.x, obj.y);
+      indoorCtx.arc(obj.x, obj.y, r, outAng - windowArcHalfSpread, outAng + windowArcHalfSpread);
+      indoorCtx.closePath();
       indoorCtx.fill();
     }
     indoorCtx.restore();
@@ -822,7 +904,7 @@ export function renderGame(ctx, canvas, state) {
     }
     lightCtx.globalCompositeOperation = 'source-over';
     lightCtx.clearRect(0, 0, lightCanvas.width, lightCanvas.height);
-    lightCtx.fillStyle = `rgba(9, 11, 24, ${darkness})`;
+    lightCtx.fillStyle = `rgba(3, 4, 10, ${darkness})`;
     lightCtx.fillRect(0, 0, lightCanvas.width, lightCanvas.height);
 
     lightCtx.globalCompositeOperation = 'destination-out';
@@ -830,7 +912,7 @@ export function renderGame(ctx, canvas, state) {
       const px = (player.x - camera.x) * camera.zoom + canvas.width / 2;
       const py = (player.y - camera.y) * camera.zoom + canvas.height / 2;
       const holdingTorch = player.heldItemId === 'torch' || player.heldItemId === 'bone_torch';
-      const playerLightR = holdingTorch ? (260 + Math.sin(now * 0.02) * 10) : 145;
+      const playerLightR = holdingTorch ? (265 + Math.sin(now * 0.02) * 10) : 82;
       punchLight(lightCtx, px, py, playerLightR * camera.zoom);
     }
 
@@ -1492,18 +1574,43 @@ function drawObject(ctx, obj, now, spawnBedId, sun = { sx: 5, sy: 12, alpha: 0.2
     ctx.fillRect(-7, 5, 2.4, 2); ctx.fillRect(5, 4, 2.2, 1.8); ctx.fillRect(0, -4, 2, 1.8);
   } else if (obj.type === 'wood_glass_wall' || obj.type === 'stone_glass_wall') {
     const isStone = obj.type === 'stone_glass_wall';
-    ctx.fillStyle = isStone ? '#42494f' : '#4a2d13';
-    ctx.fillRect(-24, -24, 48, 48);
-    ctx.fillStyle = isStone ? '#757f87' : '#734822';
-    ctx.fillRect(-21, -21, 42, 42);
-    ctx.fillStyle = '#6ed0f5'; ctx.strokeStyle = isStone ? '#25313a' : '#2e1b0b'; ctx.lineWidth = 2;
-    ctx.fillRect(-13, -13, 26, 26); ctx.strokeRect(-13, -13, 26, 26);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
-    ctx.beginPath(); ctx.moveTo(-11, -11); ctx.lineTo(-1, -11); ctx.lineTo(-11, -1); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = isStone ? '#394652' : '#4a2d13'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(0, 13); ctx.moveTo(-13, 0); ctx.lineTo(13, 0); ctx.stroke();
-    ctx.strokeStyle = isStone ? '#1f2326' : '#291709'; ctx.lineWidth = 2;
-    ctx.strokeRect(-24, -24, 48, 48);
+    if (isStone) {
+      // Exacte texture de base du Mur Pierre
+      ctx.fillStyle = '#42494f'; ctx.fillRect(-24, -24, 48, 48);
+      ctx.fillStyle = '#757f87';
+      ctx.fillRect(-21, -21, 19, 18); ctx.fillRect(2, -21, 19, 18);
+      ctx.fillRect(-21, 2, 11, 18); ctx.fillRect(-6, 2, 27, 18);
+      ctx.fillStyle = '#9aa5ad';
+      ctx.fillRect(-21, -21, 19, 4); ctx.fillRect(2, -21, 19, 4);
+      ctx.fillRect(-21, 2, 11, 4); ctx.fillRect(-6, 2, 27, 4);
+      if (graphicsUltra) {
+        ctx.fillStyle = 'rgba(12, 16, 20, 0.36)'; ctx.fillRect(-24, 18, 48, 6);
+        ctx.fillStyle = 'rgba(215, 230, 245, 0.16)'; ctx.fillRect(-24, -24, 48, 3);
+      }
+      ctx.strokeStyle = '#1f2326'; ctx.lineWidth = 2; ctx.strokeRect(-24, -24, 48, 48);
+    } else {
+      // Exacte texture de base du Mur Bois
+      ctx.fillStyle = '#4a2d13'; ctx.fillRect(-24, -24, 48, 48);
+      ctx.fillStyle = '#734822'; ctx.fillRect(-21, -21, 42, 18); ctx.fillRect(-21, 1, 42, 18);
+      ctx.fillStyle = '#8c5a2e'; ctx.fillRect(-21, -21, 42, 4); ctx.fillRect(-21, 1, 42, 4);
+      ctx.fillStyle = '#291709';
+      ctx.fillRect(-15, -14, 3, 3); ctx.fillRect(12, -14, 3, 3);
+      ctx.fillRect(-15, 8, 3, 3); ctx.fillRect(12, 8, 3, 3);
+      if (graphicsUltra) {
+        ctx.fillStyle = 'rgba(20, 10, 4, 0.34)'; ctx.fillRect(-24, 18, 48, 6);
+        ctx.fillStyle = 'rgba(255, 215, 165, 0.14)'; ctx.fillRect(-24, -24, 48, 3);
+      }
+      ctx.strokeStyle = '#291709'; ctx.lineWidth = 2; ctx.strokeRect(-24, -24, 48, 48);
+    }
+    // Fenetre vitree incrustee sur le mur
+    ctx.fillStyle = isStone ? '#39424a' : '#3d240f';
+    ctx.fillRect(-14, -14, 28, 28);
+    ctx.fillStyle = '#73d4f5'; ctx.strokeStyle = '#1a2329'; ctx.lineWidth = 1.6;
+    ctx.fillRect(-11, -11, 22, 22); ctx.strokeRect(-11, -11, 22, 22);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.beginPath(); ctx.moveTo(-9, -9); ctx.lineTo(0, -9); ctx.lineTo(-9, 0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = isStone ? '#49545e' : '#573316'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(0, 11); ctx.moveTo(-11, 0); ctx.lineTo(11, 0); ctx.stroke();
   } else if (obj.type === 'smelter') {
     ctx.fillStyle = 'rgba(0,0,0,0.34)'; ctx.fillRect(-20, -16, 44, 40);
     ctx.fillStyle = '#6e452d'; ctx.strokeStyle = '#24140b'; ctx.lineWidth = 2;
@@ -1994,9 +2101,9 @@ function drawMob(ctx, mob, now, world) {
 
 function computeDarkness(t) {
   if (t < 0.64) return 0;
-  if (t < 0.73) return ((t - 0.64) / 0.09) * 0.84;
-  if (t < 0.92) return 0.84;
-  return (1 - (t - 0.92) / 0.08) * 0.84;
+  if (t < 0.73) return ((t - 0.64) / 0.09) * 0.975;
+  if (t < 0.92) return 0.975;
+  return (1 - (t - 0.92) / 0.08) * 0.975;
 }
 
 function punchLight(ctx, x, y, radius) {

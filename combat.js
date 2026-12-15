@@ -332,13 +332,15 @@ export function performAttack() {
     }
   }
 
-  // 3. Ressources naturelles
+  // 3. Ressources naturelles & Structures (toutes cassables a l'outil/main -> 1 Bois ou 1 Pierre)
+  const STONE_STRUCTURES = new Set(['stone_wall', 'stone_door', 'stone_glass_wall', 'furnace', 'smelter', 'water_purifier', 'combiner']);
   for (let i = state.world.objects.length - 1; i >= 0; i--) {
     const obj = state.world.objects[i];
-    if (PLAYER_STRUCTURES.has(obj.type) && !obj.naturalStructure) continue;
+    const isStruct = PLAYER_STRUCTURES.has(obj.type);
+    const isStoneStruct = STONE_STRUCTURES.has(obj.type);
 
     if (Math.hypot(obj.x - hitX, obj.y - hitY) < obj.radius + 22) {
-      if (hasWallBetween(state.world, state.player.x, state.player.y, obj.x, obj.y)) continue;
+      if (!isStruct && hasWallBetween(state.world, state.player.x, state.player.y, obj.x, obj.y)) continue;
 
       if ((obj.type === 'rock' || obj.type === 'coal_rock') && (!held || held.toolType !== 'pick')) {
         obj.shakeTimer = 0.12; playSfx('denied'); addParticles(obj.x, obj.y, '#7f8c8d', 3);
@@ -356,39 +358,54 @@ export function performAttack() {
       let dmg = 10;
       if (held && held.type === 'tool') {
         if (held.toolType === 'dagger' && obj.type === 'bush') dmg = held.bushPower || 25;
-        else if (held.toolType === 'axe' && (obj.type === 'tree' || obj.type === 'birch_tree' || obj.type === 'big_tree' || obj.type === 'apple_big_tree' || obj.type === 'big_birch_tree' || obj.naturalStructure)) dmg = held.power;
-        else if (held.toolType === 'pick' && (obj.type === 'rock' || obj.type === 'coal_rock')) dmg = held.power;
+        else if (held.toolType === 'axe' && (obj.type === 'tree' || obj.type === 'birch_tree' || obj.type === 'big_tree' || obj.type === 'apple_big_tree' || obj.type === 'big_birch_tree' || (isStruct && !isStoneStruct))) dmg = held.power;
+        else if (held.toolType === 'pick' && (obj.type === 'rock' || obj.type === 'coal_rock' || isStoneStruct)) dmg = held.power;
         else if (held.toolType === 'shovel' && obj.type === 'sand_pile') dmg = held.power;
         else dmg = 12;
       }
 
       obj.hp -= dmg; obj.shakeTimer = 0.18; state.screenShake = Math.max(state.screenShake, 0.24);
       if (held && held.maxDurability) damageHeldTool(1);
-      if (obj.type === 'rock' || obj.type === 'coal_rock') playSfx('stone');
+      if (obj.type === 'rock' || obj.type === 'coal_rock' || isStoneStruct) playSfx('stone');
       else if (obj.type === 'bush') playSfx('bush');
       else playSfx('wood');
 
-      const pColor = obj.type === 'coal_rock' ? '#2b2d30' : obj.type === 'rock' ? '#95a5a6' : obj.type === 'bush' ? '#2ecc71' : '#8b5a2b';
+      const pColor = obj.type === 'coal_rock' ? '#2b2d30' : (obj.type === 'rock' || isStoneStruct) ? '#95a5a6' : obj.type === 'bush' ? '#2ecc71' : obj.type === 'sand_pile' ? '#e3cc98' : '#8b5a2b';
       addParticles(obj.x, obj.y, pColor, 7);
 
       if (obj.hp <= 0) {
         state.screenShake = Math.max(state.screenShake, 0.5);
-        discoverCodexEntry('entity_' + obj.type);
-        if (obj.type === 'big_tree' || obj.type === 'apple_big_tree' || obj.type === 'big_birch_tree') unlockAchievement('big_tree_cut');
-        if (obj.type === 'chest' && Array.isArray(obj.items)) {
-          const loot = obj.items.filter(Boolean);
-          if (loot.length > 0) state.world.corpses.push(createCorpse(obj.x, obj.y, loot, false));
+        if (isStruct) {
+          // Restituer le contenu interne si coffre/four/fourneau/purificateur
+          const stored = [];
+          if (obj.type === 'chest' && Array.isArray(obj.items)) {
+            for (const s of obj.items) if (s) stored.push(s);
+          } else if (obj.type === 'furnace' || obj.type === 'smelter' || obj.type === 'water_purifier') {
+            for (const s of [obj.input, obj.fuel, obj.output]) if (s) stored.push(s);
+          }
+          if (stored.length > 0) state.world.corpses.push(createCorpse(obj.x, obj.y, stored, false));
+          if (obj.type === 'bed' && state.player.spawnBedId === obj.id) {
+            state.player.spawnBedId = null; state.player.spawnX = state.world.spawnX; state.player.spawnY = state.world.spawnY;
+          }
+          // Casser une structure a l'outil/main ne rend que 1 Bois ou 1 Pierre !
+          const matId = isStoneStruct ? 'stone' : 'wood';
+          addItem(matId, 1);
+          addFloatingText(obj.x, obj.y - 16, `+1 ${ITEMS[matId].name}`, '#ffeaa7');
+        } else {
+          discoverCodexEntry('entity_' + obj.type);
+          if (obj.type === 'big_tree' || obj.type === 'apple_big_tree' || obj.type === 'big_birch_tree') unlockAchievement('big_tree_cut');
+          addItem(obj.drop, obj.dropAmount);
+          addFloatingText(obj.x, obj.y - 16, `+${obj.dropAmount} ${ITEMS[obj.drop].name}`, '#ffeaa7');
+          if (obj.type === 'apple_big_tree') {
+            const appleCount = Math.random() < 0.20 ? 3 : 1;
+            addItem('apple', appleCount);
+            addFloatingText(obj.x, obj.y - 34, `+${appleCount} Pomme${appleCount > 1 ? 's' : ''}`, '#ff7675');
+          }
+          if (obj.type === 'rock' && Math.random() < 0.30) { addItem('flint', 1); addFloatingText(obj.x, obj.y - 34, '+1 Silex', '#a4b0be'); }
+          if (obj.type === 'coal_rock') { addItem('stone', 1); addFloatingText(obj.x, obj.y - 34, '+1 Pierre', '#95a5a6'); }
         }
-        addItem(obj.drop, obj.dropAmount);
-        addFloatingText(obj.x, obj.y - 16, `+${obj.dropAmount} ${ITEMS[obj.drop].name}`, '#ffeaa7');
-        if (obj.type === 'apple_big_tree') {
-          const appleCount = Math.random() < 0.20 ? 3 : 1;
-          addItem('apple', appleCount);
-          addFloatingText(obj.x, obj.y - 34, `+${appleCount} Pomme${appleCount > 1 ? 's' : ''}`, '#ff7675');
-        }
-        if (obj.type === 'rock' && Math.random() < 0.30) { addItem('flint', 1); addFloatingText(obj.x, obj.y - 34, '+1 Silex', '#a4b0be'); }
-        if (obj.type === 'coal_rock') { addItem('stone', 1); addFloatingText(obj.x, obj.y - 34, '+1 Pierre', '#95a5a6'); }
         state.world.objects.splice(i, 1);
+        markObjectGridDirty(state.world);
         state.zombieFlowField = null;
       }
       return;

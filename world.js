@@ -624,6 +624,8 @@ export function createBasePlateWorld() {
   chestMat.items[7] = { id: 'leather', count: 24 };
   chestMat.items[8] = { id: 'wool', count: 16 };
   chestMat.items[9] = { id: 'birch_wood', count: 24 };
+  chestMat.items[10] = { id: 'sand', count: 24 };
+  chestMat.items[11] = { id: 'glass', count: 12 };
   world.objects.push(chestMat);
 
   const chestGear = makeObject('chest', -7, -2, 1);
@@ -665,7 +667,7 @@ export function createBasePlateWorld() {
   world.objects.push(makeObject('workbench', 5, -5));
   world.objects.push(makeObject('combiner', 7, -5));
   world.objects.push(makeObject('furnace', 7, -3));
-  world.objects.push(makeObject('furnace', 7, -1));
+  world.objects.push(makeObject('smelter', 7, -1));
   world.objects.push(makeObject('water_purifier', 5, -3));
   world.objects.push(makeObject('bone_torch', 5, -1));
 

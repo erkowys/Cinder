@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>CINDER v0.12.5 - Survie 2D</title>
+  <title>CINDER v0.12.6 - Survie 2D</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -26,7 +26,7 @@
         <button id="btn-settings" class="menu-btn">PARAMETRES</button>
         <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
       </div>
-      <div class="menu-version">v0.12.5 &mdash; Fullscreen Map, Smelter &amp; Glass Update</div>
+      <div class="menu-version">v0.12.6 &mdash; Window Vision, Pitch-Black Night &amp; Structure Breaking</div>
     </div>
   </div>
 
@@ -117,6 +117,16 @@
         <button class="close-btn" data-close="changelog-modal">X</button>
       </div>
       <div class="modal-body changelog-content">
+        <div class="log-entry">
+          <div class="log-ver">v0.12.6 &mdash; Window Vision, Pitch-Black Night &amp; Structure Breaking</div>
+          <ul>
+            <li>Murs Vitres refaits (3D dedans / dehors) : conservent la vraie texture du Mur Bois ou Mur Pierre avec la fenetre incrustee, et ressortent en 3D avec rebord sur la facade exterieure vus de dehors.</li>
+            <li>Champ de vision des fenetres en arc de cercle oriente : grand arc tres large de jour pour guetter loin dehors, et arc reduit la nuit.</li>
+            <li>Nuit noire intense dehors : l'exterieur devient quasi totalement noir sans source de lumiere (torche, feu de camp, four/fourneau allume).</li>
+            <li>Destruction de toutes les structures : toutes les constructions (naturelles ou posees) sont cassables a la hache, pioche ou main selon leur materiau, et ne rendent que 1 Bois (bois) ou 1 Pierre (pierre) lorsqu'elles sont detruites a l'outil.</li>
+            <li>Base Plate mise a jour : Fourneau installe directement dans l'atelier de la villa (+ Sable et Verre dans le coffre de materiaux).</li>
+          </ul>
+        </div>
         <div class="log-entry">
           <div class="log-ver">v0.12.5 &mdash; Fullscreen Map, Smelter &amp; Glass Update</div>
           <ul>
