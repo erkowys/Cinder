@@ -70,6 +70,7 @@ export const dom = {
   hotbarEl: document.getElementById('hotbar'),
 
   invOverlay: document.getElementById('inventory-overlay'),
+  invDropBtn: document.getElementById('inv-drop-btn'),
   invTitle: document.getElementById('inv-title'),
   craftSectionTitle: document.getElementById('craft-section-title'),
   craftTabsEl: document.getElementById('craft-tabs'),

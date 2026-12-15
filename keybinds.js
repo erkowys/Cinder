@@ -13,7 +13,8 @@ export const KEYBIND_ACTIONS = [
   { id: 'quickEat', label: 'Manger rapide (depuis le sac)' },
   { id: 'quickDrink', label: 'Boire rapide (eau douce prioritaire)' },
   { id: 'lockOn', label: 'Lock-On creature la plus proche (toggle)' },
-  { id: 'openMap', label: 'Ouvrir la Carte du Monde (U)' }
+  { id: 'openMap', label: 'Ouvrir la Carte du Monde (U)' },
+  { id: 'dropItem', label: 'Jeter l objet en main (A)' }
 ];
 
 export function getPresetKeybinds(layout = 'azerty') {
@@ -31,7 +32,8 @@ export function getPresetKeybinds(layout = 'azerty') {
     quickEat: { code: 'KeyF', label: 'F' },
     quickDrink: { code: 'KeyG', label: 'G' },
     lockOn: { code: 'ControlLeft', label: 'Ctrl' },
-    openMap: { code: 'KeyU', label: 'U' }
+    openMap: { code: 'KeyU', label: 'U' },
+    dropItem: { code: 'KeyQ', label: isQwerty ? 'Q' : 'A' }
   };
 }
 

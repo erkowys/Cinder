@@ -7,8 +7,9 @@ import { showGameToast } from './toasts.js';
 import {
   KEYBIND_ACTIONS, saveKeybinds, formatKeyCode, isActionCode, renderControlsModal, closeControlsModal
 } from './keybinds.js';
-import { createAndLaunchNewSurvival } from './saves.js';
+import { createAndLaunchNewSurvival, saveCurrentSurvival } from './saves.js';
 import { refreshInventoryUI, closeInventory, toggleSmartInventory } from './crafting.js';
+import { dropHeldItem, dropInventorySlot } from './inventory.js';
 import { updateDynamicKeyLabels } from './tutorial.js';
 import {
   getBuildPreview, dismantleUnderMouse, useSelectedItem, handleInteractKey,
@@ -126,6 +127,17 @@ export function pollGamepad(dt) {
     if (btnEdge(3)) triggerVirtualClick(true);
     if (btnEdge(1)) closeTopOverlayFromGamepad();
     if (btnEdge(2) && state.mode === 'playing' && state.invOpen) { closeInventory(); }
+    if (btnEdge(15) && state.mode === 'playing' && state.invOpen) {
+      if (state.pickedSlotIndex !== null) {
+        if (dropInventorySlot(state.pickedSlotIndex)) saveCurrentSurvival();
+      } else {
+        const hov = document.elementFromPoint(state.gpCursorX, state.gpCursorY)?.closest('.slot[data-slot-index]');
+        if (hov) {
+          const sIdx = Number(hov.dataset.slotIndex);
+          if (!Number.isNaN(sIdx) && dropInventorySlot(sIdx)) saveCurrentSurvival();
+        }
+      }
+    }
   } else {
     if (dom.gamepadCursorEl) dom.gamepadCursorEl.classList.add('hidden');
     state.gpMoveX = lx;
@@ -188,9 +200,11 @@ export function pollGamepad(dt) {
     }
     if (btnEdge(1)) dismantleUnderMouse();
 
-    // Fleche Haut (12) : Manger rapide | Fleche Bas (13) : Boire rapide
+    // Fleche Haut (12) : Manger | Bas (13) : Boire | Gauche (14) : Carte | Droite (15) : Jeter
     if (btnEdge(12)) quickEat();
     if (btnEdge(13)) quickDrink();
+    if (btnEdge(14)) toggleTreasureMap();
+    if (btnEdge(15)) { if (dropHeldItem()) saveCurrentSurvival(); }
   }
 
   state.gpPrevButtons = gp.buttons.map(b => Boolean(b && (b.pressed || b.value > 0.35)));
@@ -258,6 +272,7 @@ export function bindInputEvents() {
     if (isActionCode('quickEat', e.code)) { quickEat(); return; }
     if (isActionCode('quickDrink', e.code)) { quickDrink(); return; }
     if (isActionCode('openMap', e.code)) { toggleTreasureMap(); return; }
+    if (isActionCode('dropItem', e.code)) { if (dropHeldItem()) saveCurrentSurvival(); return; }
     const isLockKey = isActionCode('lockOn', e.code) || (state.keybinds.lockOn.code === 'ControlLeft' && e.code === 'ControlRight');
     if (isLockKey) {
       if (!e.repeat) toggleLockOn();
@@ -445,4 +460,38 @@ export function bindInputEvents() {
   bindTap('mob-btn-map', () => toggleTreasureMap());
   bindTap('mob-btn-eat', () => quickEat());
   bindTap('mob-btn-drink', () => quickDrink());
+  bindTap('mob-btn-drop', () => { if (dropHeldItem()) saveCurrentSurvival(); });
+
+  if (dom.invDropBtn) {
+    dom.invDropBtn.onclick = () => {
+      if (state.pickedSlotIndex !== null && dropInventorySlot(state.pickedSlotIndex)) {
+        saveCurrentSurvival();
+      }
+    };
+  }
+
+  if (dom.invOverlay) {
+    dom.invOverlay.addEventListener('dragover', e => {
+      if (!state.dragPayload || state.dragPayload.zone !== 'player') return;
+      if (!e.target.closest('#inventory-window')) {
+        e.preventDefault();
+        dom.invOverlay.classList.add('drop-outside-active');
+      } else {
+        dom.invOverlay.classList.remove('drop-outside-active');
+      }
+    });
+    dom.invOverlay.addEventListener('dragleave', e => {
+      if (e.target === dom.invOverlay) dom.invOverlay.classList.remove('drop-outside-active');
+    });
+    dom.invOverlay.addEventListener('drop', e => {
+      dom.invOverlay.classList.remove('drop-outside-active');
+      if (!state.dragPayload || state.dragPayload.zone !== 'player') return;
+      if (!e.target.closest('#inventory-window')) {
+        e.preventDefault();
+        const idx = state.dragPayload.index;
+        state.dragPayload = null;
+        if (dropInventorySlot(idx)) saveCurrentSurvival();
+      }
+    });
+  }
 }

@@ -212,7 +212,7 @@ export function saveCurrentSurvival(showFeedback = false) {
       seed: state.world.seed, profileIndex: state.world.profileIndex ?? 0, profileName: state.world.profileName,
       isBasePlate: state.isCurrentBasePlate, spawnX: state.world.spawnX, spawnY: state.world.spawnY,
       chunks: state.world.chunks, floors: state.world.floors, roofs: state.world.roofs,
-      holes: state.world.holes || {}, treasures: state.world.treasures || [], waypoints: state.world.waypoints || [], saplings: state.world.saplings || [],
+      holes: state.world.holes || {}, treasures: state.world.treasures || [], waypoints: state.world.waypoints || [], saplings: state.world.saplings || [], droppedItems: state.world.droppedItems || [],
       objects: state.world.objects, animals: state.world.animals, corpses: state.world.corpses, mobs: state.world.mobs
     }
   };
@@ -267,6 +267,7 @@ export function launchSurvivalRecord(rec) {
     treasures: migratedWorld.treasures || [],
     waypoints: migratedWorld.waypoints || [],
     saplings: migratedWorld.saplings || [],
+    droppedItems: migratedWorld.droppedItems || [],
     mobs: upgradedMobs, animals: upgradedAnimals,
     projectiles: [], footprints: [], particles: [], slashes: [], floatingTexts: []
   };

@@ -27,7 +27,7 @@ import {
   handleImportFile, updatePauseExportStatus, exportCurrentSurvivalFromGame, exportFullBackup,
   initMenuPreviewWorld, returnToMenu, resetCurrentSurvival, respawnInWorld
 } from './saves.js';
-import { sortBackpack, applyPlayerDamage, updateArmorHud, getArmorDefense } from './inventory.js';
+import { sortBackpack, applyPlayerDamage, updateArmorHud, getArmorDefense , addExistingSlotObject } from './inventory.js';
 import { refreshInventoryUI, closeInventory, toggleSmartInventory } from './crafting.js';
 import { updateTutorialUI, updateDynamicKeyLabels } from './tutorial.js';
 import {
@@ -121,6 +121,26 @@ function update(dt, now) {
   ensureChunksAround(state.world, state.player.x, state.player.y, 2);
   tickAllFurnaces(dt);
   tickAllSmelters(dt);
+
+  if (Array.isArray(state.world.droppedItems) && state.world.droppedItems.length > 0) {
+    for (let di = state.world.droppedItems.length - 1; di >= 0; di--) {
+      const d = state.world.droppedItems[di];
+      d.life -= dt;
+      if (d.pickupDelay > 0) d.pickupDelay -= dt;
+      if (d.life <= 0) {
+        addParticles(d.x, d.y, '#cbb89d', 5, true);
+        state.world.droppedItems.splice(di, 1);
+        continue;
+      }
+      if (!state.isDead && d.pickupDelay <= 0 && Math.hypot(d.x - state.player.x, d.y - state.player.y) < 34) {
+        if (addExistingSlotObject(d.item)) {
+          playSfx('place');
+          state.world.droppedItems.splice(di, 1);
+          saveCurrentSurvival();
+        }
+      }
+    }
+  }
 
   if (Array.isArray(state.world.saplings) && state.world.saplings.length > 0) {
     for (let si = state.world.saplings.length - 1; si >= 0; si--) {

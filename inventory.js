@@ -551,3 +551,59 @@ export function dropArmorToPlayerSlot(armorKey, toIndex) {
   playSfx('place');
   callbacks.refreshInventoryUI();
 }
+
+// ==================== SYSTEME DE DROP D'ITEMS (FLOTTANTS + DESPAWN 10s) ====================
+export function spawnDroppedItem(slotData) {
+  if (!slotData || !ITEMS[slotData.id] || !state.world || !state.player) return;
+  if (!Array.isArray(state.world.droppedItems)) state.world.droppedItems = [];
+  const ang = state.player.angle || 0;
+  const spread = (Math.random() - 0.5) * 0.45;
+  const dist = 28 + Math.random() * 10;
+  state.world.droppedItems.push({
+    id: 'drop_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
+    x: state.player.x + Math.cos(ang + spread) * dist,
+    y: state.player.y + Math.sin(ang + spread) * dist,
+    item: { ...slotData },
+    life: 10.0,
+    maxLife: 10.0,
+    pickupDelay: 0.75,
+    bobPhase: Math.random() * Math.PI * 2
+  });
+}
+
+export function dropInventorySlot(slotIndex) {
+  if (!state.player || slotIndex < 0 || slotIndex >= state.player.slots.length) return false;
+  const slotData = state.player.slots[slotIndex];
+  if (!slotData) return false;
+  state.player.slots[slotIndex] = null;
+  if (state.pickedSlotIndex === slotIndex) state.pickedSlotIndex = null;
+  spawnDroppedItem(slotData);
+  playSfx('place');
+  const qtyTxt = slotData.count > 1 ? ` x${slotData.count}` : '';
+  addFloatingText(state.player.x, state.player.y - 26, `Jete : ${ITEMS[slotData.id]?.name || slotData.id}${qtyTxt}`, '#e6d2b5', true);
+  callbacks.refreshInventoryUI();
+  return true;
+}
+
+export function dropHeldItem() {
+  if (state.mode !== 'playing' || state.paused || state.isDead) return false;
+  if (state.invOpen || state.activeFurnace || state.activeSmelter || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen || state.worldMapOpen) return false;
+  return dropInventorySlot(state.player.selectedSlot);
+}
+
+export function addExistingSlotObject(slotObj) {
+  if (!slotObj || !ITEMS[slotObj.id]) return false;
+  const maxStack = ITEMS[slotObj.id].maxStack || 64;
+  if (maxStack > 1 && slotObj.durability === undefined && slotObj.fresh === undefined && slotObj.tx === undefined) {
+    const added = addItem(slotObj.id, slotObj.count);
+    slotObj.count -= added;
+    return slotObj.count <= 0;
+  }
+  const emptyIdx = state.player.slots.findIndex(s => !s);
+  if (emptyIdx === -1) return false;
+  state.player.slots[emptyIdx] = { ...slotObj };
+  discoverCodexEntry(slotObj.id);
+  checkRecipeUnlocksForItem(slotObj.id);
+  callbacks.refreshInventoryUI();
+  return true;
+}

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>CINDER v0.12.9.1 - Survie 2D</title>
+  <title>CINDER v0.12.9.2 - Survie 2D</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -26,7 +26,7 @@
         <button id="btn-settings" class="menu-btn">PARAMETRES</button>
         <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
       </div>
-      <div class="menu-version">v0.12.9.1 &mdash; AI Rethink, Craft Discovery &amp; Regrowth Patch</div>
+      <div class="menu-version">v0.12.9.2 &mdash; Item Drop, Quick Chest Transfer &amp; Hole Persistence</div>
     </div>
   </div>
 
@@ -117,6 +117,15 @@
         <button class="close-btn" data-close="changelog-modal">X</button>
       </div>
       <div class="modal-body changelog-content">
+        <div class="log-entry">
+          <div class="log-ver">v0.12.9.2 &mdash; Item Drop, Quick Chest Transfer &amp; Hole Persistence</div>
+          <ul>
+            <li>Drop d'items (style Minecraft) : glissez un objet hors de l'inventaire ou appuyez sur A (D-Pad Droite manette / bouton JETER mobile) pour jeter l'objet tenu au sol. Les objets flottent et disparaissent automatiquement apres 10 secondes.</li>
+            <li>Transfert rapide Coffre &harr; Inventaire : Clic Molette (PC), bouton Y (Manette) ou Double-Tap (Mobile) sur un objet pour l'envoyer instantanement dans le coffre ou le ramener dans votre sac.</li>
+            <li>Persistance exacte des trous (Terre &amp; Sable) : reboucher puis recreuser au meme endroit redonne toujours exactement la meme variante de trou indefiniment, sans jamais faire reapparaitre les recompenses naturelles.</li>
+            <li>Mapping complet Clavier, Manette (D-Pad Gauche : Carte du Monde, D-Pad Droite : Jeter) et Mobile (bouton JETER en jeu et dans l'inventaire).</li>
+          </ul>
+        </div>
         <div class="log-entry">
           <div class="log-ver">v0.12.9.1 &mdash; AI Rethink, Craft Discovery &amp; Regrowth Patch</div>
           <ul>
@@ -496,6 +505,7 @@
           <button id="mob-btn-drink" class="mob-btn small">BOIRE</button>
           <button id="mob-btn-map" class="mob-btn small">CARTE</button>
           <button id="mob-btn-lock" class="mob-btn small">LOCK</button>
+          <button id="mob-btn-drop" class="mob-btn small">JETER</button>
         </div>
         <div class="mobile-main-row">
           <button id="mob-btn-rotate" class="mob-btn sec">R</button>
@@ -512,6 +522,7 @@
         <div class="panel-header">
           <span id="inv-title">INVENTAIRE &amp; FABRICATION</span>
           <div class="header-actions">
+            <button id="inv-drop-btn" class="hud-btn secondary hidden">Jeter</button>
             <button id="sort-bag-btn" class="hud-btn secondary">Trier le sac</button>
             <button id="inv-close" class="close-btn">X</button>
           </div>
@@ -900,6 +911,7 @@
           <span><strong>A / X</strong> : Interagir / Sac &amp; Etabli</span>
           <span><strong>Y / B</strong> : Tourner (Transfert) / Demonter</span>
           <span><strong>Haut / Bas</strong> : Manger / Boire rapide</span>
+          <span><strong>Gauche / Droite</strong> : Carte du Monde / Jeter objet</span>
         </div>
       </div>
     </div>

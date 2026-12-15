@@ -3039,3 +3039,14 @@ html, body, #gameCanvas {
   color: #8a7868;
   cursor: not-allowed;
 }
+
+/* ==================== v0.12.9.2 : DROP OUTSIDE FEEDBACK ==================== */
+#inventory-overlay.drop-outside-active {
+  box-shadow: inset 0 0 60px rgba(255, 110, 90, 0.45);
+}
+
+#inv-drop-btn {
+  background: linear-gradient(180deg, #7a2d24 0%, #521c16 100%) !important;
+  border-color: #d96b59 !important;
+  color: #ffe5df !important;
+}

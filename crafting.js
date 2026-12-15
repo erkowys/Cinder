@@ -60,6 +60,7 @@ export function refreshInventoryUI() {
       : (state.invStation === 'combiner' ? 'COMBINEUR' : state.invStation === 'workbench' ? 'ETABLI' : 'CRAFT RAPIDE');
   }
 
+  if (dom.invDropBtn) dom.invDropBtn.classList.toggle('hidden', state.pickedSlotIndex === null || !state.player.slots[state.pickedSlotIndex]);
   ensurePlayerArmor();
   for (const [aKey, el] of [
     ['helmet', dom.armorSlotHelmet],

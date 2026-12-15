@@ -506,6 +506,35 @@ export function renderGame(ctx, canvas, state) {
     }
   }
 
+  // 3d. Objets jetes au sol (flottent dans les airs + clignotent avant despawn a 10s)
+  if (Array.isArray(world.droppedItems) && world.droppedItems.length > 0) {
+    for (const d of world.droppedItems) {
+      if (d.x < camera.x - halfW - 40 || d.x > camera.x + halfW + 40 || d.y < camera.y - halfH - 40 || d.y > camera.y + halfH + 40) continue;
+      if (d.life < 2.2 && Math.floor(now / 120) % 2 === 0) continue;
+      const bob = Math.sin(now * 0.006 + (d.bobPhase || 0)) * 4.2;
+      ctx.save();
+      ctx.translate(d.x, d.y);
+      const shScale = 1 - (bob + 4.2) * 0.03;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+      ctx.beginPath(); ctx.ellipse(0, 9, 10 * shScale, 4.5 * shScale, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 224, 150, 0.35)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(0, -4 + bob, 13, 0, Math.PI * 2); ctx.stroke();
+      ctx.save();
+      ctx.translate(-12, -16 + bob);
+      drawItemSprite(ctx, d.item.id, 24, d.item);
+      ctx.restore();
+      if (d.item.count > 1) {
+        ctx.font = '900 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#120c08';
+        ctx.fillText(`x${d.item.count}`, 10, 6 + bob);
+        ctx.fillStyle = '#ffeaa7';
+        ctx.fillText(`x${d.item.count}`, 9, 5 + bob);
+      }
+      ctx.restore();
+    }
+  }
+
   // 4. Cadavres
   for (const corpse of world.corpses) {
     if (

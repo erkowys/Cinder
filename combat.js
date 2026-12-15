@@ -989,9 +989,11 @@ function tryShovelDig(wx, wy, shovelItem) {
   if (!hole || hole.filled) {
     const buriedItem = hole?.item || null;
     const wasLooted = Boolean(hole?.looted);
+    const prevVariant = hole?.variant || null;
     const vr = Math.random();
-    const variant = vr < 0.34 ? 'deep' : (vr < 0.67 ? 'stony' : 'normal');
-    hole = { gx, gy, hits: 0, maxHits: requiredHits, open: false, filled: false, variant, soil: isSandTile ? 'sand' : 'dirt', item: buriedItem, looted: wasLooted };
+    const variant = prevVariant || (vr < 0.34 ? 'deep' : (vr < 0.67 ? 'stony' : 'normal'));
+    const soil = hole?.soil || (isSandTile ? 'sand' : 'dirt');
+    hole = { gx, gy, hits: 0, maxHits: requiredHits, open: false, filled: false, variant, soil, item: buriedItem, looted: wasLooted };
     state.world.holes[key] = hole;
   }
   hole.maxHits = Math.min(hole.maxHits || requiredHits, requiredHits);

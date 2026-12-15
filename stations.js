@@ -831,6 +831,11 @@ export function renderChestUI() {
     if (state.chestPicked && state.chestPicked.zone === 'chest' && state.chestPicked.index === i) slot.classList.add('picked');
     renderSlotContent(slot, state.activeChest.items[i], 36);
     slot.onclick = e => handleChestSlotClick('chest', i, e.shiftKey);
+    slot.onmousedown = e => {
+      if (e.button === 1) { e.preventDefault(); handleChestSlotClick('chest', i, true); }
+    };
+    slot.onauxclick = e => { if (e.button === 1) e.preventDefault(); };
+    slot.ondblclick = () => handleChestSlotClick('chest', i, true);
     wireChestDrag(slot, 'chest', i, Boolean(state.activeChest.items[i]));
     dom.chestGridEl.appendChild(slot);
   }
@@ -847,6 +852,11 @@ export function renderChestUI() {
       slot.appendChild(keyLabel);
     }
     slot.onclick = e => handleChestSlotClick('player', i, e.shiftKey);
+    slot.onmousedown = e => {
+      if (e.button === 1) { e.preventDefault(); handleChestSlotClick('player', i, true); }
+    };
+    slot.onauxclick = e => { if (e.button === 1) e.preventDefault(); };
+    slot.ondblclick = () => handleChestSlotClick('player', i, true);
     wireChestDrag(slot, 'player', i, Boolean(state.player.slots[i]));
     dom.chestPlayerGridEl.appendChild(slot);
   }
