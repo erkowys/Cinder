@@ -86,10 +86,13 @@ function updateSettingsUI() {
   updateMobileControlsVisibility();
 }
 
+const IS_MOBILE_UA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '')
+  || (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(hover: hover)').matches);
+if (IS_MOBILE_UA) state.inputMode = 'touch';
+
 function updateMobileControlsVisibility() {
   if (!dom.mobileControls) return;
-  const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
-  const enabled = state.mobileControlsMode === 'on' || (state.mobileControlsMode === 'auto' && isTouchDevice);
+  const enabled = state.mobileControlsMode === 'on' || (state.mobileControlsMode === 'auto' && state.inputMode === 'touch');
   const uiBusy = state.mode !== 'playing' || state.paused || state.isDead || state.invOpen || Boolean(state.activeFurnace) || Boolean(state.activePurifier) || Boolean(state.activeChest) || Boolean(state.activeCorpse) || state.bestiaryOpen;
   dom.mobileControls.classList.toggle('hidden', !enabled || uiBusy);
 }

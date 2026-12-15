@@ -228,6 +228,7 @@ export function bindInputEvents() {
     }
 
     state.inputMode = 'keyboard';
+    state.touchMoveX = 0; state.touchMoveY = 0; state.touchAttackDown = false;
     if (dom.gamepadCursorEl) dom.gamepadCursorEl.classList.add('hidden');
     keys[e.code] = true;
 
@@ -275,9 +276,24 @@ export function bindInputEvents() {
 
   window.addEventListener('keyup', e => { keys[e.code] = false; });
 
+  let lastTouchEventAt = 0;
+
+  window.addEventListener('touchstart', () => {
+    lastTouchEventAt = performance.now();
+    if (state.inputMode !== 'touch') {
+      state.inputMode = 'touch';
+      if (dom.gamepadCursorEl) dom.gamepadCursorEl.classList.add('hidden');
+    }
+  }, { passive: true });
+
   window.addEventListener('mousemove', e => {
     mouse.x = e.clientX; mouse.y = e.clientY;
-    if (state.inputMode === 'gamepad') { state.inputMode = 'keyboard'; if (dom.gamepadCursorEl) dom.gamepadCursorEl.classList.add('hidden'); }
+    if (performance.now() - lastTouchEventAt < 700) return;
+    if (state.inputMode !== 'keyboard') {
+      state.inputMode = 'keyboard';
+      state.touchMoveX = 0; state.touchMoveY = 0; state.touchAttackDown = false;
+      if (dom.gamepadCursorEl) dom.gamepadCursorEl.classList.add('hidden');
+    }
   });
 
   dom.canvas.addEventListener('mousedown', e => {
