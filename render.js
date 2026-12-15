@@ -746,10 +746,24 @@ export function renderGame(ctx, canvas, state) {
         ctx.strokeStyle = '#1a110a'; ctx.lineWidth = 1.2;
         ctx.strokeRect(ex, ey, ew, eh);
       };
-      if (!world.roofs[`${obj.gx},${obj.gy + 1}`]) drawDoorEdge(px, py + TILE_SIZE - 8, TILE_SIZE, 8, true);
-      else if (!world.roofs[`${obj.gx},${obj.gy - 1}`]) drawDoorEdge(px, py, TILE_SIZE, 8, true);
-      else if (!world.roofs[`${obj.gx - 1},${obj.gy}`]) drawDoorEdge(px, py, 8, TILE_SIZE, false);
-      else if (!world.roofs[`${obj.gx + 1},${obj.gy}`]) drawDoorEdge(px + TILE_SIZE - 8, py, 8, TILE_SIZE, false);
+      const rot = ((obj.rotation || 0) % 4 + 4) % 4;
+      const openS = !world.roofs[`${obj.gx},${obj.gy + 1}`];
+      const openN = !world.roofs[`${obj.gx},${obj.gy - 1}`];
+      const openW = !world.roofs[`${obj.gx - 1},${obj.gy}`];
+      const openE = !world.roofs[`${obj.gx + 1},${obj.gy}`];
+      if (rot === 0) {
+        if (openS || !openN) drawDoorEdge(px, py + TILE_SIZE - 8, TILE_SIZE, 8, true);
+        else drawDoorEdge(px, py, TILE_SIZE, 8, true);
+      } else if (rot === 2) {
+        if (openN || !openS) drawDoorEdge(px, py, TILE_SIZE, 8, true);
+        else drawDoorEdge(px, py + TILE_SIZE - 8, TILE_SIZE, 8, true);
+      } else if (rot === 1) {
+        if (openE || !openW) drawDoorEdge(px + TILE_SIZE - 8, py, 8, TILE_SIZE, false);
+        else drawDoorEdge(px, py, 8, TILE_SIZE, false);
+      } else {
+        if (openW || !openE) drawDoorEdge(px, py, 8, TILE_SIZE, false);
+        else drawDoorEdge(px + TILE_SIZE - 8, py, 8, TILE_SIZE, false);
+      }
       ctx.restore();
     } else if (obj.type === 'wood_glass_wall' || obj.type === 'stone_glass_wall') {
       // Fenetre 3D qui ressort vers l'exterieur sur la facade sous le toit !

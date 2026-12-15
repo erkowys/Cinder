@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>CINDER v0.12.9.3 - Survie 2D</title>
+  <title>CINDER v0.12.9.4 - Survie 2D</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -26,7 +26,7 @@
         <button id="btn-settings" class="menu-btn">PARAMETRES</button>
         <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
       </div>
-      <div class="menu-version">v0.12.9.3 &mdash; Hole Memory &amp; Tile-by-Tile AI Pathfinding Fix</div>
+      <div class="menu-version">v0.12.9.4 &mdash; Exterior Door Orientation Fix</div>
     </div>
   </div>
 
@@ -117,6 +117,12 @@
         <button class="close-btn" data-close="changelog-modal">X</button>
       </div>
       <div class="modal-body changelog-content">
+        <div class="log-entry">
+          <div class="log-ver">v0.12.9.4 &mdash; Exterior Door Orientation Fix</div>
+          <ul>
+            <li>Correctif orientation des portes vues de l'exterieur : la facade exterieure sous le toit respecte desormais strictement la rotation reelle de la porte (droite/gauche ou haut/bas) au lieu de basculer par defaut vers le bas.</li>
+          </ul>
+        </div>
         <div class="log-entry">
           <div class="log-ver">v0.12.9.3 &mdash; Hole Memory &amp; Tile-by-Tile AI Pathfinding Fix</div>
           <ul>
