@@ -65,6 +65,7 @@ export const dom = {
   minimapBiome: document.getElementById('minimap-biome'),
   minimapCoords: document.getElementById('minimap-coords'),
   contextPrompt: document.getElementById('context-prompt'),
+  fpsCounter: document.getElementById('fps-counter'),
   costPrompt: document.getElementById('cost-prompt'),
   hotbarEl: document.getElementById('hotbar'),
 

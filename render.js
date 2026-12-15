@@ -1,5 +1,5 @@
 import { TILE_SIZE, ITEMS, COOK_TIME_PER_ITEM, PURIFY_TIME_PER_ITEM } from './data.js';
-import { getTileAndDecor, getTileAtGrid, getWaterDepthAt, getObjectsInBounds } from './world.js';
+import { getTileAndDecor, getTileAtGrid, getWaterDepthAt, getObjectsInBounds, isWallOrClosedDoor } from './world.js';
 import { drawItemSprite, drawWaypointIcon } from './sprites.js';
 
 const lightCanvas = document.createElement('canvas');
@@ -147,7 +147,34 @@ function getWindowOutwardAngle(world, obj, player) {
   return Math.atan2(obj.y - player.y, obj.x - player.x);
 }
 
-function isPointInWindowArc(winObj, world, player, ex, ey, winRadius, halfSpread) {
+function buildSolidWallSet(world, cx, cy, rangeTiles) {
+  const wallSet = new Set();
+  const objs = getObjectsInBounds(world, cx - rangeTiles, cx + rangeTiles, cy - rangeTiles, cy + rangeTiles);
+  for (let i = 0; i < objs.length; i++) {
+    const o = objs[i];
+    if (isWallOrClosedDoor(o) && o.solid) wallSet.add(`${o.gx},${o.gy}`);
+  }
+  return wallSet;
+}
+
+function castWindowRay(winObj, angle, maxDist, wallSet) {
+  const step = 10;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  for (let d = 26; d <= maxDist; d += step) {
+    const rx = winObj.x + cos * d;
+    const ry = winObj.y + sin * d;
+    const gx = Math.floor(rx / TILE_SIZE);
+    const gy = Math.floor(ry / TILE_SIZE);
+    if (gx === winObj.gx && gy === winObj.gy) continue;
+    if (wallSet.has(`${gx},${gy}`)) {
+      return { x: rx, y: ry, dist: d };
+    }
+  }
+  return { x: winObj.x + cos * maxDist, y: winObj.y + sin * maxDist, dist: maxDist };
+}
+
+function isPointInWindowArc(winObj, world, player, ex, ey, winRadius, halfSpread, wallSet) {
   const dx = ex - winObj.x;
   const dy = ey - winObj.y;
   const d = Math.hypot(dx, dy);
@@ -157,7 +184,13 @@ function isPointInWindowArc(winObj, world, player, ex, ey, winRadius, halfSpread
   let diff = Math.atan2(dy, dx) - outAng;
   while (diff > Math.PI) diff -= Math.PI * 2;
   while (diff < -Math.PI) diff += Math.PI * 2;
-  return Math.abs(diff) <= halfSpread;
+  if (Math.abs(diff) > halfSpread) return false;
+  // Anti-X-Ray : verifier qu'aucun mur plein ou porte fermee ne bloque la ligne de vue !
+  if (wallSet) {
+    const hit = castWindowRay(winObj, Math.atan2(dy, dx), d, wallSet);
+    if (hit.dist < d - 12) return false;
+  }
+  return true;
 }
 
 function isExteriorRoofTile(world, gx, gy) {
@@ -221,26 +254,14 @@ export function renderGame(ctx, canvas, state) {
         }
         ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
 
-        ctx.fillStyle = 'rgba(185, 232, 255, 0.18)';
-        const rx = px + 10 + Math.sin(now * 0.0022 + y) * 6;
-        ctx.fillRect(rx, py + 15, 16, 2);
-
-        ctx.fillStyle = 'rgba(225, 246, 255, 0.42)';
-        const foam = 3.5 + Math.sin(now * 0.004 + x + y) * 1.5;
+        ctx.fillStyle = 'rgba(225, 246, 255, 0.38)';
+        const foam = 3.5 + Math.sin(now * 0.003 + x + y) * 1.0;
         if (nTop) ctx.fillRect(px, py, TILE_SIZE, foam);
         if (nBot) ctx.fillRect(px, py + TILE_SIZE - foam, TILE_SIZE, foam);
         if (nLeft) ctx.fillRect(px, py, foam, TILE_SIZE);
         if (nRight) ctx.fillRect(px + TILE_SIZE - foam, py, foam, TILE_SIZE);
 
         if (graphicsUltra) {
-          ctx.fillStyle = 'rgba(210, 245, 255, 0.18)';
-          ctx.fillRect(px + 6 + Math.cos(now * 0.0018 + x) * 5, py + 31, 18, 1.8);
-          const glint = Math.sin(now * 0.0055 + hIdx * 0.37);
-          if (glint > 0.86) {
-            const ga = (glint - 0.86) / 0.14;
-            ctx.fillStyle = `rgba(255, 252, 232, ${ga * 0.62})`;
-            ctx.fillRect(px + ((hIdx >> 2) % 34) + 6, py + ((hIdx >> 6) % 32) + 8, 5, 2);
-          }
           if ((hIdx % 83) === 7) {
             const lx = px + 24 + Math.sin(now * 0.0015 + x) * 2;
             const ly = py + 24 + Math.cos(now * 0.0015 + y) * 2;
@@ -475,7 +496,30 @@ export function renderGame(ctx, canvas, state) {
   const nearGlassWindows = (!isMenu && enclosedAlpha > 0.04)
     ? visibleObjects.filter(o => (o.type === 'wood_glass_wall' || o.type === 'stone_glass_wall') && Math.hypot(o.x - player.x, o.y - player.y) <= 140)
     : [];
-  const seenThroughWindow = (ex, ey) => nearGlassWindows.some(w => isPointInWindowArc(w, world, player, ex, ey, windowArcRadius, windowArcHalfSpread));
+  const windowWallSet = nearGlassWindows.length > 0
+    ? buildSolidWallSet(world, Math.floor(player.x / TILE_SIZE), Math.floor(player.y / TILE_SIZE), 12)
+    : null;
+  const seenThroughWindow = (ex, ey) => nearGlassWindows.some(w => isPointInWindowArc(w, world, player, ex, ey, windowArcRadius, windowArcHalfSpread, windowWallSet));
+
+  // Pre-calcul unique des sources de lumiere actives (optimisation FPS la nuit : O(N) au lieu de O(N^2))
+  const activeLightSources = [];
+  if (isNightTime) {
+    for (let i = 0; i < visibleObjects.length; i++) {
+      const lo = visibleObjects[i];
+      if (lo.type === 'campfire' || lo.type === 'bone_torch' || ((lo.type === 'furnace' || lo.type === 'smelter') && (lo.burnRemaining || 0) > 0)) {
+        activeLightSources.push(lo);
+      }
+    }
+  }
+  const hasLightNear = (wx, wy, rad) => {
+    const r2 = rad * rad;
+    for (let i = 0; i < activeLightSources.length; i++) {
+      const dx = activeLightSources[i].x - wx;
+      const dy = activeLightSources[i].y - wy;
+      if (dx * dx + dy * dy < r2) return true;
+    }
+    return false;
+  };
 
   // 6. Animaux
   for (const animal of world.animals) {
@@ -654,7 +698,7 @@ export function renderGame(ctx, canvas, state) {
       const sillCol = isStone ? '#8c97a1' : '#8f5b2e';
       const hasIndoorLight = isNightTime && (
         ((player.heldItemId === 'torch' || player.heldItemId === 'bone_torch' || player.armor?.offhand?.id === 'torch' || player.armor?.offhand?.id === 'bone_torch') && Math.hypot(player.x - obj.x, player.y - obj.y) < 280) ||
-        visibleObjects.some(lo => (lo.type === 'campfire' || lo.type === 'bone_torch' || ((lo.type === 'furnace' || lo.type === 'smelter') && (lo.burnRemaining || 0) > 0)) && Math.hypot(lo.x - obj.x, lo.y - obj.y) < 320)
+        hasLightNear(obj.x, obj.y, 320)
       );
       const glassCol = hasIndoorLight ? '#ffd06b' : (isNightTime ? '#2d6a85' : '#7ae0ff');
 
@@ -771,11 +815,10 @@ export function renderGame(ctx, canvas, state) {
     const r = 138 + Math.sin(now * 0.02) * 8;
     drawWarmGlow(ctx, player.x, player.y, r, `rgba(255, 168, 64, ${warmBoost * 0.48})`);
   }
-  if (isNightTime && enclosedAlpha < 0.5) {
+  if (isNightTime && enclosedAlpha < 0.5 && activeLightSources.length > 0) {
     for (const obj of visibleObjects) {
       if (obj.type !== 'wood_glass_wall' && obj.type !== 'stone_glass_wall') continue;
-      const litInside = visibleObjects.some(lo => (lo.type === 'campfire' || lo.type === 'bone_torch' || ((lo.type === 'furnace' || lo.type === 'smelter') && (lo.burnRemaining || 0) > 0)) && Math.hypot(lo.x - obj.x, lo.y - obj.y) < 320);
-      if (!litInside) continue;
+      if (!hasLightNear(obj.x, obj.y, 320)) continue;
       const outAng = getWindowOutwardAngle(world, obj, player);
       drawWarmGlow(ctx, obj.x + Math.cos(outAng) * 26, obj.y + Math.sin(outAng) * 26, 95, `rgba(255, 182, 74, ${0.34 * (1 - enclosedAlpha)})`);
     }
@@ -907,18 +950,24 @@ export function renderGame(ctx, canvas, state) {
       const y1 = (gy + 1) * TILE_SIZE + (inS ? 0.5 : -1.5);
       indoorCtx.fillRect(x0, y0, x1 - x0, y1 - y0);
     }
-    // Fenetres (Murs Vitres) : champ de vision en ARC DE CERCLE oriente vers l'exterieur (enorme le jour, reduit la nuit) !
+    // Fenetres (Murs Vitres) : vrai lancer de rayons anti-X-Ray (s'arrete au premier mur/porte fermee !)
     for (const obj of nearGlassWindows) {
       const outAng = getWindowOutwardAngle(world, obj, player);
       const r = windowArcRadius;
-      const g = indoorCtx.createRadialGradient(obj.x, obj.y, 28, obj.x, obj.y, r);
+      const rays = 36;
+      const startA = outAng - windowArcHalfSpread;
+      const stepA = (windowArcHalfSpread * 2) / rays;
+      const g = indoorCtx.createRadialGradient(obj.x, obj.y, 26, obj.x, obj.y, r);
       g.addColorStop(0, 'rgba(0,0,0,1)');
       g.addColorStop(0.78, 'rgba(0,0,0,0.92)');
       g.addColorStop(1, 'rgba(0,0,0,0)');
       indoorCtx.fillStyle = g;
       indoorCtx.beginPath();
       indoorCtx.moveTo(obj.x, obj.y);
-      indoorCtx.arc(obj.x, obj.y, r, outAng - windowArcHalfSpread, outAng + windowArcHalfSpread);
+      for (let ri = 0; ri <= rays; ri++) {
+        const hit = castWindowRay(obj, startA + ri * stepA, r, windowWallSet);
+        indoorCtx.lineTo(hit.x, hit.y);
+      }
       indoorCtx.closePath();
       indoorCtx.fill();
     }
@@ -942,7 +991,7 @@ export function renderGame(ctx, canvas, state) {
       const px = (player.x - camera.x) * camera.zoom + canvas.width / 2;
       const py = (player.y - camera.y) * camera.zoom + canvas.height / 2;
       const holdingTorch = player.heldItemId === 'torch' || player.heldItemId === 'bone_torch' || player.armor?.offhand?.id === 'torch' || player.armor?.offhand?.id === 'bone_torch';
-      const playerLightR = holdingTorch ? (270 + Math.sin(now * 0.02) * 10) : 128;
+      const playerLightR = holdingTorch ? (275 + Math.sin(now * 0.02) * 10) : 104;
       punchLight(lightCtx, px, py, playerLightR * camera.zoom);
     }
 
@@ -963,9 +1012,8 @@ export function renderGame(ctx, canvas, state) {
         const ox = (obj.x - camera.x) * camera.zoom + canvas.width / 2;
         const oy = (obj.y - camera.y) * camera.zoom + canvas.height / 2;
         punchLight(lightCtx, ox, oy, (170 + flicker) * camera.zoom);
-      } else if ((obj.type === 'wood_glass_wall' || obj.type === 'stone_glass_wall') && enclosedAlpha < 0.5) {
-        const litInside = lightObjs.some(lo => (lo.type === 'campfire' || lo.type === 'bone_torch' || ((lo.type === 'furnace' || lo.type === 'smelter') && (lo.burnRemaining || 0) > 0)) && Math.hypot(lo.x - obj.x, lo.y - obj.y) < 320);
-        if (litInside) {
+      } else if ((obj.type === 'wood_glass_wall' || obj.type === 'stone_glass_wall') && enclosedAlpha < 0.5 && activeLightSources.length > 0) {
+        if (hasLightNear(obj.x, obj.y, 320)) {
           const outAng = getWindowOutwardAngle(world, obj, player);
           const ox = (obj.x + Math.cos(outAng) * 24 - camera.x) * camera.zoom + canvas.width / 2;
           const oy = (obj.y + Math.sin(outAng) * 24 - camera.y) * camera.zoom + canvas.height / 2;
@@ -2147,9 +2195,9 @@ function drawMob(ctx, mob, now, world) {
 
 function computeDarkness(t) {
   if (t < 0.64) return 0;
-  if (t < 0.73) return ((t - 0.64) / 0.09) * 0.85;
-  if (t < 0.92) return 0.85;
-  return (1 - (t - 0.92) / 0.08) * 0.85;
+  if (t < 0.73) return ((t - 0.64) / 0.09) * 0.925;
+  if (t < 0.92) return 0.925;
+  return (1 - (t - 0.92) / 0.08) * 0.925;
 }
 
 function punchLight(ctx, x, y, radius) {

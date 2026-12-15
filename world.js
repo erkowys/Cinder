@@ -1074,10 +1074,21 @@ export function isBlocked(world, px, py, radius, allowWater = true) {
       for (let i = 0; i < bucket.length; i++) {
         const obj = bucket[i];
         if (!obj.solid) continue;
-        const r = radius + obj.radius;
-        const ox = px - obj.x;
-        const oy = py - obj.y;
-        if (ox * ox + oy * oy < r * r) return true;
+        // Collision carre exacte (Circle vs AABB) pour les murs et portes -> glissement ultra fluide sans jamais bloquer !
+        if (isWallOrClosedDoor(obj)) {
+          const minX = obj.gx * TILE_SIZE;
+          const minY = obj.gy * TILE_SIZE;
+          const closestX = Math.max(minX, Math.min(px, minX + TILE_SIZE));
+          const closestY = Math.max(minY, Math.min(py, minY + TILE_SIZE));
+          const dx2 = px - closestX;
+          const dy2 = py - closestY;
+          if (dx2 * dx2 + dy2 * dy2 < radius * radius) return true;
+        } else {
+          const r = radius + obj.radius;
+          const ox = px - obj.x;
+          const oy = py - obj.y;
+          if (ox * ox + oy * oy < r * r) return true;
+        }
       }
     }
   }
@@ -1283,9 +1294,9 @@ export function findNearestZombieForRaid(world, skelX, skelY, maxDist = 560) {
 }
 
 export function spawnMobAroundPlayer(world, player) {
-  for (let tries = 0; tries < 20; tries++) {
+  for (let tries = 0; tries < 28; tries++) {
     const angle = Math.random() * Math.PI * 2;
-    const dist = 210 + Math.random() * 290;
+    const dist = 260 + Math.random() * 340;
     const x = player.x + Math.cos(angle) * dist;
     const y = player.y + Math.sin(angle) * dist;
 
@@ -1294,6 +1305,13 @@ export function spawnMobAroundPlayer(world, player) {
     const key = `${gx},${gy}`;
     if (world.roofs[key] || world.floors[key]) continue;
     if (getTileAtGrid(world, gx, gy) === 0) continue;
+
+    // Eparpillement obligatoire : aucun mob ne spawn a moins de 230px d'un autre mob (fini les packs en armee)
+    let tooClose = false;
+    for (let m = 0; m < world.mobs.length; m++) {
+      if (Math.hypot(world.mobs[m].x - x, world.mobs[m].y - y) < 230) { tooClose = true; break; }
+    }
+    if (tooClose) continue;
 
     if (!isBlocked(world, x, y, 16, false)) {
       const isSkeleton = Math.random() < 0.45;

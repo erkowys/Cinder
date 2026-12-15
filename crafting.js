@@ -26,7 +26,7 @@ export function openInventory(station = 'hand') {
     dom.craftTabsEl.classList.remove('hidden');
   } else {
     dom.invTitle.textContent = 'INVENTAIRE & CRAFT RAPIDE';
-    dom.craftSectionTitle.textContent = 'CRAFT A MAIN NUE (APPROCHEZ UN ETABLI POUR PLUS)';
+    dom.craftSectionTitle.textContent = 'CRAFT A MAIN NUE';
     dom.craftTabsEl.classList.remove('hidden');
   }
   dom.invOverlay.classList.remove('hidden');

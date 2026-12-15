@@ -215,10 +215,7 @@ function update(dt, now) {
         state.player.stepDist += movedDist;
         const pKey = `${Math.floor(state.player.x / TILE_SIZE)},${Math.floor(state.player.y / TILE_SIZE)}`;
         const pTileNow = getTileAt(state.world, state.player.x, state.player.y);
-        if (state.player.stepDist >= 16 && pTileNow === 0 && !state.world.floors[pKey]) {
-          state.player.stepDist = 0;
-          addParticles(state.player.x, state.player.y + 4, '#d8f3ff', 3, true);
-        } else if (state.player.stepDist >= 16 && pTileNow === 1 && !state.world.floors[pKey]) {
+        if (state.player.stepDist >= 16 && pTileNow === 1 && !state.world.floors[pKey]) {
           state.player.stepDist = 0; state.player.stepSide *= -1;
           const moveAng = Math.atan2(dy, dx);
           addFootprint(state.player.x + Math.cos(moveAng + Math.PI / 2) * 4 * state.player.stepSide, state.player.y + Math.sin(moveAng + Math.PI / 2) * 4 * state.player.stepSide + 6, moveAng, false);
@@ -1216,9 +1213,18 @@ updateSettingsUI();
 updateDynamicKeyLabels();
 
 let lastTime = performance.now();
+let fpsFrames = 0;
+let fpsLastUpdate = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
+  fpsFrames++;
+  if (now - fpsLastUpdate >= 450) {
+    const fps = Math.round((fpsFrames * 1000) / (now - fpsLastUpdate));
+    if (dom.fpsCounter) dom.fpsCounter.textContent = `${fps} FPS`;
+    fpsFrames = 0;
+    fpsLastUpdate = now;
+  }
   if (state.deathLockTimer > 0) {
     state.deathLockTimer = Math.max(0, state.deathLockTimer - dt);
     if (state.deathLockTimer <= 0 && dom.gameoverActionsCol) dom.gameoverActionsCol.classList.remove('death-locked');

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>CINDER v0.12.7 - Survie 2D</title>
+  <title>CINDER v0.12.8 - Survie 2D</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -26,7 +26,7 @@
         <button id="btn-settings" class="menu-btn">PARAMETRES</button>
         <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
       </div>
-      <div class="menu-version">v0.12.7 &mdash; Off-Hand Torch, Atmosphere &amp; Polish Patch</div>
+      <div class="menu-version">v0.12.8 &mdash; Field Journal, Window Raycast &amp; Physics Patch</div>
     </div>
   </div>
 
@@ -117,6 +117,16 @@
         <button class="close-btn" data-close="changelog-modal">X</button>
       </div>
       <div class="modal-body changelog-content">
+        <div class="log-entry">
+          <div class="log-ver">v0.12.8 &mdash; Field Journal, Window Raycast &amp; Physics Patch</div>
+          <ul>
+            <li>Bestiaire refait (carnet de terrain immersif) : statistiques affichees discretement sous le sprite, vraies observations naturalistes et notes d'expedition sans langage technique, et descriptions d'etabli epurees.</li>
+            <li>Correctif fenetres anti-X-Ray : vrai lancer de rayons depuis chaque Mur Vitre, bloque net par les murs et portes fermees (une fenetre entre deux pieces ne revele plus l'exterieur).</li>
+            <li>Collisions murs corrigees : collision carre exacte sur les murs et portes pour glisser fluidement le long des parois en diagonale sans jamais bloquer.</li>
+            <li>Spawn nocturne eparpille : distance minimale imposee entre chaque creature nocturne a son apparition (fini les groupes colles en armee).</li>
+            <li>Nuit exterieure +30% plus sombre &amp; optimisation nocturne : obscurite plus angoissante dehors, calculs de lumiere optimises, retrait des reflets clignotants dans l'eau et compteur de FPS discret.</li>
+          </ul>
+        </div>
         <div class="log-entry">
           <div class="log-ver">v0.12.7 &mdash; Off-Hand Torch, Atmosphere &amp; Polish Patch</div>
           <ul>
@@ -452,6 +462,7 @@
       <div class="tut-dots" id="tut-dots"></div>
     </div>
 
+    <div id="fps-counter" class="fps-counter">60 FPS</div>
     <div id="context-prompt" class="hidden"></div>
     <div id="cost-prompt" class="hidden"></div>
 

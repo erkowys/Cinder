@@ -2813,3 +2813,32 @@ html, body, #gameCanvas {
   border-color: #d9822b !important;
   background: rgba(46, 26, 12, 0.92) !important;
 }
+
+/* ==================== v0.12.8 : FPS DISCRET & STATS SOUS SPRITE DU BESTIAIRE ==================== */
+.fps-counter {
+  position: fixed;
+  left: 10px;
+  bottom: 8px;
+  font-family: Consolas, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  color: rgba(220, 232, 240, 0.58);
+  background: rgba(12, 14, 18, 0.42);
+  padding: 2px 7px;
+  border-radius: 4px;
+  pointer-events: none;
+  z-index: 18;
+  letter-spacing: 0.4px;
+}
+
+.codex-sprite-stats {
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #f5d89e;
+  background: rgba(20, 14, 10, 0.78);
+  border: 1px solid #6b4e34;
+  border-radius: 6px;
+  padding: 3px 10px;
+  text-align: center;
+}

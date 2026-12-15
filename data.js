@@ -1,4 +1,4 @@
-export const GAME_VERSION = '0.12.7';
+export const GAME_VERSION = '0.12.8';
 export const TILE_SIZE = 48;
 export const CHUNK_SIZE = 16;
 
@@ -67,7 +67,7 @@ export const ITEMS = {
   leather_leggings: { id: 'leather_leggings', name: 'Jambieres Cuir', type: 'armor', armorSlot: 'leggings', defense: 0.15, maxDurability: 125, sortGroup: 1, maxStack: 1, color: '#6e3c1a', info: 'Armure en cuir : reduit les degats recus de 15% (125 durabilite).' },
 
   // Carte au Tresor
-  treasure_map: { id: 'treasure_map', name: 'Carte au Tresor', type: 'map', sortGroup: 2, maxStack: 1, color: '#d8be8b', info: 'Appuyez sur U (ou Clic Droit) pour agrandir la carte tout en marchant !' },
+  treasure_map: { id: 'treasure_map', name: 'Carte au Tresor', type: 'map', sortGroup: 2, maxStack: 1, color: '#d8be8b', info: 'Parchemin marque d une croix rouge indiquant un tresor enfoui.' },
 
   // Survie, Lumiere & Gourdes
   torch: { id: 'torch', name: 'Torche', type: 'light', sortGroup: 2, maxStack: 16, color: '#f59833', info: 'Eclaire loin la nuit et enflamme les ennemis si vous les frappez.' },
@@ -83,10 +83,10 @@ export const ITEMS = {
 
   // Constructions - Utilitaires
   workbench: { id: 'workbench', name: 'Etabli', type: 'placeable', layer: 'object', placeType: 'workbench', sortGroup: 3, maxStack: 8, color: '#9e6838', info: 'Ouvrez votre inventaire (Tab / I) a cote pour acceder aux recettes.' },
-  combiner: { id: 'combiner', name: 'Combineur', type: 'placeable', layer: 'object', placeType: 'combiner', sortGroup: 3, maxStack: 4, color: '#6b5b95', info: 'Fusionne un outil/objet avec des materiaux (E a cote).' },
-  furnace: { id: 'furnace', name: 'Four', type: 'placeable', layer: 'object', placeType: 'furnace', sortGroup: 3, maxStack: 4, color: '#5c646b', info: 'Cuit vos viandes en temps reel (E a cote).' },
-  smelter: { id: 'smelter', name: 'Fourneau', type: 'placeable', layer: 'object', placeType: 'smelter', sortGroup: 3, maxStack: 4, color: '#7a4b32', info: 'Fourneau de fusion (hors nourriture) : fond le Sable en Verre et autres materiaux (E a cote).' },
-  water_purifier: { id: 'water_purifier', name: 'Purificateur d Eau', type: 'placeable', layer: 'object', placeType: 'water_purifier', sortGroup: 3, maxStack: 4, color: '#3c7a99', info: 'Transforme rapidement vos gourdes d eau salee en eau douce (E a cote).' },
+  combiner: { id: 'combiner', name: 'Combineur', type: 'placeable', layer: 'object', placeType: 'combiner', sortGroup: 3, maxStack: 4, color: '#6b5b95', info: 'Fusionne un outil/objet avec des materiaux.' },
+  furnace: { id: 'furnace', name: 'Four', type: 'placeable', layer: 'object', placeType: 'furnace', sortGroup: 3, maxStack: 4, color: '#5c646b', info: 'Foyer en pierre destine a la cuisson des viandes.' },
+  smelter: { id: 'smelter', name: 'Fourneau', type: 'placeable', layer: 'object', placeType: 'smelter', sortGroup: 3, maxStack: 4, color: '#7a4b32', info: 'Fourneau de fusion (hors nourriture) : fond le Sable en Verre et autres materiaux.' },
+  water_purifier: { id: 'water_purifier', name: 'Purificateur d Eau', type: 'placeable', layer: 'object', placeType: 'water_purifier', sortGroup: 3, maxStack: 4, color: '#3c7a99', info: 'Transforme rapidement vos gourdes d eau salee en eau douce.' },
   chest: { id: 'chest', name: 'Coffre', type: 'placeable', layer: 'object', placeType: 'chest', sortGroup: 3, maxStack: 8, color: '#8f5a2b', info: 'Stocke jusqu a 18 piles d objets (ouvrir avec E).' },
   bestiary: { id: 'bestiary', name: 'Bestiaire', type: 'placeable', layer: 'object', placeType: 'bestiary', sortGroup: 3, maxStack: 4, color: '#8c3b2b', info: 'Codex de survie (ouvrir avec E) : creatures, objets, succes et notifications.' },
   bed: { id: 'bed', name: 'Lit', type: 'placeable', layer: 'object', placeType: 'bed', sortGroup: 3, maxStack: 4, color: '#b83b32', info: 'Clic Droit (mains libres ou outil) pour definir le spawn.' },
@@ -94,7 +94,7 @@ export const ITEMS = {
   bone_torch: { id: 'bone_torch', name: 'Torche Os', type: 'placeable', layer: 'object', placeType: 'bone_torch', sortGroup: 3, maxStack: 16, color: '#e8d7b7', info: 'Grande torche en bois ornee d os tranchants, plantable au sol.' },
 
   // Constructions - Bois & Pierre
-  wood_wall: { id: 'wood_wall', name: 'Mur Bois', type: 'placeable', layer: 'object', placeType: 'wood_wall', sortGroup: 3, maxStack: 64, hp: 110, color: '#6e4720', info: 'Resistance : 110 PV. Demonter avec X.' },
+  wood_wall: { id: 'wood_wall', name: 'Mur Bois', type: 'placeable', layer: 'object', placeType: 'wood_wall', sortGroup: 3, maxStack: 64, hp: 110, color: '#6e4720', info: 'Resistance : 110 PV. Structure solide en bois.' },
   wood_glass_wall: { id: 'wood_glass_wall', name: 'Mur Vitre Bois', type: 'placeable', layer: 'object', placeType: 'wood_glass_wall', sortGroup: 3, maxStack: 64, hp: 95, color: '#75a8bf', info: 'Mur en bois avec fenetre (95 PV). Approchez-vous a l interieur pour voir dehors meme la nuit.' },
   wood_door: { id: 'wood_door', name: 'Porte Bois', type: 'placeable', layer: 'object', placeType: 'wood_door', sortGroup: 3, maxStack: 16, hp: 95, color: '#8a582b', info: 'Resistance : 95 PV. Ouvrir/fermer avec E.' },
   wood_floor: { id: 'wood_floor', name: 'Sol Bois', type: 'placeable', layer: 'floor', placeType: 'wood_floor', sortGroup: 3, maxStack: 64, hp: 100, color: '#996a3d', info: 'Plancher (100 PV).' },
@@ -132,12 +132,12 @@ export const RECIPES = [
   { output: 'hammer', amount: 1, station: 'workbench', category: 'tools', cost: { flint: 4, stone: 6, coal: 3, wood: 4, leather: 3 }, desc: 'Fortifie Murs et Portes en Pierre avec du Bois (+110 / +95 PV)' },
 
   // Etabli - Survie & Stations
-  { output: 'chest', amount: 1, station: 'workbench', category: 'build', cost: { wood: 6, stone: 2 }, desc: 'Coffre (E a cote) : 18 emplacements de stockage' },
-  { output: 'bestiary', amount: 1, station: 'workbench', category: 'build', cost: { wood: 6, leather: 2, bone: 1 }, desc: 'Bestiaire (E a cote) : recense toutes vos decouvertes et vos 20 succes' },
-  { output: 'furnace', amount: 1, station: 'workbench', category: 'build', cost: { stone: 16, wood: 6, flint: 2 }, desc: 'Four (E a cote) : cuit vos viandes en temps reel' },
-  { output: 'smelter', amount: 1, station: 'workbench', category: 'build', cost: { stone: 14, wood: 4, coal: 4, sand: 4 }, desc: 'Fourneau (E a cote) : fond le Sable en Verre et autres materiaux (hors bouffe)' },
-  { output: 'water_purifier', amount: 1, station: 'workbench', category: 'build', cost: { stone: 8, wood: 4, coal: 2 }, desc: 'Purificateur d Eau (E a cote) : dessale vos gourdes en 2.5s' },
-  { output: 'combiner', amount: 1, station: 'workbench', category: 'build', cost: { wood: 4, stone: 4 }, desc: 'Station de fusion (E a cote) pour ameliorer vos outils et objets' },
+  { output: 'chest', amount: 1, station: 'workbench', category: 'build', cost: { wood: 6, stone: 2 }, desc: 'Coffre : 18 emplacements de stockage' },
+  { output: 'bestiary', amount: 1, station: 'workbench', category: 'build', cost: { wood: 6, leather: 2, bone: 1 }, desc: 'Bestiaire : recense toutes vos decouvertes et vos 20 succes' },
+  { output: 'furnace', amount: 1, station: 'workbench', category: 'build', cost: { stone: 16, wood: 6, flint: 2 }, desc: 'Four : cuit vos viandes en temps reel' },
+  { output: 'smelter', amount: 1, station: 'workbench', category: 'build', cost: { stone: 14, wood: 4, coal: 4, sand: 4 }, desc: 'Fourneau : fond le Sable en Verre et autres materiaux (hors bouffe)' },
+  { output: 'water_purifier', amount: 1, station: 'workbench', category: 'build', cost: { stone: 8, wood: 4, coal: 2 }, desc: 'Purificateur d Eau : dessale vos gourdes en 2.5s' },
+  { output: 'combiner', amount: 1, station: 'workbench', category: 'build', cost: { wood: 4, stone: 4 }, desc: 'Station de fusion pour ameliorer vos outils et objets' },
   { output: 'bed', amount: 1, station: 'workbench', category: 'survival', cost: { wood: 5, stone: 2, wool: 2 }, desc: 'Definit votre point de respawn (exige 2 Laines de mouton)' },
   { output: 'torch', amount: 1, station: 'workbench', category: 'survival', cost: { wood: 2, stone: 1 }, desc: 'Eclaire loin et enflamme les ennemis au contact' },
   { output: 'campfire', amount: 1, station: 'workbench', category: 'survival', cost: { wood: 3, stone: 2 }, desc: 'Eclaire une large zone la nuit' },
@@ -229,223 +229,143 @@ export const SMELTER_MAP = {
 };
 
 export const CODEX_ENTITIES = [
-  // Creatures & Animaux
   {
     id: 'entity_zombie',
     tab: 'creatures',
     name: 'Zombie',
     sprite: 'entity_zombie',
-    stats: '70 PV | Degats : 12 | Actif la nuit',
-    lore: 'Emergent de la terre a la tombee de la nuit. S ils ne peuvent pas vous atteindre, ils assiegent vos portes et vos murs.'
+    stats: '70 PV',
+    lore: 'Silhouettes desarticulées qui sortent de terre des que le soleil disparait. Leur demarche lourde cache une obstination redoutable face aux abris de fortune.'
   },
   {
     id: 'entity_skeleton',
     tab: 'creatures',
     name: 'Squelette',
     sprite: 'entity_skeleton',
-    stats: '55 PV | Arc : 10 | Loot : 1 Os + 5% Arc / Fleches',
-    lore: 'Archer agile qui recule et strafe. Si vous vous enfermez, il part alerter le zombie le plus proche pour briser votre entree.'
+    stats: '55 PV',
+    lore: 'Tireur nocturne d une froide precision. Contrairement aux autres morts-vivants, il garde ses distances et observe les mouvements dans la penombre.'
   },
   {
     id: 'entity_sheep',
     tab: 'creatures',
     name: 'Mouton',
     sprite: 'entity_sheep',
-    stats: '42 PV | Couple (1 male, 1 femelle) | Loot : Mouton Cru + 50% Laine',
-    lore: 'Vit toujours en couple soude. Fuit hors de votre champ de vision s il est attaque. Indispensable pour la Laine du Lit.'
+    stats: '42 PV',
+    lore: 'Herbivore craintif des clairieres, presque toujours observe par paire. Sa toison epaisse isole remarquablement bien de l humidite nocturne.'
   },
   {
     id: 'entity_cow',
     tab: 'creatures',
     name: 'Vache',
     sprite: 'entity_cow',
-    stats: '75 PV | Troupeau | Loot : Boeuf Cru + 50% Cuir + 30% Os',
-    lore: 'Se deplace en troupeau soude. Le Gourdin permet d en etourdir une pour la chasser avant que tout le troupeau ne s enfuie.'
+    stats: '75 PV',
+    lore: 'Grand ruminant pacifique qui broute en troupeaux compacts dans les plaines. Le moindre bruit suspect met tout le groupe en fuite a l unisson.'
   },
   {
     id: 'entity_pig',
     tab: 'creatures',
     name: 'Cochon',
     sprite: 'entity_pig',
-    stats: '55 PV | Foret de Bouleaux | Loot : Cotelette Crue (100%)',
-    lore: 'Vit surtout dans la Foret de Bouleaux. Fournit uniquement des cotelettes de porc a cuire au Four.'
+    stats: '55 PV',
+    lore: 'Mammifere fouisseur que l on croise surtout sous les frondaisons claires des bouleaux, ou il retourne l humus a la recherche de racines.'
   },
-
-  // Ressources naturelles du monde
   {
     id: 'entity_tree',
     tab: 'nature',
     name: 'Arbre',
     sprite: 'entity_tree',
-    stats: '60 PV | Recolte : +3 Bois',
-    lore: 'Abattable a mains nues ou bien plus vite avec une Hache.'
+    stats: '60 PV',
+    lore: 'Essence feuillue tres repandue sur l archipel. Son bois dense et polyvalent forme l ossature de la plupart des campements.'
   },
   {
     id: 'entity_birch_tree',
     tab: 'nature',
     name: 'Bouleau',
     sprite: 'entity_birch_tree',
-    stats: '75 PV | Recolte : +2 Bois de Bouleau',
-    lore: 'Arbre a ecorce blanche striee typique de la Foret de Bouleaux.'
+    stats: '75 PV',
+    lore: 'Reconnaissable a son ecorce pale striee de marques sombres. Son bois souple mais tenace resiste bien aux chocs repetes.'
   },
   {
     id: 'entity_big_birch_tree',
     tab: 'nature',
     name: 'Grand Bouleau',
     sprite: 'entity_big_birch_tree',
-    stats: '320 PV | Hache requise | Recolte : +10 Bois de Bouleau',
-    lore: 'Geant blanc ultra rare (1 seul par Birch Biome). Tres long a abattre mais fournit 10 Bois de Bouleau.'
+    stats: '320 PV',
+    lore: 'Specimene centenaire dominant le coeur des forets de bouleaux. Son tronc massif temoigne de decennies sans tempete majeure.'
   },
   {
     id: 'entity_big_tree',
     tab: 'nature',
     name: 'Grand Arbre',
     sprite: 'entity_big_tree',
-    stats: '155 PV | Recolte : +5 Bois | Hache requise',
-    lore: 'Arbre massif et ancien. Exige au moins une Hache en Bois pour etre abattu.'
+    stats: '155 PV',
+    lore: 'Geant forestier a l ecorce noueuse et profonde, trop epaisse pour ceder sans une lame affutee.'
   },
   {
     id: 'entity_apple_big_tree',
     tab: 'nature',
     name: 'Grand Arbre a Pommes',
     sprite: 'entity_apple_big_tree',
-    stats: '155 PV | +5 Bois | 80% 1 Pomme / 20% 3 Pommes | Hache requise',
-    lore: 'Variante rare du Grand Arbre reconnue a ses pommes rouges dans le feuillage.'
+    stats: '155 PV',
+    lore: 'Variete fruitiere rare au feuillage constelle de touches carmin. Ses fruits juteux apaisent autant la faim que la soif en pleine marche.'
   },
   {
     id: 'entity_rock',
     tab: 'nature',
     name: 'Rocher',
     sprite: 'entity_rock',
-    stats: '75 PV | Recolte : +3 Pierre + 30% Silex | Pioche requise',
-    lore: 'Source principale de Pierre et de Silex tranchant.'
+    stats: '75 PV',
+    lore: 'Affleurement de granit gris parseme de veines plus dures. En se fracturant, il libere parfois des eclats de silex au tranchant naturel.'
   },
   {
     id: 'entity_sand_pile',
     tab: 'nature',
     name: 'Tas de Sable',
     sprite: 'entity_sand_pile',
-    stats: '40 PV | Pelle requise | Recolte : +2 Sable',
-    lore: 'Monticule de sable fin sur les plages. Se recolte uniquement avec une Pelle.'
+    stats: '40 PV',
+    lore: 'Accumulation de sable fin poussee par le ressac et les vents marins le long des rivages.'
   },
   {
     id: 'entity_coal_rock',
     tab: 'nature',
     name: 'Filon de Charbon',
     sprite: 'entity_coal_rock',
-    stats: '90 PV | Recolte : +2 Charbon + 1 Pierre | Pioche requise',
-    lore: 'Rocher rare a veines noires. Le charbon cuit deux fois plus de viande que le bois dans un Four.'
+    stats: '90 PV',
+    lore: 'Roche sombre striee de strates noires et brillantes. Ce combustible mineral degage une chaleur bien plus durable que le bois sec.'
   },
   {
     id: 'entity_bush',
     tab: 'nature',
     name: 'Buisson a Baies',
     sprite: 'entity_bush',
-    stats: '25 PV | Recolte : +2 Baies',
-    lore: 'Nourriture rapide en debut de survie. La Dague en Silex le recolte en un seul coup.'
+    stats: '25 PV',
+    lore: 'Arbuste bas charge de petites baies rouge vif. Leur gout acidule offre un reconfort immediat lors des premieres heures sur l ile.'
   }
 ];
 
 export const CODEX_BONUS_INFO = {
-  // Creatures & Animaux
-  entity_zombie: 'Les zombies detectent le joueur a vue et contournent les obstacles. S ils sont bloques par une maison fermee, ils frappent en priorite la porte avant les murs. A l aube, la lumiere du soleil les brule rapidement.',
-  entity_skeleton: 'Un squelette ne cherche pas a casser vos portes lui-meme : si vous etes enferme, il part toucher le zombie le plus proche pour le ramener en raid. Gardez un bouclier naturel (mur ou arbre) ou utilisez l Arc pour le contrer.',
-  entity_sheep: 'Les moutons vivent toujours en couple (1 male a petites cornes, 1 femelle) et restent soudes. Si vous en frappez un, le couple fuit jusqu a vous perdre de vue. Un coup de Gourdin permet de l immobiliser net.',
-  entity_cow: 'Les vaches se deplacent en troupeau de 5 et offrent le meilleur cuir ainsi que la viande la plus nourrissante une fois cuite. Evitez de chasser sans Gourdin ou Arc, car tout le troupeau fuit a votre vitesse.',
-
-  // Ressources naturelles
-  entity_tree: 'L arbre standard est la premiere source de bois des le debut de partie. Il se coupe a mains nues mais tombe beaucoup plus vite avec une Hache en Bois, Silex ou Pierre.',
-  entity_big_tree: 'Bien plus massif et resistant qu un arbre classique, le Grand Arbre donne 5 Bois d un coup. Il est impossible de l entamer sans posseder au minimum une Hache en Bois.',
-  entity_apple_big_tree: 'Aussi rare qu un filon de charbon, ce Grand Arbre fruitier offre 5 Bois et des Pommes fraiches (80% de chance d en obtenir 1, 20% d en obtenir 3). Reperez ses points rouges en explorant les forets.',
-  entity_rock: 'Les rochers exigent une Pioche pour etre mines. En plus de fournir 3 Pierres, chaque rocher brise a 30% de chance de liberer un Silex, essentiel pour les outils rapides et l Arc.',
-  entity_coal_rock: 'Deux fois plus rare que les rochers classiques, le Filon de Charbon se reconnait a ses veines noires brillantes. C est le meilleur combustible du jeu pour alimenter vos Fours sur la duree.',
-  entity_bush: 'Les buissons a baies poussent un peu partout et depannent bien la faim et legerement la soif. Une Dague en Silex permet de les recolter en un seul coup instantane.',
-
-  // Ressources
-  wood: 'Le bois est le pilier de toute survie : il sert aux premiers outils, aux constructions, aux fortifications au Marteau (3 Bois) et comme combustible de base dans le Four (1 cuisson).',
-  sand: 'Recolte sur les Tas de Sable des plages avec une Pelle (ou en creusant dans le sable). Fond au Fourneau pour creer du Verre.',
-  glass: 'Cree en fondant du Sable dans un Fourneau. Sert a construire des Murs Vitres en Bois ou en Pierre pour observer l exterieur depuis votre abri.',
-  smelter: 'Fourneau industriel reserve aux materiaux (Sable -> Verre, et futurs minerais). Ne cuit pas la nourriture.',
-  wood_glass_wall: 'Mur en bois perce d une vitre. Approchez-vous a l interieur pour regarder dehors sans ouvrir votre porte.',
-  stone_glass_wall: 'Mur en pierre perce d une vitre blindee (280 PV). Ideal pour surveiller les zombies la nuit depuis votre base.',
-  entity_sand_pile: 'Les Tas de Sable apparaissent uniquement sur les plages (Beach). Seule une Pelle permet de les recolter.',
-  birch_wood: 'Recolte sur les Bouleaux dans la Foret de Bouleaux. Au Combineur, 4 Bois de Bouleau doublent la durabilite de n importe quel outil en pierre (300 utilisations).',
-  entity_birch_tree: 'Reconnaissable a son tronc blanc strie et son feuillage vert clair, le Bouleau pousse en forets ou vivent de nombreux cochons.',
-  entity_big_birch_tree: 'Arbre colossal unique par Birch Biome (320 PV, Hache obligatoire). Il offre 10 Bois de Bouleau d un seul coup.',
-  entity_pig: 'Le Cochon vit surtout dans la Foret de Bouleaux. Il donne uniquement des Cotelettes de Porc crues (+52 Faim, +24 Vie une fois cuites au Four).',
-  pork_raw: 'Cotelette de porc crue (+20 Faim). A cuire au Four pour un excellent apport.',
-  pork_cooked: 'Cotelette de porc grillee au Four (+52 Faim, +24 Vie) : excellent compromis entre le mouton et le steak.',
-  wood_shovel: 'Pelle de base (50 durabilite, 6 coups par trou). Clic Gauche creuse, Clic Droit rebouche.',
-  stone_shovel: 'Pelle solide (150 durabilite, 4 coups par trou). Renforcable au Bois de Bouleau au Combineur.',
-  flint_shovel: 'La pelle la plus rapide (2 coups par trou, 180 durabilite). Ideale pour les tresors et pieges.',
-  stone_axe_birch: 'Hache en pierre a manche de bouleau : durabilite doublee a 300.',
-  stone_pick_birch: 'Pioche en pierre a manche de bouleau : durabilite doublee a 300.',
-  stone_sword_birch: 'Epee en pierre a manche de bouleau : durabilite doublee a 300.',
-  stone_shovel_birch: 'Pelle en pierre a manche de bouleau : durabilite doublee a 300.',
-  leather_helmet: 'Casque en cuir (-10% degats recus, 100 durabilite). S equipe dans les slots d armure de l inventaire.',
-  leather_chestplate: 'Plastron en cuir (-20% degats recus, 150 durabilite). La piece la plus protectrice.',
-  leather_leggings: 'Jambieres en cuir (-15% degats recus, 125 durabilite). Complete le set de cuir a -45% degats.',
-  treasure_map: 'Trouvee dans les Cabanes Abandonnees. Ouvrez-la (Clic Droit / C) pour voir la croix rouge et creusez sur place avec une pelle !',
-  stone: 'La pierre est un materiau indispensable pour passer aux outils puissants, construire un Four et batir une forteresse resistante aux sieges nocturnes.',
-  coal: 'Le charbon brule deux fois plus longtemps que le bois dans un Four : 1 Charbon permet de cuire 2 viandes completes. Il entre aussi dans la fabrication du Marteau.',
-  flint: 'Le silex est une pierre tranchante qui permet de forger la gamme d outils rapides (Dague, Hache et Pioche en Silex) ainsi que l Arc et le Marteau.',
-  bone: 'L os ne se trouve que sur les squelettes vaincus la nuit. Combine a une Torche dans le Combineur, il cree la Torche en Os plantable au sol ; a l Etabli, il sert au Gourdin.',
-  wool: 'La laine tombe a 50% sur les moutons. Elle est indispensable pour fabriquer un Lit et securiser votre point de reapparition dans votre base.',
-  leather: 'Le cuir s obtient a 50% sur les vaches. Tres precieux, il permet de fabriquer le Gourdin, le Bestiaire, le Marteau et surtout la Gourde en Cuir au Combineur.',
-  arrow: 'Les fleches se fabriquent par lots de 4 a l Etabli et se consomment automatiquement quand vous tirez a l Arc. Elles peuvent aussi tomber a 5% sur les squelettes.',
-
-  // Nourriture
-  berry: 'Les baies sont une nourriture legere ideale au Jour 1 : elles rendent un peu de faim, de soif et de vie, mais restent bien moins efficaces que la viande cuite.',
-  apple: 'La Pomme est plus nourrissante et plus rafraichissante que les baies (+26 Faim, +10 Soif, +10 Vie). Un excellent encas d exploration recolte sur les Grands Arbres a Pommes.',
-  mutton_raw: 'La viande de mouton crue depanne en urgence, mais la cuire dans un Four multiplie par plus de deux son apport en faim et quintuple le soin.',
-  mutton_cooked: 'La viande de mouton cuite est une nourriture tres efficace qui restaure 45 points de faim et 20 points de vie en une seule bouchee.',
-  beef_raw: 'Le boeuf cru se recolte a 100% sur les vaches. Passez-le toujours au Four des que possible pour obtenir le meilleur aliment du jeu.',
-  beef_cooked: 'Le Steak Cuit est la nourriture la plus puissante de Cinder : 60 points de faim et 28 points de vie recuperes instantanement, parfait avant un combat nocturne.',
-
-  // Outils & Armes
-  wood_axe: 'Premier outil de bucheron, la Hache en Bois debloque l abattage des Grands Arbres. Une fois remplacee, vous pouvez la recycler comme combustible dans un Four.',
-  wood_pick: 'La Pioche en Bois est votre cle vers l age de pierre : sans elle, impossible de briser les rochers ou le charbon. Recyclable dans le Four plus tard.',
-  wood_sword: 'Une arme simple pour repousser les premiers zombies. Remplacez-la vite par une Dague en Silex ou une Epee en Pierre, puis recyclez-la au Four.',
-  flint_axe: 'La Hache en Silex conserve la puissance du bois mais frappe presque deux fois plus vite, offrant une excellente sensation de recolte fluide.',
-  flint_pick: 'La Pioche en Silex mine a une cadence tres elevee, ideale pour enchainer rapidement plusieurs rochers et filons de charbon.',
-  flint_dagger: 'Arme fulgurante au corps a corps qui interrompt les ennemis par sa cadence, et recolte les buissons a baies en un seul coup.',
-  stone_axe: 'L outil de bucheronnage le plus puissant : elle abat les arbres classiques en deux coups et vient vite a bout des Grands Arbres.',
-  stone_pick: 'La Pioche en Pierre offre la plus forte puissance de minage pour casser les rochers et filons de charbon en un minimum de coups.',
-  stone_sword: 'Lame lourde et redoutable au corps a corps : deux coups suffisent pour eliminer la plupart des menaces nocturnes.',
-  club: 'Le Gourdin inflige peu de degats mais etourdit (KO) sa cible pendant plusieurs secondes. C est l outil ultime pour chasser les vaches et moutons sans qu ils ne s enfuient.',
-  bow: 'L Arc permet d abattre les squelettes et zombies a distance en toute securite, ou de chasser les animaux sans entrer dans leur zone de fuite.',
-  hammer: 'Outil d ingenieur avance : cliquez sur un Mur ou une Porte en Pierre pour le fortifier avec 3 Bois (+110 / +95 PV), ou sur n importe quelle structure abimee pour la reparer.',
-
-  // Survie & Gourdes
-  torch: 'Tenue en main, la Torche agrandit fortement votre halo de lumiere la nuit. Frapper un monstre avec l enflamme et lui inflige des degats de brulure continus.',
-  canteen_empty: 'Approchez-vous d un lac et appuyez sur E ou Clic Droit pour puiser de l eau salee. Passez-la ensuite dans un Purificateur d Eau pour obtenir de l eau douce.',
-  canteen_salt: 'L eau puisee directement dans les lacs est salee : elle hydrate (+45 Soif) mais donne faim (-12 Faim). Purifiez-la en 2,5 secondes dans un Purificateur d Eau.',
-  big_canteen_salt_1: 'Contient 1 dose d eau salee. Utilisable en urgence mais retire 12 points de faim : preferez la passer au Purificateur d Eau.',
-  big_canteen_salt_2: 'Contient 2 doses d eau salee. Un seul passage de 2,5 secondes au Purificateur d Eau transforme les 2 doses en eau douce pure.',
-  purifying_canteen: 'Gourde ultime du Combineur : remplissez-la au lac et laissez son filtre integre purifier 1 dose d eau salee toutes les 30 secondes (suivez la barre bleue en haut du slot).',
-  water_purifier: 'Station indispensable pour boire sans perdre de faim : mettez du Bois ou du Charbon en combustible et vos gourdes salees ressortent en eau douce en 2,5 secondes.',
-  canteen_full: 'Permet de boire loin des points d eau pour restaurer 55 points de soif d un coup avant de redevenir vide.',
-  big_canteen_0: 'Fabriquee au Combineur avec du cuir, la Gourde en Cuir peut contenir deux doses completes d eau. Remplissez-la au bord de l eau.',
-  big_canteen_1: 'Votre Gourde en Cuir contient encore une dose complete d eau. Vous pouvez la boire ou la reremplir a 2/2 pres d un lac.',
-  big_canteen_2: 'Gourde en Cuir pleine a ras bord : deux grandes gorgees de 55 points de soif chacune pour explorer le monde infini sans craindre la deshydratation.',
-
-  // Stations & Constructions
-  workbench: 'L Etabli est le coeur de votre progression. Il suffit d ouvrir votre inventaire (Tab ou I) a proximite pour acceder automatiquement a toutes ses recettes.',
-  combiner: 'Le Combineur fusionne un objet ou outil existant avec des materiaux (comme Torche + Os ou Gourde + Cuir) pour creer des versions ameliorees.',
-  furnace: 'Le Four cuit vos viandes en temps reel (5 secondes par viande), meme lorsque vous fermez son interface et partez explorer. Compatible Bois, Charbon et vieux outils en bois.',
-  chest: 'Le Coffre offre 18 emplacements de stockage persistants pour organiser vos ressources a l abri dans votre base. Shift+Clic permet un transfert instantane.',
-  bestiary: 'Le Bestiaire recense chaque creature, ressource et objet rencontre dans votre survie, et donne acces a l arbre des succes ainsi qu aux reglages de notifications.',
-  bed: 'Faites Clic Droit sur un Lit pose (mains libres ou avec un outil) pour y fixer votre point de reapparition. Une boussole rouge vous y ramene meme de loin.',
-  campfire: 'Le Feu de Camp eclaire une tres large zone toute la nuit et projette une lumiere chaude rassurante autour de votre campement.',
-  bone_torch: 'Grande torche en bois ornee d os tranchants permettant de la planter solidement dans la terre. Eclaire en continu autour de votre base et se recupere avec X.',
-  wood_wall: 'Mur defensif simple (110 PV) pour monter un premier abri rapide avant la premiere nuit. Utilisez R pour orienter vos placements.',
-  wood_door: 'Porte en bois (95 PV) ouvrable avec E. Pensez a la refermer la nuit pour bloquer la vue et l entree des monstres.',
-  wood_floor: 'Plancher en bois (100 PV) qui protege et habille le sol de votre maison. Remplacable directement par un Sol en Pierre.',
-  wood_roof: 'Toiture en bois (100 PV) qui s efface en fondu lorsque vous entrez chez vous et bloque la pluie de regards exterieurs.',
-  stone_wall: 'Fortification robuste (330 PV) qui resiste longtemps aux sieges. Peut etre fortifiee au Marteau avec 3 Bois pour atteindre 440 PV.',
-  stone_door: 'Porte blindee en pierre (285 PV). Fortifiable au Marteau avec 3 Bois pour atteindre 380 PV tout en restant visible de l exterieur.',
-  stone_floor: 'Dallage en pierre tres solide (300 PV), deja concu pour resister aux futures menaces souterraines et reparable au Marteau.',
-  stone_roof: 'Toiture lourde en pierre (300 PV), prete contre les futures menaces aeriennes et entierement reparable au Marteau.'
+  entity_zombie: 'Observations nocturnes : les sujets semblent attires par la chaleur et le mouvement. Face a une enceinte fermee, ils s acharneront sur les ouvertures les plus fragiles jusqu aux premieres lueurs de l aube, qui les reduisent en cendres.',
+  entity_skeleton: 'Comportement inhabituel note en zone habitee : plutot que d assieger seul une porte close, cet individu cherche a alerter les zombies voisins pour coordonner un assaut. Les couverts naturels brisent efficacement sa ligne de tir.',
+  entity_sheep: 'Les couples observes ne s eloignent jamais durablement l un de l autre. Les anciens survivants notaient que l approche frontale les fait fuir tres loin, a moins de les surprendre par un choc bref.',
+  entity_cow: 'Le troupeau reagit comme un seul organisme face au danger. Sa peau epaisse, une fois tannee en cuir, constitue la base des premieres protections corporelles et des gourdes souples.',
+  entity_pig: 'Tres attache aux clairieres de bouleaux, cet animal vif reste discret sous les feuilles dorees. Sa chair riche fait partie des rations les plus appreciees autour du feu.',
+  entity_tree: 'Les cernes serres de ces arbres indiquent un climat venteux mais clement. C est la ressource la plus fiable pour dresser un abri avant le premier crepuscule.',
+  entity_birch_tree: 'Les artisans de passage appreciaient particulierement ce bois clair pour renforcer les manches de leurs outils de pierre, leur offrant une longevite remarquable.',
+  entity_big_birch_tree: 'On n en recense guere qu un seul par foret de bouleaux. Sa chute resonne loin sous la canopee et fournit a elle seule assez de bois clair pour equiper tout un camp.',
+  entity_big_tree: 'Son aubier profond rend l abattage long et bruyant, mais la quantite de bois d oeuvre recuperee compense largement l effort fourni.',
+  entity_apple_big_tree: 'Tres recherche lors des longues explorations loin des points d eau douce : ses pommes mures permettent de tenir la cadence sans faire halte.',
+  entity_rock: 'Les zones rocailleuses concentrent la majorite de ces blocs. Les eclats de silex qui s en detachent permettent de tailler des lames vives et legeres.',
+  entity_sand_pile: 'Soumis a la chaleur intense d un fourneau, ce sable siliceux se vitrifie en plaques translucides ideales pour percer des fenetres dans les murs.',
+  entity_coal_rock: 'Souvent niche au coeur des reliefs pierreux, un seul filon suffit a alimenter foyers et fourneaux pendant plusieurs nuits consecutives.',
+  entity_bush: 'Repousse en abondance en lisiere de plaine. Une lame fine tranche ses rameaux sans ecraser les fruits.',
+  wood: 'Materiau fondamental de toute installation : charpentes, palissades, manches d outils et braises de fortune.',
+  birch_wood: 'Bois clair au grain fin, renomme pour sa resistance mecanique lorsqu il est associe a la pierre taillee.',
+  sand: 'Grain fin et sec des plages littorales. La matiere premiere indispensable a la fabrication du verre.',
+  glass: 'Translucide et rigide, il laisse passer le regard tout en maintenant la nuit et ses menaces a l exterieur.',
+  smelter: 'Concu pour atteindre des temperatures superieures a celles d un simple foyer domestique, il est dedie a la transformation des mineraux et materiaux bruts.',
+  wood_glass_wall: 'Permet de guetter les abords de la maison sans briser la securite de l enceinte. La nuit, la lueur interieure filtre doucement a travers la vitre.',
+  stone_glass_wall: 'Allie la robustesse d un mur de pierre a l avantage tactique d une meurtriere vitree pour surveiller les alentours.',
+  treasure_map: 'Traces d anciens explorateurs disparus. Chaque parchemin porte les contours d une zone precise et une croix peinte a l encre rouge.'
 };
 
 export const ACHIEVEMENT_BRANCHES = [

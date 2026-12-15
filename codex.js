@@ -319,8 +319,8 @@ export function getBestiaryEntriesForTab(tab) {
     for (const item of Object.values(ITEMS)) {
       if (item.type === 'resource' || item.type === 'food') {
         const st = item.type === 'food'
-          ? `+${item.hunger} Faim${item.heal ? ` | +${item.heal} Vie` : ''}${item.thirst ? ` | +${item.thirst} Soif` : ''}`
-          : `Ressource | Pile max : ${item.maxStack || 64}`;
+          ? `+${item.hunger} Faim${item.heal ? ` • +${item.heal} Vie` : ''}${item.thirst ? ` • +${item.thirst} Soif` : ''}`
+          : `Ressource naturelle`;
         entries.push({
           id: item.id, name: item.name, sprite: item.id,
           category: item.type === 'food' ? 'Nourriture' : 'Ressource',
@@ -335,10 +335,11 @@ export function getBestiaryEntriesForTab(tab) {
       if (item.type !== 'resource' && item.type !== 'food') {
         let st = 'Objet / Construction';
         let cat = 'Equipement';
-        if (item.type === 'tool') { st = `Puissance : ${item.power} | Cadence : ${item.cooldown}s`; cat = 'Outil / Arme'; }
-        else if (item.hp) { st = `Resistance : ${item.hp} PV`; cat = 'Construction'; }
+        if (item.type === 'tool') { st = `Puissance ${item.power}${item.maxDurability ? ` • Durabilite ${item.maxDurability}` : ''}`; cat = 'Outil / Arme'; }
+        else if (item.type === 'armor') { st = `Protection -${Math.round((item.defense || 0) * 100)}% • Durabilite ${item.maxDurability}`; cat = 'Armure'; }
+        else if (item.hp) { st = `${item.hp} PV`; cat = 'Construction'; }
         else if (item.thirst) { st = `+${item.thirst} Soif`; cat = 'Hydratation'; }
-        else if (item.type === 'placeable') { st = 'Station / Mobilier posable (R pour tourner, X pour demonter)'; cat = 'Station'; }
+        else if (item.type === 'placeable') { st = 'Equipement de camp'; cat = 'Station'; }
         entries.push({
           id: item.id, name: item.name, sprite: item.id,
           category: cat,
@@ -451,6 +452,14 @@ export function renderBestiaryUI() {
     }
     hero.appendChild(pedestal);
 
+    // Statistiques (PV, durabilite...) affichees proprement juste en dessous du sprite
+    if (found && ent.stats) {
+      const spriteStats = document.createElement('div');
+      spriteStats.className = 'codex-sprite-stats';
+      spriteStats.textContent = ent.stats;
+      hero.appendChild(spriteStats);
+    }
+
     const title = document.createElement('div');
     title.className = 'codex-detail-title';
     title.textContent = found ? ent.name : 'Element inconnu (???)';
@@ -466,14 +475,13 @@ export function renderBestiaryUI() {
     baseSec.className = 'codex-detail-section';
     if (found) {
       baseSec.innerHTML = `
-        <h4>Informations de base</h4>
-        <div class="codex-detail-stats">${ent.stats}</div>
+        <h4>Observations de terrain</h4>
         <div class="codex-detail-text">${ent.baseInfo}</div>
       `;
     } else {
       baseSec.innerHTML = `
-        <h4>Informations de base</h4>
-        <div class="codex-detail-text">Vous n avez pas encore decouvert cet element. Explorez le monde, recoltez des ressources, fabriquez de nouveaux objets ou affrontez des creatures pour debloquer cette fiche.</div>
+        <h4>Observations de terrain</h4>
+        <div class="codex-detail-text">Aucune donnee enregistree. Explorez l archipel et interagissez avec votre environnement pour completer cette entree.</div>
       `;
     }
     rightCol.appendChild(baseSec);
@@ -482,13 +490,13 @@ export function renderBestiaryUI() {
     bonusSec.className = 'codex-detail-section bonus';
     if (found) {
       bonusSec.innerHTML = `
-        <h4>Informations bonus</h4>
+        <h4>Notes d expedition</h4>
         <div class="codex-detail-text">${ent.bonusInfo}</div>
       `;
     } else {
       bonusSec.innerHTML = `
-        <h4>Informations bonus</h4>
-        <div class="codex-detail-text">Decouvrez cet element pour acceder aux notes de survie et astuces avancees.</div>
+        <h4>Notes d expedition</h4>
+        <div class="codex-detail-text">Les notes detaillees seront archivees ici apres decouverte.</div>
       `;
     }
     rightCol.appendChild(bonusSec);
