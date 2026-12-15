@@ -51,7 +51,6 @@ resize();
 document.querySelectorAll('.vital-icon').forEach(el => {
   drawHudIcon(el, el.dataset.icon);
 });
-if (dom.logoCanvas) drawLogoEmblem(dom.logoCanvas);
 
 function togglePause() {
   if (state.mode !== 'playing' || state.isDead) return;

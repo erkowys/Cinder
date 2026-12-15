@@ -787,7 +787,7 @@ export function drawDayNightClock(canvas, timeOfDay) {
   ctx.restore();
 }
 
-export function drawLogoEmblem(canvas, now) {
+export function drawLogoEmblem(canvas, now = 0) {
   const ctx = canvas.getContext('2d');
   const w = canvas.width;
   const h = canvas.height;
