@@ -1,0 +1,125 @@
+import { getWaterSpeedMultiplier, isBlocked } from './world.js';
+import { playSfx } from './audio.js';
+import { state, addParticles, addFloatingText } from './state.js';
+import { discoverCodexEntry, unlockAchievement } from './codex.js';
+import { addItem } from './inventory.js';
+
+export function alertHerd(herdId) {
+  for (const other of state.world.animals) {
+    if (other.herdId !== herdId || other.stunTimer > 0) continue;
+    other.state = 'flee';
+  }
+}
+
+export function handleAnimalDeath(animal, idx) {
+  state.world.animals.splice(idx, 1);
+  state.screenShake = Math.max(state.screenShake, 0.38);
+  playSfx('animal');
+  discoverCodexEntry(animal.animalType === 'sheep' ? 'entity_sheep' : 'entity_cow');
+  unlockAchievement(animal.animalType === 'sheep' ? 'hunt_sheep' : 'hunt_cow');
+  if (animal.animalType === 'sheep') {
+    addParticles(animal.x, animal.y, '#f2ede4', 12);
+    addItem('mutton_raw', 1);
+    addFloatingText(animal.x, animal.y - 22, '+1 Mouton Cru', '#fab1a0');
+    if (Math.random() < 0.50) { addItem('wool', 1); addFloatingText(animal.x, animal.y - 38, '+1 Laine', '#ffffff'); }
+  } else {
+    addParticles(animal.x, animal.y, '#8f4d24', 12);
+    addItem('beef_raw', 1);
+    addFloatingText(animal.x, animal.y - 22, '+1 Boeuf Cru', '#fab1a0');
+    if (Math.random() < 0.50) { addItem('leather', 1); addFloatingText(animal.x, animal.y - 38, '+1 Cuir', '#d9965b'); }
+    if (Math.random() < 0.30) { addItem('bone', 1); addFloatingText(animal.x, animal.y - 54, '+1 Os', '#f2ece1'); }
+  }
+}
+
+export function handleMobDeath(mob, idx) {
+  state.world.mobs.splice(idx, 1);
+  state.screenShake = Math.max(state.screenShake, 0.55);
+  discoverCodexEntry(mob.mobType === 'skeleton' ? 'entity_skeleton' : 'entity_zombie');
+  unlockAchievement(mob.mobType === 'skeleton' ? 'slay_skeleton' : 'slay_zombie');
+  if (mob.mobType === 'skeleton') {
+    playSfx('bone');
+    addParticles(mob.x, mob.y, '#e8e0d0', 14);
+    const boneCount = Math.random() < 0.40 ? 2 : 1;
+    addItem('bone', boneCount);
+    addFloatingText(mob.x, mob.y - 24, `+${boneCount} Os`, '#f2ece1');
+    if (Math.random() < 0.05) { addItem('bow', 1); addFloatingText(mob.x, mob.y - 42, '+1 Arc !', '#ffd166'); }
+    if (Math.random() < 0.05) { addItem('arrow', 4); addFloatingText(mob.x, mob.y - 56, '+4 Fleches !', '#ffd166'); }
+  } else {
+    addParticles(mob.x, mob.y, '#35542d', 12);
+    if (Math.random() < 0.25) { addItem('bone', 1); addFloatingText(mob.x, mob.y - 24, '+1 Os', '#f2ece1'); }
+  }
+}
+
+export function moveMobSmart(mob, moveAngle, step) {
+  step *= getWaterSpeedMultiplier(state.world, mob.x, mob.y);
+  const nx = mob.x + Math.cos(moveAngle) * step;
+  const ny = mob.y + Math.sin(moveAngle) * step;
+  let moved = false;
+  if (!isBlocked(state.world, nx, mob.y, mob.radius)) { mob.x = nx; moved = true; }
+  if (!isBlocked(state.world, mob.x, ny, mob.radius)) { mob.y = ny; moved = true; }
+  if (!moved) {
+    for (const offset of [0.65, -0.65, 1.25, -1.25]) {
+      const alt = moveAngle + offset;
+      const ax = mob.x + Math.cos(alt) * step;
+      const ay = mob.y + Math.sin(alt) * step;
+      if (!isBlocked(state.world, ax, ay, mob.radius)) { mob.x = ax; mob.y = ay; mob.angle = alt; return; }
+    }
+  }
+}
+
+export function moveAnimalFlee(animal, desiredAngle, step) {
+  const lookNear = Math.max(step * 3.5, 20);
+  const lookFar = Math.max(step * 8.0, 52);
+  const awayX = Math.cos(desiredAngle);
+  const awayY = Math.sin(desiredAngle);
+  const prevX = Math.cos(animal.angle || desiredAngle);
+  const prevY = Math.sin(animal.angle || desiredAngle);
+
+  let bestLandAng = null;
+  let bestLandScore = -Infinity;
+
+  // 1. Evalue 16 directions sur 360 degres en TERRE FERME UNIQUEMENT
+  const numDirs = 16;
+  for (let i = 0; i < numDirs; i++) {
+    const cand = (i / numDirs) * Math.PI * 2;
+    const cx = Math.cos(cand);
+    const cy = Math.sin(cand);
+    const nx = animal.x + cx * step;
+    const ny = animal.y + cy * step;
+    if (isBlocked(state.world, nx, ny, animal.radius, false)) continue;
+    if (isBlocked(state.world, animal.x + cx * lookNear, animal.y + cy * lookNear, animal.radius, false)) continue;
+
+    // Bonus si la voie reste degagee et seche plus loin devant
+    const farClear = !isBlocked(state.world, animal.x + cx * lookFar, animal.y + cy * lookFar, animal.radius, false);
+    const alignAway = cx * awayX + cy * awayY;       // +1 = directement loin du joueur, -1 = vers le joueur
+    const alignPrev = cx * prevX + cy * prevY;       // evite les zigzags nerveux le long d'une rive
+    const score = alignAway * 2.2 + alignPrev * 0.55 + (farClear ? 0.9 : -0.4);
+
+    if (score > bestLandScore) {
+      bestLandScore = score;
+      bestLandAng = cand;
+    }
+  }
+
+  const bestAlignAway = bestLandAng !== null ? (Math.cos(bestLandAng) * awayX + Math.sin(bestLandAng) * awayY) : -1;
+  if (bestLandAng !== null && bestAlignAway > 0.12) {
+    animal.x += Math.cos(bestLandAng) * step;
+    animal.y += Math.sin(bestLandAng) * step;
+    animal.angle = bestLandAng;
+    return;
+  }
+
+  // 2. Impasse entre toi et l'eau : l'animal bascule franchement dans l'eau (meme profonde) pour s'enfuir sans glitcher
+  const offsets = [0, 0.35, -0.35, 0.75, -0.75, 1.2, -1.2];
+  for (const off of offsets) {
+    const cand = desiredAngle + off;
+    const nx = animal.x + Math.cos(cand) * step;
+    const ny = animal.y + Math.sin(cand) * step;
+    if (!isBlocked(state.world, nx, ny, animal.radius, true)) {
+      animal.x = nx;
+      animal.y = ny;
+      animal.angle = cand;
+      return;
+    }
+  }
+}

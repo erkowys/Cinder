@@ -159,8 +159,8 @@ function spawnAnimalGroupInChunk(world, cx, cy, chunkTiles) {
 
   const roll = seededRand(world.seed, cx, cy, 901);
   let groupType = null;
-  if (roll < 0.36) groupType = 'sheep';
-  else if (roll < 0.62) groupType = 'cow';
+  if (roll < 0.44) groupType = 'sheep';
+  else if (roll < 0.68) groupType = 'cow';
   if (!groupType) return;
 
   const baseLx = 4 + Math.floor(seededRand(world.seed, cx, cy, 902) * (CHUNK_SIZE - 8));
@@ -175,12 +175,15 @@ function spawnAnimalGroupInChunk(world, cx, cy, chunkTiles) {
 
   const herdId = 'herd_' + nextObjId++;
   if (groupType === 'sheep') {
-    for (const [ox, oy, gender] of [[-22, 0, 'male'], [22, 8, 'female']]) {
+    const sheepOffsets = seededRand(world.seed, cx, cy, 904) < 0.45
+      ? [[-24, 0, 'male'], [22, 8, 'female'], [0, -24, 'female']]
+      : [[-22, 0, 'male'], [22, 8, 'female']];
+    for (const [ox, oy, gender] of sheepOffsets) {
       const ax = centerX + ox; const ay = centerY + oy;
       if (getTileAt(world, ax, ay) !== 0) world.animals.push(makeAnimal('sheep', ax, ay, herdId, gender));
     }
   } else {
-    const offsets = [[0, 0], [-36, -18], [38, -14], [-26, 30], [32, 28]];
+    const offsets = [[0, 0], [-34, -16], [36, -14], [0, 28]];
     for (let i = 0; i < offsets.length; i++) {
       const [ox, oy] = offsets[i];
       const ax = centerX + ox; const ay = centerY + oy;
@@ -365,6 +368,35 @@ export function createWorld() {
   };
 
   ensureChunksAround(world, world.spawnX, world.spawnY, 2);
+
+  // Garantir au moins un couple de moutons a portee raisonnable du depart (laine pour le lit)
+  const hasNearSheep = world.animals.some(
+    a => a.animalType === 'sheep' && Math.hypot(a.x - world.spawnX, a.y - world.spawnY) < 16 * TILE_SIZE
+  );
+  if (!hasNearSheep) {
+    for (let r = 8; r <= 16; r += 2) {
+      let placed = false;
+      for (let i = 0; i < 16; i++) {
+        const ang = (i / 16) * Math.PI * 2 + seededRand(world.seed, r, i, 777) * 0.3;
+        const gx = Math.round(Math.cos(ang) * r);
+        const gy = Math.round(Math.sin(ang) * r);
+        const t = getTileAtGrid(world, gx, gy);
+        if (t === 2 || t === 3) {
+          const cx = gx * TILE_SIZE + TILE_SIZE / 2;
+          const cy = gy * TILE_SIZE + TILE_SIZE / 2;
+          if (!isBlocked(world, cx, cy, 18, false)) {
+            const herdId = 'herd_' + nextObjId++;
+            world.animals.push(makeAnimal('sheep', cx - 18, cy, herdId, 'male'));
+            world.animals.push(makeAnimal('sheep', cx + 18, cy + 6, herdId, 'female'));
+            placed = true;
+            break;
+          }
+        }
+      }
+      if (placed) break;
+    }
+  }
+
   return world;
 }
 

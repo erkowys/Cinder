@@ -1,0 +1,318 @@
+import { ITEMS } from './data.js';
+import { playSfx } from './audio.js';
+import {
+  CONTINUOUS_BUILD_TYPES, dom, state, keys, mouse, callbacks, closeAllModals
+} from './state.js';
+import { showGameToast } from './toasts.js';
+import {
+  KEYBIND_ACTIONS, saveKeybinds, formatKeyCode, isActionCode, renderControlsModal, closeControlsModal
+} from './keybinds.js';
+import { createAndLaunchNewSurvival } from './saves.js';
+import { refreshInventoryUI, closeInventory, toggleSmartInventory } from './crafting.js';
+import { updateDynamicKeyLabels } from './tutorial.js';
+import {
+  getBuildPreview, dismantleUnderMouse, useSelectedItem, handleInteractKey,
+  quickEat, quickDrink, toggleLockOn
+} from './combat.js';
+
+export function isMenuOrModalVisible() {
+  if (state.mode !== 'playing' || state.paused || state.isDead) return true;
+  if (state.invOpen || state.activeFurnace || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen) return true;
+  if (!dom.controlsModal.classList.contains('hidden')) return true;
+  return false;
+}
+
+export function triggerVirtualClick(shiftKey = false) {
+  if (dom.gamepadCursorEl) dom.gamepadCursorEl.classList.add('hidden');
+  const el = document.elementFromPoint(state.gpCursorX, state.gpCursorY);
+  if (dom.gamepadCursorEl && state.inputMode === 'gamepad' && isMenuOrModalVisible()) {
+    dom.gamepadCursorEl.classList.remove('hidden');
+  }
+  if (!el) return;
+  const target = el.closest('button, .slot, .recipe-card, .codex-list-item, .adv-node, .craft-tab, input') || el;
+  const ev = new MouseEvent('click', {
+    bubbles: true, cancelable: true, clientX: state.gpCursorX, clientY: state.gpCursorY, shiftKey
+  });
+  target.dispatchEvent(ev);
+}
+
+export function closeTopOverlayFromGamepad() {
+  if (!dom.controlsModal.classList.contains('hidden')) { closeControlsModal(); return; }
+  if (state.mode !== 'playing') {
+    dom.survivalsModal.classList.add('hidden');
+    dom.achievementsModal.classList.add('hidden');
+    dom.settingsModal.classList.add('hidden');
+    dom.changelogModal.classList.add('hidden');
+    return;
+  }
+  if (state.invOpen || state.activeFurnace || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen) {
+    closeAllModals(); refreshInventoryUI(); return;
+  }
+  if (state.paused) { callbacks.togglePause(); }
+}
+
+export function pollGamepad(dt) {
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  let gp = null;
+  for (let i = 0; i < pads.length; i++) {
+    if (pads[i] && pads[i].connected) { gp = pads[i]; break; }
+  }
+
+  if (!gp) {
+    state.gpMoveX = 0; state.gpMoveY = 0; state.gpAttackDown = false; state.gpLtBuildHeld = false;
+    if (dom.gamepadCursorEl) dom.gamepadCursorEl.classList.add('hidden');
+    return;
+  }
+
+  const dead = (v, dz = 0.2) => (Math.abs(v) < dz ? 0 : (v - Math.sign(v) * dz) / (1 - dz));
+  const lx = dead(gp.axes[0] || 0, 0.2);
+  const ly = dead(gp.axes[1] || 0, 0.2);
+  const rx = dead(gp.axes[2] || 0, 0.22);
+  const ry = dead(gp.axes[3] || 0, 0.22);
+
+  const btnDown = (idx) => Boolean(gp.buttons[idx] && (gp.buttons[idx].pressed || gp.buttons[idx].value > 0.35));
+  const btnEdge = (idx) => btnDown(idx) && !state.gpPrevButtons[idx];
+
+  let anyInput = Math.abs(lx) > 0 || Math.abs(ly) > 0 || Math.abs(rx) > 0 || Math.abs(ry) > 0;
+  if (!anyInput) {
+    for (let i = 0; i < gp.buttons.length; i++) {
+      if (btnDown(i)) { anyInput = true; break; }
+    }
+  }
+  if (anyInput && state.inputMode !== 'gamepad') {
+    state.inputMode = 'gamepad';
+    state.gpCursorX = mouse.x || window.innerWidth / 2;
+    state.gpCursorY = mouse.y || window.innerHeight / 2;
+  }
+
+  const inUi = isMenuOrModalVisible();
+
+  // Start / Options (9) : Pause en jeu
+  if (btnEdge(9) && state.mode === 'playing' && !state.isDead) {
+    callbacks.togglePause();
+  }
+
+  if (inUi) {
+    state.gpMoveX = 0; state.gpMoveY = 0; state.gpAttackDown = false; state.gpLtBuildHeld = false;
+    // Stick Gauche ou Droit deplace le curseur virtuel dans tous les menus/modales
+    const cx = Math.abs(rx) > Math.abs(lx) ? rx : lx;
+    const cy = Math.abs(ry) > Math.abs(ly) ? ry : ly;
+    if (Math.abs(cx) > 0 || Math.abs(cy) > 0) {
+      const speed = 640;
+      state.gpCursorX = Math.max(8, Math.min(window.innerWidth - 8, state.gpCursorX + cx * speed * dt));
+      state.gpCursorY = Math.max(8, Math.min(window.innerHeight - 8, state.gpCursorY + cy * speed * dt));
+      mouse.x = state.gpCursorX; mouse.y = state.gpCursorY;
+    }
+
+    // D-Pad Haut/Bas fait defiler le conteneur scrollable sous le curseur
+    if (btnDown(12) || btnDown(13)) {
+      const scrollDir = btnDown(12) ? -1 : 1;
+      const hovered = document.elementFromPoint(state.gpCursorX, state.gpCursorY);
+      const scroller = hovered?.closest('.modal-body, .bestiary-list-col, .bestiary-detail-col, #craft-list, .bestiary-scroll-pane');
+      if (scroller) scroller.scrollTop += scrollDir * 420 * dt;
+    }
+
+    if (dom.gamepadCursorEl) {
+      const showCur = state.inputMode === 'gamepad';
+      dom.gamepadCursorEl.classList.toggle('hidden', !showCur);
+      if (showCur) {
+        dom.gamepadCursorEl.style.left = `${state.gpCursorX}px`;
+        dom.gamepadCursorEl.style.top = `${state.gpCursorY}px`;
+      }
+    }
+
+    // A (0) : Cliquer | Y (3) : Shift+Cliquer (transfert rapide) | B (1) : Fermer/Retour | X (2) : Fermer Sac si ouvert
+    if (btnEdge(0) && !(state.isDead && state.deathLockTimer > 0)) triggerVirtualClick(false);
+    if (btnEdge(3)) triggerVirtualClick(true);
+    if (btnEdge(1)) closeTopOverlayFromGamepad();
+    if (btnEdge(2) && state.mode === 'playing' && state.invOpen) { closeInventory(); }
+  } else {
+    if (dom.gamepadCursorEl) dom.gamepadCursorEl.classList.add('hidden');
+    state.gpMoveX = lx;
+    state.gpMoveY = ly;
+
+    // Stick Droit vise autour du joueur (et met a jour mouse.x/y pour la preview, le marteau et le tir a l'arc)
+    if (Math.abs(rx) > 0 || Math.abs(ry) > 0) {
+      state.gpAimAngle = Math.atan2(ry, rx);
+      const aimDist = 96 * state.camera.zoom;
+      const pScreenX = (state.player.x - state.camera.x) * state.camera.zoom + dom.canvas.width / 2;
+      const pScreenY = (state.player.y - state.camera.y) * state.camera.zoom + dom.canvas.height / 2;
+      mouse.x = pScreenX + Math.cos(state.gpAimAngle) * aimDist;
+      mouse.y = pScreenY + Math.sin(state.gpAimAngle) * aimDist;
+    } else if (state.inputMode === 'gamepad' && (Math.abs(lx) > 0 || Math.abs(ly) > 0)) {
+      // Si on marche sans toucher le stick droit, le viseur suit doucement devant soi
+      state.gpAimAngle = Math.atan2(ly, lx);
+      const aimDist = 86 * state.camera.zoom;
+      const pScreenX = (state.player.x - state.camera.x) * state.camera.zoom + dom.canvas.width / 2;
+      const pScreenY = (state.player.y - state.camera.y) * state.camera.zoom + dom.canvas.height / 2;
+      mouse.x = pScreenX + Math.cos(state.gpAimAngle) * aimDist;
+      mouse.y = pScreenY + Math.sin(state.gpAimAngle) * aimDist;
+    }
+
+    // RT / R2 (7) : Taper / Recolter / Tirer (maintenir)
+    state.gpAttackDown = btnDown(7);
+
+    // LT / L2 (6) : Poser / Utiliser / Lit (+ construction continue en maintenant sur mur/sol/toit)
+    const ltNow = btnDown(6);
+    const heldNow = state.player.heldItemId ? ITEMS[state.player.heldItemId] : null;
+    const isDragBuildable = Boolean(heldNow && heldNow.type === 'placeable' && CONTINUOUS_BUILD_TYPES.has(heldNow.placeType));
+
+    if (btnEdge(6)) {
+      state.lastDragBuildKey = '';
+      if (isDragBuildable) {
+        const pv = getBuildPreview();
+        if (pv && pv.valid) state.lastDragBuildKey = pv.key;
+      }
+      useSelectedItem(true);
+    }
+    if (ltNow && isDragBuildable) {
+      state.gpLtBuildHeld = true;
+    } else {
+      state.gpLtBuildHeld = false;
+      if (!ltNow && !mouse.rightDown) state.lastDragBuildKey = '';
+    }
+
+    // R3 (11, Clic Stick Droit) : Activer / Desactiver le Lock-On
+    if (btnEdge(11)) toggleLockOn();
+
+    // LB / L1 (4) & RB / R1 (5) : Changer de slot barre rapide
+    if (btnEdge(4)) { state.player.selectedSlot = (state.player.selectedSlot + 5) % 6; refreshInventoryUI(); }
+    if (btnEdge(5)) { state.player.selectedSlot = (state.player.selectedSlot + 1) % 6; refreshInventoryUI(); }
+
+    // A (0) : Interagir | X (2) : Sac/Etabli | Y (3) : Tourner | B (1) : Demonter
+    if (btnEdge(0)) handleInteractKey();
+    if (btnEdge(2)) toggleSmartInventory();
+    if (btnEdge(3)) {
+      const held = state.player.heldItemId ? ITEMS[state.player.heldItemId] : null;
+      if (held && held.type === 'placeable') { state.buildRotation = (state.buildRotation + 1) % 4; playSfx('place'); }
+    }
+    if (btnEdge(1)) dismantleUnderMouse();
+
+    // Fleche Haut (12) : Manger rapide | Fleche Bas (13) : Boire rapide
+    if (btnEdge(12)) quickEat();
+    if (btnEdge(13)) quickDrink();
+  }
+
+  state.gpPrevButtons = gp.buttons.map(b => Boolean(b && (b.pressed || b.value > 0.35)));
+}
+
+export function bindInputEvents() {
+  window.addEventListener('keydown', e => {
+    if (state.rebindingAction) {
+      e.preventDefault();
+      if (e.code === 'Escape') {
+        state.rebindingAction = null;
+        renderControlsModal();
+        return;
+      }
+      const newCode = e.code;
+      const newLabel = formatKeyCode(e.code, e.key);
+      const oldBind = { ...state.keybinds[state.rebindingAction] };
+      for (const act of KEYBIND_ACTIONS) {
+        if (act.id !== state.rebindingAction && state.keybinds[act.id].code === newCode) {
+          state.keybinds[act.id] = oldBind;
+        }
+      }
+      state.keybinds[state.rebindingAction] = { code: newCode, label: newLabel };
+      state.rebindingAction = null;
+      saveKeybinds();
+      renderControlsModal();
+      updateDynamicKeyLabels();
+      playSfx('place');
+      return;
+    }
+
+    if (document.activeElement === dom.newSurvivalNameInput) {
+      if (e.code === 'Enter') createAndLaunchNewSurvival();
+      return;
+    }
+
+    state.inputMode = 'keyboard';
+    if (dom.gamepadCursorEl) dom.gamepadCursorEl.classList.add('hidden');
+    keys[e.code] = true;
+
+    if (state.mode !== 'playing') {
+      if (e.code === 'Escape') {
+        closeControlsModal();
+        dom.survivalsModal.classList.add('hidden');
+        dom.achievementsModal.classList.add('hidden');
+        dom.settingsModal.classList.add('hidden');
+        dom.changelogModal.classList.add('hidden');
+      }
+      return;
+    }
+
+    if (e.code === 'Escape') { callbacks.togglePause(); return; }
+    if (state.paused || state.isDead) return;
+
+    const isInvFallbackI = e.code === 'KeyI' && state.keybinds.inventory.code === 'Tab' && !KEYBIND_ACTIONS.some(a => state.keybinds[a.id].code === 'KeyI');
+    if (isActionCode('inventory', e.code) || isInvFallbackI) { e.preventDefault(); toggleSmartInventory(); return; }
+    if (isActionCode('interact', e.code)) { handleInteractKey(); return; }
+    if (isActionCode('use', e.code)) { useSelectedItem(false); return; }
+    if (isActionCode('dismantle', e.code)) { dismantleUnderMouse(); return; }
+    if (isActionCode('quickEat', e.code)) { quickEat(); return; }
+    if (isActionCode('quickDrink', e.code)) { quickDrink(); return; }
+    const isLockKey = isActionCode('lockOn', e.code) || (state.keybinds.lockOn.code === 'ControlLeft' && e.code === 'ControlRight');
+    if (isLockKey) {
+      if (!e.repeat) toggleLockOn();
+      return;
+    }
+    if (isActionCode('rotate', e.code) && !state.invOpen && !state.activeFurnace && !state.activePurifier && !state.activeChest && !state.activeCorpse && !state.bestiaryOpen) {
+      const held = state.player.heldItemId ? ITEMS[state.player.heldItemId] : null;
+      if (held && held.type === 'placeable') {
+        state.buildRotation = (state.buildRotation + 1) % 4;
+        playSfx('place');
+      }
+      return;
+    }
+
+    if (!state.invOpen && !state.activeFurnace && !state.activePurifier && !state.activeChest && !state.activeCorpse && !state.bestiaryOpen && e.code.startsWith('Digit')) {
+      const idx = parseInt(e.code.replace('Digit', ''), 10) - 1;
+      if (idx >= 0 && idx < 6) { state.player.selectedSlot = idx; refreshInventoryUI(); }
+    }
+  });
+
+  window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+  window.addEventListener('mousemove', e => {
+    mouse.x = e.clientX; mouse.y = e.clientY;
+    if (state.inputMode === 'gamepad') { state.inputMode = 'keyboard'; if (dom.gamepadCursorEl) dom.gamepadCursorEl.classList.add('hidden'); }
+  });
+
+  dom.canvas.addEventListener('mousedown', e => {
+    if (state.mode !== 'playing' || state.paused || state.isDead || state.invOpen || state.activeFurnace || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen) return;
+    if (e.button === 0) mouse.down = true;
+    if (e.button === 2) {
+      mouse.rightDown = true;
+      const pv = getBuildPreview();
+      state.lastDragBuildKey = (pv && pv.valid) ? pv.key : '';
+      useSelectedItem(true);
+    }
+  });
+
+  window.addEventListener('mouseup', e => {
+    if (e.button === 0) mouse.down = false;
+    if (e.button === 2) { mouse.rightDown = false; state.lastDragBuildKey = ''; }
+  });
+
+  window.addEventListener('blur', () => { mouse.down = false; mouse.rightDown = false; state.lastDragBuildKey = ''; });
+
+  dom.canvas.addEventListener('wheel', e => {
+    if (state.mode !== 'playing' || state.paused || state.invOpen || state.activeFurnace || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen) return;
+    state.player.selectedSlot = (state.player.selectedSlot + (e.deltaY > 0 ? 1 : -1) + 6) % 6;
+    refreshInventoryUI();
+  });
+
+  dom.canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  window.addEventListener('gamepadconnected', e => {
+    state.inputMode = 'gamepad';
+    showGameToast('Manette connectee', (e.gamepad?.id || 'Controleur').slice(0, 36), 'stone_sword', false);
+  });
+
+  window.addEventListener('gamepaddisconnected', () => {
+    state.inputMode = 'keyboard'; state.gpMoveX = 0; state.gpMoveY = 0; state.gpAttackDown = false; state.gpLtBuildHeld = false;
+    if (dom.gamepadCursorEl) dom.gamepadCursorEl.classList.add('hidden');
+    showGameToast('Manette deconnectee', 'Retour au clavier / souris', 'workbench', false);
+  });
+}

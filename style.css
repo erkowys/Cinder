@@ -1457,30 +1457,30 @@ body {
 /* ==================== NOTIFICATIONS EN HAUT AU MILIEU (GRANDES) ==================== */
 #toast-container {
   position: fixed;
-  top: 18px;
+  top: 8px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  z-index: 45;
+  gap: 7px;
+  z-index: 65;
   pointer-events: none;
-  width: min(460px, 92vw);
+  width: min(390px, 86vw);
 }
 
 .game-toast {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 15px;
-  background: linear-gradient(180deg, rgba(42, 29, 20, 0.97) 0%, rgba(23, 16, 12, 0.97) 100%);
-  border: 3px solid #e08b36;
-  border-top: 4px solid #ffd27d;
-  border-radius: 10px;
-  padding: 13px 18px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.78), 0 0 24px rgba(245, 166, 73, 0.25);
-  animation: toastSlideDown 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  gap: 12px;
+  background: linear-gradient(180deg, rgba(42, 29, 20, 0.96) 0%, rgba(23, 16, 12, 0.96) 100%);
+  border: 2px solid #e08b36;
+  border-top: 3px solid #ffd27d;
+  border-radius: 9px;
+  padding: 8px 14px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.78), 0 0 20px rgba(245, 166, 73, 0.25);
+  animation: toastSlideDown 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .game-toast.ach-toast {
@@ -1937,4 +1937,27 @@ body {
 
 .gp-hint-grid strong {
   color: #ffd97d;
+}
+
+/* ==================== FEEDBACK FOUR & ANTI-REAPPARITION (v0.11.6) ==================== */
+.station-feedback {
+  margin-top: 10px;
+  padding: 7px 11px;
+  border-radius: 6px;
+  background: rgba(140, 42, 30, 0.35);
+  border: 1px solid #d96b43;
+  color: #ffd3b6;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.gameover-actions-col.death-locked button {
+  opacity: 0.45;
+  pointer-events: none;
+  cursor: default;
+}
+
+#furnace-window, #purifier-window, #chest-window, #inventory-window {
+  margin-top: 26px;
 }

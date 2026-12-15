@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CINDER v0.11.5 - Survie 2D</title>
+  <title>CINDER v0.11.6 - Survie 2D</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -26,7 +26,7 @@
         <button id="btn-settings" class="menu-btn">PARAMETRES</button>
         <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
       </div>
-      <div class="menu-version">v0.11.5 &mdash; Universal Lock-On &amp; Drag-Build Patch</div>
+      <div class="menu-version">v0.11.6 &mdash; Modular Refactor &amp; Feedback Patch</div>
     </div>
   </div>
 
@@ -110,6 +110,17 @@
         <button class="close-btn" data-close="changelog-modal">X</button>
       </div>
       <div class="modal-body changelog-content">
+        <div class="log-entry">
+          <div class="log-ver">v0.11.6 &mdash; Modular Refactor &amp; Feedback Patch</div>
+          <ul>
+            <li>Refactor interne : code decoupe en 12 modules ES propres (state, toasts, codex, keybinds, saves, inventory, crafting, tutorial, stations, ai, combat, input + main), aucun changement de format de sauvegarde.</li>
+            <li>Ecran de mort securise : delai anti-clic accidentel de 1 seconde a la mort pour eviter de reapparaitre par reflexe en plein combat.</li>
+            <li>Os plus fiables : les squelettes donnent desormais 1 a 2 Os (40% de chance d'en avoir 2), les zombies ont 25% de chance de donner 1 Os et les vaches 30% de chance de donner 1 Os.</li>
+            <li>Moutons mieux repartis : presence garantie d'un couple de moutons a proximite du depart et meilleure repartition moutons/vaches dans les chunks.</li>
+            <li>Four &amp; Purificateur plus clairs : message et son d'alerte si la case est occupee par un autre objet ou s'il manque du combustible.</li>
+            <li>Notifications de succes affinees tout en haut de l'ecran pour rester tres visibles sans masquer le titre du Four ou des fenetres.</li>
+          </ul>
+        </div>
         <div class="log-entry">
           <div class="log-ver">v0.11.5 &mdash; Universal Lock-On &amp; Drag-Build Patch</div>
           <ul>
@@ -422,6 +433,7 @@
           </div>
         </div>
 
+        <div id="furnace-feedback" class="station-feedback hidden"></div>
         <div class="section-label" style="margin-top: 14px;">VOTRE INVENTAIRE <span class="hint-inline">(Cliquez sur une viande crue ou un combustible pour l inserer)</span></div>
         <div id="furnace-player-grid" class="inv-grid"></div>
       </div>
@@ -468,6 +480,7 @@
           </div>
         </div>
 
+        <div id="purifier-feedback" class="station-feedback hidden"></div>
         <div class="section-label" style="margin-top: 14px;">VOTRE INVENTAIRE <span class="hint-inline">(Cliquez sur une gourde salee ou du Bois / Charbon pour l inserer)</span></div>
         <div id="purifier-player-grid" class="inv-grid"></div>
       </div>

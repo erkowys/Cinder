@@ -1,0 +1,710 @@
+import {
+  ITEMS, COOK_TIME_PER_ITEM, FURNACE_FUEL_VALUES, FURNACE_COOK_MAP,
+  PURIFY_TIME_PER_ITEM, AUTO_PURIFY_TIME, PURIFIER_FUEL_VALUES, PURIFIER_MAP
+} from './data.js';
+import { playSfx } from './audio.js';
+import { dom, state, mouse, closeAllModals, hideTooltip, addFloatingText, addParticles } from './state.js';
+import { discoverCodexEntry, unlockAchievement } from './codex.js';
+import { saveCurrentSurvival } from './saves.js';
+import { addItem, addItemToArray, consumeItem, renderSlotContent } from './inventory.js';
+import { refreshInventoryUI } from './crafting.js';
+
+export function showFurnaceFeedback(msg) {
+  if (!dom.furnaceFeedbackEl) return;
+  dom.furnaceFeedbackEl.textContent = msg;
+  dom.furnaceFeedbackEl.classList.remove('hidden');
+  state.furnaceFeedbackTimer = 2.6;
+}
+
+export function openFurnaceModal(furnace) {
+  if (state.paused || state.isDead) return;
+  closeAllModals();
+  state.activeFurnace = furnace;
+  mouse.down = false;
+  if (dom.furnaceFeedbackEl) dom.furnaceFeedbackEl.classList.add('hidden');
+  dom.furnaceOverlay.classList.remove('hidden');
+  renderFurnaceUI();
+}
+
+export function closeFurnaceModal() {
+  state.activeFurnace = null; hideTooltip();
+  dom.furnaceOverlay.classList.add('hidden');
+  refreshInventoryUI();
+}
+
+export function updateFurnaceProgressBars() {
+  if (!state.activeFurnace) return;
+  const f = state.activeFurnace;
+  const flamePct = f.burnMax > 0 ? Math.min(100, (f.burnRemaining / f.burnMax) * 100) : 0;
+  const cookPct = Math.min(100, (f.cookProgress / COOK_TIME_PER_ITEM) * 100);
+  dom.furnaceFlameFillEl.style.width = `${flamePct}%`;
+  dom.furnaceCookFillEl.style.width = `${cookPct}%`;
+  if (f.burnRemaining > 0) {
+    dom.furnaceStatusTxtEl.textContent = `Allume (${Math.ceil(f.burnRemaining)}s)`;
+    dom.furnaceStatusTxtEl.style.color = '';
+  } else if (f.input && !f.fuel) {
+    dom.furnaceStatusTxtEl.textContent = 'Combustible requis';
+    dom.furnaceStatusTxtEl.style.color = '#ffb142';
+  } else {
+    dom.furnaceStatusTxtEl.textContent = 'Eteint';
+    dom.furnaceStatusTxtEl.style.color = '';
+  }
+}
+
+export function renderFurnaceUI() {
+  if (!state.activeFurnace) return;
+  const f = state.activeFurnace;
+
+  renderSlotContent(dom.furnaceInputSlotEl, f.input, 38);
+  renderSlotContent(dom.furnaceFuelSlotEl, f.fuel, 38);
+  renderSlotContent(dom.furnaceOutputSlotEl, f.output, 38);
+  updateFurnaceProgressBars();
+
+  dom.furnaceInputSlotEl.onclick = () => {
+    if (!f.input) return;
+    const added = addItem(f.input.id, f.input.count);
+    if (added > 0) {
+      f.input.count -= added;
+      if (f.input.count <= 0) { f.input = null; f.cookProgress = 0; }
+      playSfx('place'); renderFurnaceUI(); saveCurrentSurvival();
+    }
+  };
+  dom.furnaceFuelSlotEl.onclick = () => {
+    if (!f.fuel) return;
+    const added = addItem(f.fuel.id, f.fuel.count);
+    if (added > 0) {
+      f.fuel.count -= added;
+      if (f.fuel.count <= 0) f.fuel = null;
+      playSfx('place'); renderFurnaceUI(); saveCurrentSurvival();
+    }
+  };
+  dom.furnaceOutputSlotEl.onclick = () => {
+    if (!f.output) return;
+    const added = addItem(f.output.id, f.output.count);
+    if (added > 0) {
+      f.output.count -= added;
+      if (f.output.count <= 0) f.output = null;
+      playSfx('craft'); renderFurnaceUI(); saveCurrentSurvival();
+    }
+  };
+
+  dom.furnacePlayerGridEl.innerHTML = '';
+  for (let i = 0; i < 24; i++) {
+    const slot = document.createElement('div');
+    slot.className = 'slot';
+    const data = state.player.slots[i];
+    if (data) {
+      renderSlotContent(slot, data, 34);
+      const isCookable = Boolean(FURNACE_COOK_MAP[data.id]);
+      const isFuel = Boolean(FURNACE_FUEL_VALUES[data.id]);
+      if (!isCookable && !isFuel) slot.style.opacity = '0.42';
+
+      slot.onclick = e => {
+        if (isCookable) {
+          const amount = e.shiftKey ? data.count : 1;
+          if (!f.input) {
+            f.input = { id: data.id, count: amount };
+            consumeItem(data.id, amount, i);
+            playSfx('place');
+            if (dom.furnaceFeedbackEl) dom.furnaceFeedbackEl.classList.add('hidden');
+            renderFurnaceUI(); saveCurrentSurvival();
+          } else if (f.input.id === data.id) {
+            const maxStack = ITEMS[data.id].maxStack || 32;
+            const take = Math.min(amount, maxStack - f.input.count);
+            if (take > 0) {
+              f.input.count += take;
+              consumeItem(data.id, take, i);
+              playSfx('place');
+              if (dom.furnaceFeedbackEl) dom.furnaceFeedbackEl.classList.add('hidden');
+              renderFurnaceUI(); saveCurrentSurvival();
+            } else {
+              playSfx('denied');
+              showFurnaceFeedback("Case 'A cuire' pleine.");
+            }
+          } else {
+            playSfx('denied');
+            const curName = ITEMS[f.input.id]?.name || 'une autre viande';
+            showFurnaceFeedback(`Case 'A cuire' occupee par ${curName} : retirez-la d'abord.`);
+          }
+        } else if (isFuel) {
+          const amount = e.shiftKey ? data.count : 1;
+          if (!f.fuel) {
+            f.fuel = { id: data.id, count: amount };
+            consumeItem(data.id, amount, i);
+            playSfx('fire');
+            if (dom.furnaceFeedbackEl) dom.furnaceFeedbackEl.classList.add('hidden');
+            renderFurnaceUI(); saveCurrentSurvival();
+          } else if (f.fuel.id === data.id) {
+            const maxStack = ITEMS[data.id].maxStack || 64;
+            const take = Math.min(amount, maxStack - f.fuel.count);
+            if (take > 0) {
+              f.fuel.count += take;
+              consumeItem(data.id, take, i);
+              playSfx('fire');
+              if (dom.furnaceFeedbackEl) dom.furnaceFeedbackEl.classList.add('hidden');
+              renderFurnaceUI(); saveCurrentSurvival();
+            } else {
+              playSfx('denied');
+              showFurnaceFeedback('Case Combustible pleine.');
+            }
+          } else {
+            playSfx('denied');
+            const curFuel = ITEMS[f.fuel.id]?.name || 'un autre combustible';
+            showFurnaceFeedback(`Case Combustible occupee par ${curFuel} : retirez-le d'abord.`);
+          }
+        } else {
+          playSfx('denied');
+          showFurnaceFeedback('Seules les viandes crues et combustibles (Bois / Charbon) vont dans le Four.');
+        }
+      };
+    }
+    dom.furnacePlayerGridEl.appendChild(slot);
+  }
+}
+
+export function tickAllFurnaces(dt) {
+  let uiDirty = false;
+  for (const obj of state.world.objects) {
+    if (obj.type !== 'furnace') continue;
+
+    const canCookInput = obj.input && FURNACE_COOK_MAP[obj.input.id];
+    const targetOutId = canCookInput ? FURNACE_COOK_MAP[obj.input.id] : null;
+    const outputHasSpace = !targetOutId ? false : (!obj.output || (obj.output.id === targetOutId && obj.output.count < (ITEMS[targetOutId].maxStack || 32)));
+
+    if (obj.burnRemaining > 0) {
+      obj.burnRemaining = Math.max(0, obj.burnRemaining - dt);
+    }
+
+    // Consomme 1 combustible automatiquement si besoin de cuire
+    if (obj.burnRemaining <= 0 && canCookInput && outputHasSpace && obj.fuel && FURNACE_FUEL_VALUES[obj.fuel.id]) {
+      const fuelTime = FURNACE_FUEL_VALUES[obj.fuel.id];
+      obj.burnRemaining = fuelTime;
+      obj.burnMax = fuelTime;
+      obj.fuel.count -= 1;
+      if (obj.fuel.count <= 0) obj.fuel = null;
+      if (state.activeFurnace === obj) uiDirty = true;
+    }
+
+    if (obj.burnRemaining > 0 && canCookInput && outputHasSpace) {
+      obj.cookProgress = (obj.cookProgress || 0) + dt;
+      if (obj.cookProgress >= COOK_TIME_PER_ITEM) {
+        obj.cookProgress -= COOK_TIME_PER_ITEM;
+        obj.input.count -= 1;
+        if (obj.input.count <= 0) obj.input = null;
+
+        if (!obj.output) obj.output = { id: targetOutId, count: 1 };
+        else obj.output.count += 1;
+        discoverCodexEntry(targetOutId);
+        unlockAchievement('cook_meat');
+
+        if (Math.hypot(obj.x - state.player.x, obj.y - state.player.y) < 350) playSfx('cook');
+        addParticles(obj.x, obj.y - 6, '#ffd166', 6, true);
+        if (state.activeFurnace === obj) uiDirty = true;
+      }
+    } else if (!canCookInput || !outputHasSpace) {
+      obj.cookProgress = 0;
+    }
+  }
+
+  if (state.furnaceFeedbackTimer > 0) {
+    state.furnaceFeedbackTimer -= dt;
+    if (state.furnaceFeedbackTimer <= 0 && dom.furnaceFeedbackEl) dom.furnaceFeedbackEl.classList.add('hidden');
+  }
+  if (state.activeFurnace) {
+    if (uiDirty) renderFurnaceUI();
+    else {
+      state.furnaceUiTimer -= dt;
+      if (state.furnaceUiTimer <= 0) { updateFurnaceProgressBars(); state.furnaceUiTimer = 0.08; }
+    }
+  }
+}
+
+export function showPurifierFeedback(msg) {
+  if (!dom.purifierFeedbackEl) return;
+  dom.purifierFeedbackEl.textContent = msg;
+  dom.purifierFeedbackEl.classList.remove('hidden');
+  state.purifierFeedbackTimer = 2.6;
+}
+
+export function openPurifierModal(purifier) {
+  if (state.paused || state.isDead) return;
+  closeAllModals();
+  state.activePurifier = purifier;
+  mouse.down = false;
+  if (dom.purifierFeedbackEl) dom.purifierFeedbackEl.classList.add('hidden');
+  dom.purifierOverlay.classList.remove('hidden');
+  renderPurifierUI();
+}
+
+export function closePurifierModal() {
+  state.activePurifier = null; hideTooltip();
+  dom.purifierOverlay.classList.add('hidden');
+  refreshInventoryUI();
+}
+
+export function updatePurifierProgressBars() {
+  if (!state.activePurifier) return;
+  const p = state.activePurifier;
+  const flamePct = p.burnMax > 0 ? Math.min(100, (p.burnRemaining / p.burnMax) * 100) : 0;
+  const progPct = Math.min(100, ((p.purifyProgress || 0) / PURIFY_TIME_PER_ITEM) * 100);
+  dom.purifierFlameFillEl.style.width = `${flamePct}%`;
+  dom.purifierProgFillEl.style.width = `${progPct}%`;
+  if (p.burnRemaining > 0) {
+    dom.purifierStatusTxtEl.textContent = `Actif (${Math.ceil(p.burnRemaining)}s)`;
+    dom.purifierStatusTxtEl.style.color = '';
+  } else if (p.input && !p.fuel) {
+    dom.purifierStatusTxtEl.textContent = 'Combustible requis';
+    dom.purifierStatusTxtEl.style.color = '#ffb142';
+  } else {
+    dom.purifierStatusTxtEl.textContent = 'Eteint';
+    dom.purifierStatusTxtEl.style.color = '';
+  }
+}
+
+export function renderPurifierUI() {
+  if (!state.activePurifier) return;
+  const p = state.activePurifier;
+
+  renderSlotContent(dom.purifierInputSlotEl, p.input, 38);
+  renderSlotContent(dom.purifierFuelSlotEl, p.fuel, 38);
+  renderSlotContent(dom.purifierOutputSlotEl, p.output, 38);
+  updatePurifierProgressBars();
+
+  dom.purifierInputSlotEl.onclick = () => {
+    if (!p.input) return;
+    const added = addItem(p.input.id, p.input.count);
+    if (added > 0) {
+      p.input.count -= added;
+      if (p.input.count <= 0) { p.input = null; p.purifyProgress = 0; }
+      playSfx('place'); renderPurifierUI(); saveCurrentSurvival();
+    }
+  };
+  dom.purifierFuelSlotEl.onclick = () => {
+    if (!p.fuel) return;
+    const added = addItem(p.fuel.id, p.fuel.count);
+    if (added > 0) {
+      p.fuel.count -= added;
+      if (p.fuel.count <= 0) p.fuel = null;
+      playSfx('place'); renderPurifierUI(); saveCurrentSurvival();
+    }
+  };
+  dom.purifierOutputSlotEl.onclick = () => {
+    if (!p.output) return;
+    const added = addItem(p.output.id, p.output.count);
+    if (added > 0) {
+      p.output.count -= added;
+      if (p.output.count <= 0) p.output = null;
+      playSfx('craft'); renderPurifierUI(); saveCurrentSurvival();
+    }
+  };
+
+  dom.purifierPlayerGridEl.innerHTML = '';
+  for (let i = 0; i < 24; i++) {
+    const slot = document.createElement('div');
+    slot.className = 'slot';
+    const data = state.player.slots[i];
+    if (data) {
+      renderSlotContent(slot, data, 34);
+      const isSaltCanteen = Boolean(PURIFIER_MAP[data.id]);
+      const isFuel = Boolean(PURIFIER_FUEL_VALUES[data.id]);
+      if (!isSaltCanteen && !isFuel) slot.style.opacity = '0.42';
+
+      slot.onclick = e => {
+        if (isSaltCanteen) {
+          if (!p.input) {
+            p.input = { id: data.id, count: 1 };
+            consumeItem(data.id, 1, i);
+            playSfx('place');
+            if (dom.purifierFeedbackEl) dom.purifierFeedbackEl.classList.add('hidden');
+            renderPurifierUI(); saveCurrentSurvival();
+          } else {
+            playSfx('denied');
+            showPurifierFeedback("Une gourde salee est deja dans le Purificateur.");
+          }
+        } else if (isFuel) {
+          const amount = e.shiftKey ? data.count : 1;
+          if (!p.fuel) {
+            p.fuel = { id: data.id, count: amount };
+            consumeItem(data.id, amount, i);
+            playSfx('fire');
+            if (dom.purifierFeedbackEl) dom.purifierFeedbackEl.classList.add('hidden');
+            renderPurifierUI(); saveCurrentSurvival();
+          } else if (p.fuel.id === data.id) {
+            const maxStack = ITEMS[data.id].maxStack || 64;
+            const take = Math.min(amount, maxStack - p.fuel.count);
+            if (take > 0) {
+              p.fuel.count += take;
+              consumeItem(data.id, take, i);
+              playSfx('fire');
+              if (dom.purifierFeedbackEl) dom.purifierFeedbackEl.classList.add('hidden');
+              renderPurifierUI(); saveCurrentSurvival();
+            } else {
+              playSfx('denied');
+              showPurifierFeedback('Case Combustible pleine.');
+            }
+          } else {
+            playSfx('denied');
+            showPurifierFeedback('Case Combustible occupee par un autre combustible.');
+          }
+        } else {
+          playSfx('denied');
+          showPurifierFeedback('Inserez une gourde d eau salee ou du Bois / Charbon.');
+        }
+      };
+    }
+    dom.purifierPlayerGridEl.appendChild(slot);
+  }
+}
+
+export function tickAllPurifiers(dt) {
+  let uiDirty = false;
+  for (const obj of state.world.objects) {
+    if (obj.type !== 'water_purifier') continue;
+
+    const canPurify = obj.input && PURIFIER_MAP[obj.input.id];
+    const targetOutId = canPurify ? PURIFIER_MAP[obj.input.id] : null;
+    const outputHasSpace = Boolean(targetOutId) && !obj.output;
+
+    if (obj.burnRemaining > 0) {
+      obj.burnRemaining = Math.max(0, obj.burnRemaining - dt);
+    }
+
+    if (obj.burnRemaining <= 0 && canPurify && outputHasSpace && obj.fuel && PURIFIER_FUEL_VALUES[obj.fuel.id]) {
+      const fuelTime = PURIFIER_FUEL_VALUES[obj.fuel.id];
+      obj.burnRemaining = fuelTime;
+      obj.burnMax = fuelTime;
+      obj.fuel.count -= 1;
+      if (obj.fuel.count <= 0) obj.fuel = null;
+      if (state.activePurifier === obj) uiDirty = true;
+    }
+
+    if (obj.burnRemaining > 0 && canPurify && outputHasSpace) {
+      obj.purifyProgress = (obj.purifyProgress || 0) + dt;
+      if (obj.purifyProgress >= PURIFY_TIME_PER_ITEM) {
+        obj.purifyProgress = 0;
+        obj.input.count -= 1;
+        if (obj.input.count <= 0) obj.input = null;
+        obj.output = { id: targetOutId, count: 1 };
+        discoverCodexEntry(targetOutId);
+        if (Math.hypot(obj.x - state.player.x, obj.y - state.player.y) < 350) playSfx('fill');
+        addParticles(obj.x, obj.y - 6, '#5ee3ff', 8, true);
+        if (state.activePurifier === obj) uiDirty = true;
+      }
+    } else if (!canPurify || !outputHasSpace) {
+      obj.purifyProgress = 0;
+    }
+  }
+
+  if (state.purifierFeedbackTimer > 0) {
+    state.purifierFeedbackTimer -= dt;
+    if (state.purifierFeedbackTimer <= 0 && dom.purifierFeedbackEl) dom.purifierFeedbackEl.classList.add('hidden');
+  }
+  if (state.activePurifier) {
+    if (uiDirty) renderPurifierUI();
+    else {
+      state.purifierUiTimer -= dt;
+      if (state.purifierUiTimer <= 0) { updatePurifierProgressBars(); state.purifierUiTimer = 0.08; }
+    }
+  }
+}
+
+export function tickPurifyingCanteens(dt) {
+  let completedDose = false;
+  let anyActive = false;
+
+  for (let i = 0; i < state.player.slots.length; i++) {
+    const s = state.player.slots[i];
+    if (!s || s.id !== 'purifying_canteen') continue;
+    if (s.fresh === undefined) s.fresh = 0;
+    if (s.salt === undefined) s.salt = 0;
+    if (s.purifyProgress === undefined) s.purifyProgress = 0;
+
+    if (s.salt > 0) {
+      anyActive = true;
+      s.purifyProgress += dt;
+      if (s.purifyProgress >= AUTO_PURIFY_TIME) {
+        s.purifyProgress -= AUTO_PURIFY_TIME;
+        s.salt = Math.max(0, s.salt - 1);
+        s.fresh = Math.min(2, s.fresh + 1);
+        if (s.salt === 0) s.purifyProgress = 0;
+        completedDose = true;
+        playSfx('fill');
+        addFloatingText(state.player.x, state.player.y - 26, '1 dose purifiee !', '#5ee3ff', true);
+      }
+    } else {
+      s.purifyProgress = 0;
+    }
+  }
+
+  if (completedDose) {
+    refreshInventoryUI();
+    saveCurrentSurvival();
+  } else if (anyActive) {
+    state.canteenUiTimer -= dt;
+    if (state.canteenUiTimer <= 0) {
+      state.canteenUiTimer = 0.15;
+      document.querySelectorAll('.slot[data-slot-index]').forEach(el => {
+        const idx = Number(el.dataset.slotIndex);
+        const s = state.player.slots[idx];
+        if (!s || s.id !== 'purifying_canteen') return;
+        const fill = el.querySelector('.slot-purify-fill');
+        if (fill) {
+          const pct = s.salt > 0 ? Math.min(100, (s.purifyProgress / AUTO_PURIFY_TIME) * 100) : (s.fresh > 0 ? 100 : 0);
+          fill.style.width = `${pct}%`;
+        }
+      });
+    }
+  }
+}
+
+export function sortChest() {
+  if (!state.activeChest) return;
+  const items = [];
+  for (let i = 0; i < state.activeChest.items.length; i++) {
+    const s = state.activeChest.items[i];
+    if (!s) continue;
+    const maxStack = ITEMS[s.id]?.maxStack || 64;
+    let rem = s.count;
+    if (maxStack > 1) {
+      for (const existing of items) {
+        if (existing.id === s.id && existing.count < maxStack && rem > 0) {
+          const add = Math.min(rem, maxStack - existing.count);
+          existing.count += add; rem -= add;
+        }
+      }
+    }
+    while (rem > 0) {
+      const take = Math.min(rem, maxStack);
+      items.push(maxStack === 1 ? { ...s, count: 1 } : { id: s.id, count: take });
+      rem -= take;
+    }
+  }
+  items.sort((a, b) => {
+    const ia = ITEMS[a.id]; const ib = ITEMS[b.id];
+    if (ia.sortGroup !== ib.sortGroup) return ia.sortGroup - ib.sortGroup;
+    return ia.name.localeCompare(ib.name);
+  });
+  for (let i = 0; i < state.activeChest.items.length; i++) state.activeChest.items[i] = items[i] || null;
+  state.chestPicked = null;
+  playSfx('place');
+  renderChestUI();
+  saveCurrentSurvival();
+}
+
+export function depositDuplicatesToChest() {
+  if (!state.activeChest) return;
+  const chestIds = new Set();
+  for (const s of state.activeChest.items) if (s) chestIds.add(s.id);
+  if (chestIds.size === 0) {
+    playSfx('denied');
+    addFloatingText(state.player.x, state.player.y - 24, 'Aucun doublon dans ce coffre', '#cbb9a8', true);
+    return;
+  }
+
+  let movedTotal = 0;
+  // Depose uniquement depuis le sac (slots 6..23) pour ne pas vider la barre rapide
+  for (let i = 6; i < 24; i++) {
+    const src = state.player.slots[i];
+    if (!src || !chestIds.has(src.id)) continue;
+    const maxStack = ITEMS[src.id]?.maxStack || 64;
+    let rem = src.count;
+
+    // 1. Completer les piles existantes dans le coffre
+    for (const dst of state.activeChest.items) {
+      if (rem <= 0) break;
+      if (dst && dst.id === src.id && dst.count < maxStack) {
+        const take = Math.min(rem, maxStack - dst.count);
+        dst.count += take;
+        rem -= take;
+        movedTotal += take;
+      }
+    }
+    // 2. Utiliser un slot libre du coffre si meme type deja present
+    for (let c = 0; c < state.activeChest.items.length && rem > 0; c++) {
+      if (!state.activeChest.items[c]) {
+        const take = Math.min(rem, maxStack);
+        state.activeChest.items[c] = { ...src, count: take };
+        rem -= take;
+        movedTotal += take;
+      }
+    }
+
+    if (rem <= 0) state.player.slots[i] = null;
+    else src.count = rem;
+  }
+
+  if (movedTotal > 0) {
+    playSfx('chest');
+    addFloatingText(state.player.x, state.player.y - 24, `${movedTotal} objet(s) range(s)`, '#72e69b');
+    renderChestUI();
+    refreshInventoryUI();
+    saveCurrentSurvival();
+  } else {
+    playSfx('denied');
+    addFloatingText(state.player.x, state.player.y - 24, 'Rien a ranger (ou coffre plein)', '#cbb9a8', true);
+  }
+}
+
+export function openChestModal(chest) {
+  if (state.paused || state.isDead) return;
+  closeAllModals();
+  state.activeChest = chest;
+  if (!Array.isArray(state.activeChest.items)) state.activeChest.items = Array(18).fill(null);
+  state.chestPicked = null;
+  mouse.down = false;
+  playSfx('chest');
+  dom.chestOverlay.classList.remove('hidden');
+  renderChestUI();
+}
+
+export function closeChestModal() {
+  state.activeChest = null; state.chestPicked = null; hideTooltip();
+  dom.chestOverlay.classList.add('hidden');
+  refreshInventoryUI();
+}
+
+export function handleChestSlotClick(zone, index, isShift) {
+  if (!state.activeChest) return;
+  const srcArr = zone === 'chest' ? state.activeChest.items : state.player.slots;
+  const dstArr = zone === 'chest' ? state.player.slots : state.activeChest.items;
+
+  if (isShift) {
+    const src = srcArr[index];
+    if (!src) return;
+    const moved = addItemToArray(dstArr, src.id, src.count);
+    if (moved > 0) {
+      src.count -= moved;
+      if (src.count <= 0) srcArr[index] = null;
+      playSfx('place');
+    } else {
+      playSfx('denied');
+    }
+    state.chestPicked = null;
+    renderChestUI();
+    refreshInventoryUI();
+    saveCurrentSurvival();
+    return;
+  }
+
+  if (!state.chestPicked) {
+    if (srcArr[index]) { state.chestPicked = { zone, index }; renderChestUI(); }
+    return;
+  }
+  if (state.chestPicked.zone === zone && state.chestPicked.index === index) {
+    state.chestPicked = null; renderChestUI(); return;
+  }
+
+  const fromArr = state.chestPicked.zone === 'chest' ? state.activeChest.items : state.player.slots;
+  const from = fromArr[state.chestPicked.index];
+  const to = srcArr[index];
+
+  if (from && to && from.id === to.id) {
+    const maxStack = ITEMS[from.id].maxStack || 64;
+    if (maxStack > 1 && to.count < maxStack) {
+      const move = Math.min(from.count, maxStack - to.count);
+      to.count += move; from.count -= move;
+      if (from.count <= 0) fromArr[state.chestPicked.index] = null;
+      state.chestPicked = null; playSfx('place'); renderChestUI(); refreshInventoryUI(); saveCurrentSurvival();
+      return;
+    }
+  }
+
+  srcArr[index] = from;
+  fromArr[state.chestPicked.index] = to;
+  state.chestPicked = null;
+  playSfx('place');
+  renderChestUI();
+  refreshInventoryUI();
+  saveCurrentSurvival();
+}
+
+export function renderChestUI() {
+  if (!state.activeChest) return;
+  dom.chestGridEl.innerHTML = '';
+  for (let i = 0; i < 18; i++) {
+    const slot = document.createElement('div');
+    slot.className = 'slot';
+    if (state.chestPicked && state.chestPicked.zone === 'chest' && state.chestPicked.index === i) slot.classList.add('picked');
+    renderSlotContent(slot, state.activeChest.items[i], 36);
+    slot.onclick = e => handleChestSlotClick('chest', i, e.shiftKey);
+    dom.chestGridEl.appendChild(slot);
+  }
+
+  dom.chestPlayerGridEl.innerHTML = '';
+  for (let i = 0; i < 24; i++) {
+    const slot = document.createElement('div');
+    slot.className = 'slot';
+    if (state.chestPicked && state.chestPicked.zone === 'player' && state.chestPicked.index === i) slot.classList.add('picked');
+    renderSlotContent(slot, state.player.slots[i], 36);
+    if (i < 6) {
+      const keyLabel = document.createElement('span');
+      keyLabel.className = 'slot-key'; keyLabel.textContent = i + 1;
+      slot.appendChild(keyLabel);
+    }
+    slot.onclick = e => handleChestSlotClick('player', i, e.shiftKey);
+    dom.chestPlayerGridEl.appendChild(slot);
+  }
+}
+
+export function openCorpseModal(corpse) {
+  if (state.paused || state.isDead) return;
+  closeAllModals();
+  state.activeCorpse = corpse; mouse.down = false;
+  dom.corpseOverlay.classList.remove('hidden');
+  renderCorpseUI();
+}
+
+export function closeCorpseModal() {
+  state.activeCorpse = null; hideTooltip();
+  dom.corpseOverlay.classList.add('hidden');
+}
+
+export function renderCorpseUI() {
+  if (!state.activeCorpse) return;
+  dom.corpseGrid.innerHTML = '';
+  for (let i = 0; i < 18; i++) {
+    const slot = document.createElement('div');
+    slot.className = 'slot';
+    const data = state.activeCorpse.items[i];
+    if (data && ITEMS[data.id]) {
+      renderSlotContent(slot, data, 34);
+      slot.onclick = () => {
+        const added = addItem(data.id, data.count);
+        if (added > 0) {
+          data.count -= added;
+          if (data.count <= 0) state.activeCorpse.items.splice(i, 1);
+          playSfx('place'); checkCorpseEmpty();
+        } else {
+          playSfx('denied');
+          addFloatingText(state.player.x, state.player.y - 24, 'Inventaire plein', '#ff7675');
+        }
+      };
+    }
+    dom.corpseGrid.appendChild(slot);
+  }
+}
+
+export function takeAllFromCorpse() {
+  if (!state.activeCorpse) return;
+  let tookAny = false;
+  for (let i = state.activeCorpse.items.length - 1; i >= 0; i--) {
+    const data = state.activeCorpse.items[i];
+    const added = addItem(data.id, data.count);
+    if (added > 0) {
+      tookAny = true; data.count -= added;
+      if (data.count <= 0) state.activeCorpse.items.splice(i, 1);
+    }
+  }
+  if (tookAny) { playSfx('craft'); addFloatingText(state.player.x, state.player.y - 26, 'Equipement recupere', '#72e69b'); }
+  else { playSfx('denied'); }
+  checkCorpseEmpty();
+}
+
+export function checkCorpseEmpty() {
+  if (!state.activeCorpse) return;
+  if (state.activeCorpse.items.length === 0) {
+    const idx = state.world.corpses.indexOf(state.activeCorpse);
+    if (idx !== -1) state.world.corpses.splice(idx, 1);
+    closeCorpseModal(); saveCurrentSurvival();
+  } else { renderCorpseUI(); }
+}
