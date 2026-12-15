@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>CINDER v0.12.6 - Survie 2D</title>
+  <title>CINDER v0.12.7 - Survie 2D</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -26,7 +26,7 @@
         <button id="btn-settings" class="menu-btn">PARAMETRES</button>
         <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
       </div>
-      <div class="menu-version">v0.12.6 &mdash; Window Vision, Pitch-Black Night &amp; Structure Breaking</div>
+      <div class="menu-version">v0.12.7 &mdash; Off-Hand Torch, Atmosphere &amp; Polish Patch</div>
     </div>
   </div>
 
@@ -117,6 +117,16 @@
         <button class="close-btn" data-close="changelog-modal">X</button>
       </div>
       <div class="modal-body changelog-content">
+        <div class="log-entry">
+          <div class="log-ver">v0.12.7 &mdash; Off-Hand Torch, Atmosphere &amp; Polish Patch</div>
+          <ul>
+            <li>Main secondaire (Off-Hand) : nouveau 4e slot "Main Gauche" dans Equipement pour equiper une Torche ou Torche en Os et eclairer tout en attaquant.</li>
+            <li>Fourneau corrige : memes barres visuelles animees (flamme verticale + progression de fusion) que le Four et le Purificateur.</li>
+            <li>Constructions vs Structures naturelles : vos constructions et toute la villa de la Base Plate ne sont plus cassables a l'outil (uniquement demontables avec X). Seules les structures naturelles (cabanons) se cassent a l'outil/main pour donner 1 Bois ou 1 Pierre.</li>
+            <li>Nuit &amp; Masque interieur corriges : nuit equilibree dehors, noir quasi total autour d'une maison fermee la nuit, et suppression complete de la micro-bordure claire autour des murs.</li>
+            <li>3 ajouts Graphismes &amp; Immersion : panaches de fumee (feux/fours/fourneaux) et particules de biome (feuilles de bouleau, grains de sable sur les plages), ecume/scintillements et eclaboussures dans l'eau, et fenetres illuminees chaleureusement de l'exterieur la nuit.</li>
+          </ul>
+        </div>
         <div class="log-entry">
           <div class="log-ver">v0.12.6 &mdash; Window Vision, Pitch-Black Night &amp; Structure Breaking</div>
           <ul>
@@ -522,6 +532,10 @@
                     <div id="armor-slot-leggings" class="slot armor-slot" title="Jambieres"></div>
                     <span class="armor-slot-lbl">JAMBIERES</span>
                   </div>
+                  <div class="armor-slot-row-item">
+                    <div id="armor-slot-offhand" class="slot armor-slot offhand-slot" title="Main gauche (Torche)"></div>
+                    <span class="armor-slot-lbl">MAIN GAUCHE</span>
+                  </div>
                 </div>
                 <div class="armor-paperdoll-large">
                   <canvas id="armor-paperdoll" width="164" height="218"></canvas>
@@ -595,9 +609,11 @@
               <div class="f-slot-label">A FONDRE</div>
               <div id="smelter-input-slot" class="slot furnace-slot"></div>
             </div>
-            <div class="furnace-flame-box">
-              <div class="flame-track"><div id="smelter-flame-fill" class="flame-fill"></div></div>
-              <span id="smelter-status-txt">Eteint</span>
+            <div class="furnace-flame-wrap">
+              <div class="flame-bar-bg">
+                <div id="smelter-flame-fill" class="flame-bar-fill"></div>
+              </div>
+              <span id="smelter-status-txt" class="furnace-status-txt">Eteint</span>
             </div>
             <div class="f-slot-wrap">
               <div class="f-slot-label">COMBUSTIBLE</div>
@@ -605,9 +621,11 @@
             </div>
           </div>
 
-          <div class="furnace-arrow-box">
-            <div class="cook-track"><div id="smelter-cook-fill" class="cook-fill"></div></div>
-            <div class="cook-hint">Fusion 4s</div>
+          <div class="furnace-progress-wrap">
+            <div class="cook-arrow-bg">
+              <div id="smelter-cook-fill" class="cook-arrow-fill"></div>
+            </div>
+            <div class="cook-hint">4s / fusion</div>
           </div>
 
           <div class="f-slot-wrap">

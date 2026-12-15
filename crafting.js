@@ -64,7 +64,8 @@ export function refreshInventoryUI() {
   for (const [aKey, el] of [
     ['helmet', dom.armorSlotHelmet],
     ['chestplate', dom.armorSlotChestplate],
-    ['leggings', dom.armorSlotLeggings]
+    ['leggings', dom.armorSlotLeggings],
+    ['offhand', dom.armorSlotOffhand]
   ]) {
     if (!el) continue;
     const piece = state.player.armor[aKey];

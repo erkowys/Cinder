@@ -332,11 +332,12 @@ export function performAttack() {
     }
   }
 
-  // 3. Ressources naturelles & Structures (toutes cassables a l'outil/main -> 1 Bois ou 1 Pierre)
+  // 3. Ressources naturelles & Structures naturelles uniquement (les constructions du joueur / Base Plate s'enlevent uniquement avec X)
   const STONE_STRUCTURES = new Set(['stone_wall', 'stone_door', 'stone_glass_wall', 'furnace', 'smelter', 'water_purifier', 'combiner']);
   for (let i = state.world.objects.length - 1; i >= 0; i--) {
     const obj = state.world.objects[i];
     const isStruct = PLAYER_STRUCTURES.has(obj.type);
+    if (isStruct && !obj.naturalStructure) continue;
     const isStoneStruct = STONE_STRUCTURES.has(obj.type);
 
     if (Math.hypot(obj.x - hitX, obj.y - hitY) < obj.radius + 22) {

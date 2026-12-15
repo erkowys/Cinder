@@ -1121,6 +1121,7 @@ export function drawArmorPaperdoll(canvas, armor = {}) {
   const hasHelmet = Boolean(armor?.helmet);
   const hasChest = Boolean(armor?.chestplate);
   const hasLegs = Boolean(armor?.leggings);
+  const offhandTorch = armor?.offhand && (armor.offhand.id === 'torch' || armor.offhand.id === 'bone_torch') ? armor.offhand.id : null;
 
   ctx.fillStyle = '#5c361a'; ctx.strokeStyle = '#241206'; ctx.lineWidth = 2;
   roundRect(ctx, -27, -26, 54, 42, 7); ctx.fill(); ctx.stroke();
@@ -1232,6 +1233,20 @@ export function drawArmorPaperdoll(canvas, armor = {}) {
     ctx.quadraticCurveTo(8, -61, 0, -58);
     ctx.quadraticCurveTo(-9, -62, -18, -53);
     ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+
+  if (offhandTorch) {
+    ctx.save();
+    ctx.translate(31, 14);
+    ctx.rotate(0.22);
+    ctx.fillStyle = offhandTorch === 'bone_torch' ? '#ebe4d3' : '#7a4a21';
+    ctx.strokeStyle = '#241206'; ctx.lineWidth = 1.6;
+    ctx.fillRect(-3, -18, 6, 30); ctx.strokeRect(-3, -18, 6, 30);
+    ctx.fillStyle = '#ff7b29';
+    ctx.beginPath(); ctx.arc(0, -21, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffe066';
+    ctx.beginPath(); ctx.arc(0, -22, 3.8, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
   }
 
   ctx.restore();

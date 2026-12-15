@@ -2807,3 +2807,9 @@ html, body, #gameCanvas {
   font-family: Consolas, monospace;
   text-align: center;
 }
+
+/* ==================== v0.12.7 : OFF-HAND TORCH SLOT ==================== */
+.offhand-slot {
+  border-color: #d9822b !important;
+  background: rgba(46, 26, 12, 0.92) !important;
+}

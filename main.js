@@ -214,7 +214,11 @@ function update(dt, now) {
         state.player.walkCycle = (state.player.walkCycle || 0) + dt * 13;
         state.player.stepDist += movedDist;
         const pKey = `${Math.floor(state.player.x / TILE_SIZE)},${Math.floor(state.player.y / TILE_SIZE)}`;
-        if (state.player.stepDist >= 16 && getTileAt(state.world, state.player.x, state.player.y) === 1 && !state.world.floors[pKey]) {
+        const pTileNow = getTileAt(state.world, state.player.x, state.player.y);
+        if (state.player.stepDist >= 16 && pTileNow === 0 && !state.world.floors[pKey]) {
+          state.player.stepDist = 0;
+          addParticles(state.player.x, state.player.y + 4, '#d8f3ff', 3, true);
+        } else if (state.player.stepDist >= 16 && pTileNow === 1 && !state.world.floors[pKey]) {
           state.player.stepDist = 0; state.player.stepSide *= -1;
           const moveAng = Math.atan2(dy, dx);
           addFootprint(state.player.x + Math.cos(moveAng + Math.PI / 2) * 4 * state.player.stepSide, state.player.y + Math.sin(moveAng + Math.PI / 2) * 4 * state.player.stepSide + 6, moveAng, false);
@@ -447,6 +451,19 @@ function update(dt, now) {
   for (const obj of state.world.objects) {
     if (obj.shakeTimer > 0) obj.shakeTimer = Math.max(0, obj.shakeTimer - dt);
     if (obj.emergeTimer > 0) obj.emergeTimer = Math.max(0, obj.emergeTimer - dt);
+    if ((obj.type === 'campfire' || ((obj.type === 'furnace' || obj.type === 'smelter') && (obj.burnRemaining || 0) > 0)) && Math.random() < dt * 2.6) {
+      state.world.particles.push({
+        x: obj.x + (Math.random() - 0.5) * 8,
+        y: obj.y - 16,
+        vx: (Math.random() - 0.5) * 10 + 6,
+        vy: -20 - Math.random() * 14,
+        life: 0.9 + Math.random() * 0.5,
+        maxLife: 1.4,
+        color: obj.type === 'smelter' ? '#525961' : '#8a8580',
+        size: 6 + Math.random() * 4,
+        smoke: true
+      });
+    }
     if ((obj.type === 'campfire' || obj.type === 'bone_torch' || (obj.type === 'furnace' && (obj.burnRemaining || 0) > 0)) && state.emberTimer <= 0 && Math.random() < 0.45) {
       const oy = obj.type === 'bone_torch' ? obj.y - 22 : obj.y - 4;
       addParticles(obj.x + (Math.random() - 0.5) * 8, oy, Math.random() < 0.5 ? '#ff9f43' : '#ffd166', 1, true);

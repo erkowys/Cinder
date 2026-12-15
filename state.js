@@ -143,6 +143,7 @@ export const dom = {
   armorSlotHelmet: document.getElementById('armor-slot-helmet'),
   armorSlotChestplate: document.getElementById('armor-slot-chestplate'),
   armorSlotLeggings: document.getElementById('armor-slot-leggings'),
+  armorSlotOffhand: document.getElementById('armor-slot-offhand'),
   armorPaperdoll: document.getElementById('armor-paperdoll'),
   mapOverlay: document.getElementById('map-overlay'),
   treasureMapCanvas: document.getElementById('treasure-map-canvas'),

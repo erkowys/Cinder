@@ -233,8 +233,14 @@ export function renderGame(ctx, canvas, state) {
         if (nRight) ctx.fillRect(px + TILE_SIZE - foam, py, foam, TILE_SIZE);
 
         if (graphicsUltra) {
-          ctx.fillStyle = 'rgba(210, 245, 255, 0.16)';
+          ctx.fillStyle = 'rgba(210, 245, 255, 0.18)';
           ctx.fillRect(px + 6 + Math.cos(now * 0.0018 + x) * 5, py + 31, 18, 1.8);
+          const glint = Math.sin(now * 0.0055 + hIdx * 0.37);
+          if (glint > 0.86) {
+            const ga = (glint - 0.86) / 0.14;
+            ctx.fillStyle = `rgba(255, 252, 232, ${ga * 0.62})`;
+            ctx.fillRect(px + ((hIdx >> 2) % 34) + 6, py + ((hIdx >> 6) % 32) + 8, 5, 2);
+          }
           if ((hIdx % 83) === 7) {
             const lx = px + 24 + Math.sin(now * 0.0015 + x) * 2;
             const ly = py + 24 + Math.cos(now * 0.0015 + y) * 2;
@@ -646,7 +652,11 @@ export function renderGame(ctx, canvas, state) {
       const isStone = obj.type === 'stone_glass_wall';
       const frameCol = isStone ? '#565f66' : '#633c1b';
       const sillCol = isStone ? '#8c97a1' : '#8f5b2e';
-      const glassCol = isNightTime ? '#2d6a85' : '#7ae0ff';
+      const hasIndoorLight = isNightTime && (
+        ((player.heldItemId === 'torch' || player.heldItemId === 'bone_torch' || player.armor?.offhand?.id === 'torch' || player.armor?.offhand?.id === 'bone_torch') && Math.hypot(player.x - obj.x, player.y - obj.y) < 280) ||
+        visibleObjects.some(lo => (lo.type === 'campfire' || lo.type === 'bone_torch' || ((lo.type === 'furnace' || lo.type === 'smelter') && (lo.burnRemaining || 0) > 0)) && Math.hypot(lo.x - obj.x, lo.y - obj.y) < 320)
+      );
+      const glassCol = hasIndoorLight ? '#ffd06b' : (isNightTime ? '#2d6a85' : '#7ae0ff');
 
       ctx.save();
       ctx.globalAlpha = alpha;
@@ -757,9 +767,18 @@ export function renderGame(ctx, canvas, state) {
       drawWarmGlow(ctx, obj.x, obj.y + 6, r, col);
     }
   }
-  if (!isMenu && (player.heldItemId === 'torch' || player.heldItemId === 'bone_torch')) {
-    const r = 130 + Math.sin(now * 0.02) * 8;
-    drawWarmGlow(ctx, player.x, player.y, r, `rgba(255, 168, 64, ${warmBoost * 0.45})`);
+  if (!isMenu && (player.heldItemId === 'torch' || player.heldItemId === 'bone_torch' || player.armor?.offhand?.id === 'torch' || player.armor?.offhand?.id === 'bone_torch')) {
+    const r = 138 + Math.sin(now * 0.02) * 8;
+    drawWarmGlow(ctx, player.x, player.y, r, `rgba(255, 168, 64, ${warmBoost * 0.48})`);
+  }
+  if (isNightTime && enclosedAlpha < 0.5) {
+    for (const obj of visibleObjects) {
+      if (obj.type !== 'wood_glass_wall' && obj.type !== 'stone_glass_wall') continue;
+      const litInside = visibleObjects.some(lo => (lo.type === 'campfire' || lo.type === 'bone_torch' || ((lo.type === 'furnace' || lo.type === 'smelter') && (lo.burnRemaining || 0) > 0)) && Math.hypot(lo.x - obj.x, lo.y - obj.y) < 320);
+      if (!litInside) continue;
+      const outAng = getWindowOutwardAngle(world, obj, player);
+      drawWarmGlow(ctx, obj.x + Math.cos(outAng) * 26, obj.y + Math.sin(outAng) * 26, 95, `rgba(255, 182, 74, ${0.34 * (1 - enclosedAlpha)})`);
+    }
   }
   ctx.restore();
 
@@ -786,7 +805,10 @@ export function renderGame(ctx, canvas, state) {
       ctx.save();
       ctx.translate(lx, ly);
       ctx.rotate(now * 0.003 + i);
-      ctx.fillStyle = isLeaf ? 'rgba(92, 162, 68, 0.55)' : 'rgba(255, 248, 200, 0.42)';
+      const pTile = getTileAtGrid(world, Math.floor(player.x / TILE_SIZE), Math.floor(player.y / TILE_SIZE));
+      if (pTile === 4) ctx.fillStyle = isLeaf ? 'rgba(235, 214, 118, 0.65)' : 'rgba(245, 240, 218, 0.52)';
+      else if (pTile === 1) ctx.fillStyle = 'rgba(235, 214, 162, 0.48)';
+      else ctx.fillStyle = isLeaf ? 'rgba(92, 162, 68, 0.55)' : 'rgba(255, 248, 200, 0.42)';
       if (isLeaf) {
         ctx.beginPath(); ctx.ellipse(0, 0, 3.2, 1.5, 0, 0, Math.PI * 2); ctx.fill();
       } else {
@@ -863,8 +885,8 @@ export function renderGame(ctx, canvas, state) {
     }
     indoorCtx.globalCompositeOperation = 'source-over';
     indoorCtx.clearRect(0, 0, indoorCanvas.width, indoorCanvas.height);
-    const maskStrength = (timeOfDay >= 0.72 && timeOfDay < 0.92) ? 0.88 : 0.78;
-    indoorCtx.fillStyle = `rgba(6, 5, 9, ${enclosedAlpha * maskStrength})`;
+    const maskStrength = (timeOfDay >= 0.72 && timeOfDay < 0.92) ? 0.985 : 0.84;
+    indoorCtx.fillStyle = `rgba(3, 3, 7, ${enclosedAlpha * maskStrength})`;
     indoorCtx.fillRect(0, 0, indoorCanvas.width, indoorCanvas.height);
 
     indoorCtx.save();
@@ -875,7 +897,15 @@ export function renderGame(ctx, canvas, state) {
     indoorCtx.fillStyle = 'rgba(0,0,0,1)';
     for (const key of interiorKeys) {
       const [gx, gy] = key.split(',').map(Number);
-      indoorCtx.fillRect(gx * TILE_SIZE - 2, gy * TILE_SIZE - 2, TILE_SIZE + 4, TILE_SIZE + 4);
+      const inN = interiorKeys.has(`${gx},${gy - 1}`);
+      const inS = interiorKeys.has(`${gx},${gy + 1}`);
+      const inW = interiorKeys.has(`${gx - 1},${gy}`);
+      const inE = interiorKeys.has(`${gx + 1},${gy}`);
+      const x0 = gx * TILE_SIZE + (inW ? -0.5 : 1.5);
+      const y0 = gy * TILE_SIZE + (inN ? -0.5 : 1.5);
+      const x1 = (gx + 1) * TILE_SIZE + (inE ? 0.5 : -1.5);
+      const y1 = (gy + 1) * TILE_SIZE + (inS ? 0.5 : -1.5);
+      indoorCtx.fillRect(x0, y0, x1 - x0, y1 - y0);
     }
     // Fenetres (Murs Vitres) : champ de vision en ARC DE CERCLE oriente vers l'exterieur (enorme le jour, reduit la nuit) !
     for (const obj of nearGlassWindows) {
@@ -911,8 +941,8 @@ export function renderGame(ctx, canvas, state) {
     if (!isMenu) {
       const px = (player.x - camera.x) * camera.zoom + canvas.width / 2;
       const py = (player.y - camera.y) * camera.zoom + canvas.height / 2;
-      const holdingTorch = player.heldItemId === 'torch' || player.heldItemId === 'bone_torch';
-      const playerLightR = holdingTorch ? (265 + Math.sin(now * 0.02) * 10) : 82;
+      const holdingTorch = player.heldItemId === 'torch' || player.heldItemId === 'bone_torch' || player.armor?.offhand?.id === 'torch' || player.armor?.offhand?.id === 'bone_torch';
+      const playerLightR = holdingTorch ? (270 + Math.sin(now * 0.02) * 10) : 128;
       punchLight(lightCtx, px, py, playerLightR * camera.zoom);
     }
 
@@ -933,6 +963,14 @@ export function renderGame(ctx, canvas, state) {
         const ox = (obj.x - camera.x) * camera.zoom + canvas.width / 2;
         const oy = (obj.y - camera.y) * camera.zoom + canvas.height / 2;
         punchLight(lightCtx, ox, oy, (170 + flicker) * camera.zoom);
+      } else if ((obj.type === 'wood_glass_wall' || obj.type === 'stone_glass_wall') && enclosedAlpha < 0.5) {
+        const litInside = lightObjs.some(lo => (lo.type === 'campfire' || lo.type === 'bone_torch' || ((lo.type === 'furnace' || lo.type === 'smelter') && (lo.burnRemaining || 0) > 0)) && Math.hypot(lo.x - obj.x, lo.y - obj.y) < 320);
+        if (litInside) {
+          const outAng = getWindowOutwardAngle(world, obj, player);
+          const ox = (obj.x + Math.cos(outAng) * 24 - camera.x) * camera.zoom + canvas.width / 2;
+          const oy = (obj.y + Math.sin(outAng) * 24 - camera.y) * camera.zoom + canvas.height / 2;
+          punchLight(lightCtx, ox, oy, 115 * camera.zoom);
+        }
       }
     }
     ctx.drawImage(lightCanvas, 0, 0);
@@ -1944,6 +1982,14 @@ function drawPlayer(ctx, player, now, world) {
 
   ctx.fillStyle = '#f0be97'; ctx.strokeStyle = '#3d2515'; ctx.lineWidth = 1.4;
   ctx.beginPath(); ctx.arc(10, -11, 4.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  if (player.armor?.offhand && (player.armor.offhand.id === 'torch' || player.armor.offhand.id === 'bone_torch')) {
+    ctx.save();
+    ctx.translate(13, -12);
+    ctx.rotate(-player.angle);
+    ctx.translate(-12, -17);
+    drawItemSprite(ctx, player.armor.offhand.id, 24);
+    ctx.restore();
+  }
 
   ctx.save();
   ctx.rotate(swing);
@@ -2101,9 +2147,9 @@ function drawMob(ctx, mob, now, world) {
 
 function computeDarkness(t) {
   if (t < 0.64) return 0;
-  if (t < 0.73) return ((t - 0.64) / 0.09) * 0.975;
-  if (t < 0.92) return 0.975;
-  return (1 - (t - 0.92) / 0.08) * 0.975;
+  if (t < 0.73) return ((t - 0.64) / 0.09) * 0.85;
+  if (t < 0.92) return 0.85;
+  return (1 - (t - 0.92) / 0.08) * 0.85;
 }
 
 function punchLight(ctx, x, y, radius) {

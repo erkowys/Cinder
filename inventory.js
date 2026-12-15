@@ -182,6 +182,15 @@ export function handleSlotClick(index, isShift) {
       callbacks.refreshInventoryUI();
       return;
     }
+    if ((src.id === 'torch' || src.id === 'bone_torch') && state.player.armor && !state.player.armor.offhand) {
+      state.player.armor.offhand = { id: src.id, count: 1 };
+      src.count -= 1;
+      if (src.count <= 0) state.player.slots[index] = null;
+      state.pickedSlotIndex = null;
+      playSfx('place');
+      callbacks.refreshInventoryUI();
+      return;
+    }
     const isHotbar = index < 6;
     const start = isHotbar ? 6 : 0; const end = isHotbar ? 24 : 6;
     const maxStack = ITEMS[src.id].maxStack || 64;
@@ -291,8 +300,9 @@ export function ensureDurabilityOnSlots(arr) {
 export function ensurePlayerArmor() {
   if (!state.player) return;
   if (!state.player.armor || typeof state.player.armor !== 'object') {
-    state.player.armor = { helmet: null, chestplate: null, leggings: null };
+    state.player.armor = { helmet: null, chestplate: null, leggings: null, offhand: null };
   }
+  if (state.player.armor.offhand === undefined) state.player.armor.offhand = null;
   for (const k of ['helmet', 'chestplate', 'leggings']) {
     const piece = state.player.armor[k];
     if (piece && ITEMS[piece.id]?.maxDurability && typeof piece.durability !== 'number') {
@@ -367,6 +377,20 @@ export function handleArmorSlotClick(armorKey) {
   if (state.pickedSlotIndex !== null) {
     const picked = state.player.slots[state.pickedSlotIndex];
     const item = picked ? ITEMS[picked.id] : null;
+    if (armorKey === 'offhand' && picked && (picked.id === 'torch' || picked.id === 'bone_torch')) {
+      if (picked.count > 1) {
+        picked.count -= 1;
+        if (current) addItem(current.id, current.count || 1);
+        state.player.armor.offhand = { id: picked.id, count: 1 };
+      } else {
+        state.player.armor.offhand = picked;
+        state.player.slots[state.pickedSlotIndex] = current || null;
+      }
+      state.pickedSlotIndex = null;
+      playSfx('place');
+      callbacks.refreshInventoryUI();
+      return;
+    }
     if (item && item.type === 'armor' && item.armorSlot === armorKey) {
       state.player.armor[armorKey] = picked;
       state.player.slots[state.pickedSlotIndex] = current || null;
@@ -422,6 +446,22 @@ export function dropPlayerToArmorSlot(fromIndex, armorKey) {
   const src = state.player.slots[fromIndex];
   if (!src) return;
   const item = ITEMS[src.id];
+  if (armorKey === 'offhand') {
+    if (src.id !== 'torch' && src.id !== 'bone_torch') { playSfx('denied'); return; }
+    const prev = state.player.armor.offhand;
+    if (src.count > 1) {
+      src.count -= 1;
+      if (prev) addItem(prev.id, prev.count || 1);
+      state.player.armor.offhand = { id: src.id, count: 1 };
+    } else {
+      state.player.armor.offhand = src;
+      state.player.slots[fromIndex] = prev || null;
+    }
+    state.pickedSlotIndex = null;
+    playSfx('place');
+    callbacks.refreshInventoryUI();
+    return;
+  }
   if (!item || item.type !== 'armor' || item.armorSlot !== armorKey) {
     playSfx('denied');
     return;
@@ -440,6 +480,16 @@ export function dropArmorToPlayerSlot(armorKey, toIndex) {
   if (!equipped) return;
   const dst = state.player.slots[toIndex];
   if (dst) {
+    if (armorKey === 'offhand' && dst.id === equipped.id) {
+      const maxStack = ITEMS[dst.id]?.maxStack || 64;
+      if (dst.count < maxStack) {
+        dst.count += 1;
+        state.player.armor.offhand = null;
+        playSfx('place');
+        callbacks.refreshInventoryUI();
+        return;
+      }
+    }
     const dstItem = ITEMS[dst.id];
     if (dstItem && dstItem.type === 'armor' && dstItem.armorSlot === armorKey) {
       state.player.armor[armorKey] = dst;
