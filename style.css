@@ -2562,3 +2562,248 @@ html, body, #gameCanvas {
   30% { transform: translate(8px, -4px) rotate(6deg); opacity: 1; }
   100% { transform: translate(64px, 34px) rotate(28deg); opacity: 0; }
 }
+
+/* ==================== v0.12.5 : CARTE PLEIN ECRAN, MARQUEURS & FOURNEAU ==================== */
+#smelter-window {
+  width: 660px;
+  max-width: 95vw;
+  background: linear-gradient(180deg, #2d231c 0%, #1a1410 100%);
+  border: 3px solid #8a5c3c;
+  box-shadow: inset 0 0 0 2px #422e20, 0 22px 60px rgba(0, 0, 0, 0.88);
+  border-radius: 12px;
+  padding: 18px 20px;
+}
+
+.worldmap-fullscreen {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 52;
+  background: #0b131b;
+  overflow: hidden;
+}
+
+.worldmap-fullscreen #worldmap-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  image-rendering: pixelated;
+}
+
+.worldmap-fullscreen #worldmap-canvas:active {
+  cursor: grabbing;
+}
+
+.wm-topbar {
+  position: fixed;
+  top: 12px;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  pointer-events: none;
+  z-index: 55;
+}
+
+.wm-title-group, .wm-controls-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+  background: rgba(14, 18, 24, 0.88);
+  border: 2px solid #495d70;
+  border-radius: 8px;
+  padding: 6px 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+}
+
+.wm-title {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #f5d8a0;
+}
+
+.wm-coords-pill {
+  font-size: 12px;
+  font-weight: 800;
+  color: #a8d0f0;
+  font-family: Consolas, monospace;
+}
+
+.wm-bottombar {
+  position: fixed;
+  bottom: 12px;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 7px 12px;
+  background: rgba(14, 18, 24, 0.86);
+  border: 2px solid #3c4d5e;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #c2d4e6;
+  z-index: 55;
+}
+
+.wm-side-panel {
+  position: fixed;
+  top: 68px;
+  right: 14px;
+  width: 280px;
+  max-height: calc(100vh - 130px);
+  background: rgba(17, 21, 28, 0.96);
+  border: 2px solid #597087;
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  z-index: 58;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.8);
+}
+
+.wm-wp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+}
+
+.wm-wp-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: rgba(34, 42, 54, 0.85);
+  border: 1px solid #475a6e;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.wm-wp-item:hover {
+  border-color: #ffd166;
+}
+
+.wm-wp-item-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.wm-wp-item-name {
+  font-size: 12px;
+  font-weight: 900;
+  color: #fff3dc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wm-wp-item-pos {
+  font-size: 10px;
+  color: #9cb4cc;
+  font-family: Consolas, monospace;
+}
+
+.wm-wp-del {
+  background: rgba(160, 42, 42, 0.85);
+  color: #fff;
+  border: 1px solid #ff7675;
+  border-radius: 4px;
+  width: 24px;
+  height: 24px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.wm-wp-dialog {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(350px, 92vw);
+  background: linear-gradient(180deg, #252b34 0%, #151920 100%);
+  border: 2.5px solid #758ea6;
+  border-radius: 10px;
+  padding: 16px;
+  z-index: 62;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.9);
+}
+
+.wm-wp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.wm-wp-field label {
+  font-size: 11px;
+  font-weight: 900;
+  color: #c9d8e6;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
+.wm-wp-field input {
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1.5px solid #596f85;
+  background: #0f1318;
+  color: #fff;
+  font-weight: 700;
+}
+
+.wm-wp-icons, .wm-wp-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wm-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  border: 2px solid #485b6e;
+  background: #141921;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.wm-icon-btn.active {
+  border-color: #ffd166;
+  background: #2b3847;
+}
+
+.wm-color-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid #1b222b;
+  cursor: pointer;
+}
+
+.wm-color-btn.active {
+  border-color: #ffffff;
+  transform: scale(1.15);
+}
+
+.wm-wp-coords-preview {
+  font-size: 11px;
+  font-weight: 800;
+  color: #9dc2e0;
+  font-family: Consolas, monospace;
+  text-align: center;
+}

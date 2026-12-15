@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>CINDER v0.12.4 - Survie 2D</title>
+  <title>CINDER v0.12.5 - Survie 2D</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -26,7 +26,7 @@
         <button id="btn-settings" class="menu-btn">PARAMETRES</button>
         <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
       </div>
-      <div class="menu-version">v0.12.4 &mdash; Xaero Map, Relics &amp; Birch Giants Update</div>
+      <div class="menu-version">v0.12.5 &mdash; Fullscreen Map, Smelter &amp; Glass Update</div>
     </div>
   </div>
 
@@ -117,6 +117,17 @@
         <button class="close-btn" data-close="changelog-modal">X</button>
       </div>
       <div class="modal-body changelog-content">
+        <div class="log-entry">
+          <div class="log-ver">v0.12.5 &mdash; Fullscreen Map, Smelter &amp; Glass Update</div>
+          <ul>
+            <li>Grande Carte en vrai plein ecran (touche U) : vue bord a bord avec zoom, deplacement, icone tete de mort sur votre dernier cadavre (marqueur de lit retire) et systeme complet de marqueurs personnalises (nom, couleur et icone custom visibles sur la carte et la minimap).</li>
+            <li>Correctif critique Tresors : sauvegarde complete des tresors et trous + verification directe des Cartes au Tresor du sac pour garantir l'apparition du Coffre au Tresor.</li>
+            <li>3 variantes de squelettes (anciens cadavres) avec butin et durabilites aleatoires equilibres.</li>
+            <li>Sable &amp; Plages : trous de sable visuels sur les plages, butin coherent (Sable au lieu de pierre/bois), et Tas de Sable naturels sur les plages recoltables uniquement a la Pelle.</li>
+            <li>Nouvelle station &mdash; Fourneau (fusion de materiaux, hors nourriture) : fond le Sable en Verre en temps reel (pret pour de futurs materiaux).</li>
+            <li>Murs Vitres (Bois &amp; Pierre) : murs avec fenetre qui laissent voir l'exterieur (meme la nuit) lorsque vous vous en approchez depuis l'interieur de votre maison.</li>
+          </ul>
+        </div>
         <div class="log-entry">
           <div class="log-ver">v0.12.4 &mdash; Xaero Map, Relics &amp; Birch Giants Update</div>
           <ul>
@@ -560,6 +571,47 @@
       </div>
     </div>
 
+    <!-- FOURNEAU DE FUSION (MATERIAUX : SABLE -> VERRE, HORS NOURRITURE) -->
+    <div id="smelter-overlay" class="modal-overlay hidden">
+      <div id="smelter-window" class="furnace-window-shared">
+        <div class="panel-header">
+          <span>FOURNEAU &mdash; FUSION DE MATERIAUX</span>
+          <button id="smelter-close" class="close-btn">X</button>
+        </div>
+
+        <div class="furnace-stage">
+          <div class="furnace-left-slots">
+            <div class="f-slot-wrap">
+              <div class="f-slot-label">A FONDRE</div>
+              <div id="smelter-input-slot" class="slot furnace-slot"></div>
+            </div>
+            <div class="furnace-flame-box">
+              <div class="flame-track"><div id="smelter-flame-fill" class="flame-fill"></div></div>
+              <span id="smelter-status-txt">Eteint</span>
+            </div>
+            <div class="f-slot-wrap">
+              <div class="f-slot-label">COMBUSTIBLE</div>
+              <div id="smelter-fuel-slot" class="slot furnace-slot"></div>
+            </div>
+          </div>
+
+          <div class="furnace-arrow-box">
+            <div class="cook-track"><div id="smelter-cook-fill" class="cook-fill"></div></div>
+            <div class="cook-hint">Fusion 4s</div>
+          </div>
+
+          <div class="f-slot-wrap">
+            <div class="f-slot-label">RESULTAT</div>
+            <div id="smelter-output-slot" class="slot furnace-slot output-slot"></div>
+          </div>
+        </div>
+
+        <div id="smelter-feedback" class="station-feedback hidden"></div>
+        <div class="section-label" style="margin-top: 14px;">VOTRE INVENTAIRE <span class="hint-inline">(Cliquez ou glissez du Sable et un combustible Bois / Charbon)</span></div>
+        <div id="smelter-player-grid" class="inv-grid"></div>
+      </div>
+    </div>
+
     <!-- PURIFICATEUR D EAU EN TEMPS REEL (RAPIDE : 2.5s) -->
     <div id="purifier-overlay" class="modal-overlay hidden">
       <div id="purifier-window">
@@ -660,31 +712,63 @@
       </div>
     </div>
 
-    <!-- GRANDE CARTE DU MONDE STYLE XAERO (TOUCHE U — OUVERTE A TOUT MOMENT) -->
-    <div id="worldmap-overlay" class="modal-overlay hidden">
-      <div id="worldmap-window">
-        <div class="panel-header">
-          <span>WORLD MAP &mdash; XAERO VIEW <span class="hint-inline" id="worldmap-meta">(Molette : Zoom &bull; Glisser : Deplacer &bull; U : Fermer)</span></span>
-          <div class="header-actions">
-            <button id="worldmap-zoom-out" class="hud-btn secondary">-</button>
-            <button id="worldmap-zoom-in" class="hud-btn secondary">+</button>
-            <button id="worldmap-recenter" class="hud-btn secondary">Recentrer</button>
-            <button id="worldmap-close" class="close-btn">X</button>
-          </div>
+    <!-- GRANDE CARTE PLEIN ECRAN (TOUCHE U) + MARQUEURS PERSONNALISES -->
+    <div id="worldmap-overlay" class="worldmap-fullscreen hidden">
+      <canvas id="worldmap-canvas"></canvas>
+
+      <div class="wm-topbar">
+        <div class="wm-title-group">
+          <span class="wm-title">CARTE DU MONDE</span>
+          <span id="worldmap-coords" class="wm-coords-pill">X: 0  Y: 0 &mdash; Plains</span>
         </div>
-        <div class="worldmap-canvas-wrap">
-          <canvas id="worldmap-canvas" width="760" height="500"></canvas>
+        <div class="wm-controls-group">
+          <button id="worldmap-add-wp" class="hud-btn">+ Marqueur ici</button>
+          <button id="worldmap-toggle-list" class="hud-btn secondary">Marqueurs</button>
+          <button id="worldmap-zoom-out" class="hud-btn secondary">-</button>
+          <button id="worldmap-zoom-in" class="hud-btn secondary">+</button>
+          <button id="worldmap-recenter" class="hud-btn secondary">Recentrer</button>
+          <button id="worldmap-close" class="close-btn">X</button>
         </div>
-        <div class="worldmap-footer">
-          <span id="worldmap-coords">Position : X 0, Y 0</span>
-          <span class="worldmap-legend">
-            <i class="wm-dot" style="background:#558c44"></i>Plains
-            <i class="wm-dot" style="background:#3d6e31"></i>Forest
-            <i class="wm-dot" style="background:#74b552"></i>Birch
-            <i class="wm-dot" style="background:#d8c088"></i>Beach
-            <i class="wm-dot" style="background:#1d5d8a"></i>Ocean
-          </span>
+      </div>
+
+      <div class="wm-bottombar">
+        <span class="wm-hint">Glisser : Deplacer &bull; Molette : Zoom &bull; Clic Droit sur la carte : Poser un marqueur &bull; U : Fermer</span>
+        <span class="worldmap-legend">
+          <i class="wm-dot" style="background:#558c44"></i>Plains
+          <i class="wm-dot" style="background:#3d6e31"></i>Forest
+          <i class="wm-dot" style="background:#74b552"></i>Birch
+          <i class="wm-dot" style="background:#d8c088"></i>Beach
+          <i class="wm-dot" style="background:#1d5d8a"></i>Ocean
+        </span>
+      </div>
+
+      <div id="wm-wp-list-panel" class="wm-side-panel hidden">
+        <div class="panel-header" style="margin-bottom:8px;">
+          <span>MES MARQUEURS</span>
+          <button id="wm-wp-list-close" class="close-btn">X</button>
         </div>
+        <div id="wm-wp-list" class="wm-wp-list"></div>
+      </div>
+
+      <div id="wm-wp-dialog" class="wm-wp-dialog hidden">
+        <div class="panel-header" style="margin-bottom:10px;">
+          <span>NOUVEAU MARQUEUR</span>
+          <button id="wm-wp-cancel" class="close-btn">X</button>
+        </div>
+        <div class="wm-wp-field">
+          <label for="wm-wp-name">Nom du marqueur</label>
+          <input id="wm-wp-name" type="text" maxlength="24" placeholder="Ex : Base, Mine, Birch..." />
+        </div>
+        <div class="wm-wp-field">
+          <label>Icone</label>
+          <div id="wm-wp-icons" class="wm-wp-icons"></div>
+        </div>
+        <div class="wm-wp-field">
+          <label>Couleur</label>
+          <div id="wm-wp-colors" class="wm-wp-colors"></div>
+        </div>
+        <div class="wm-wp-coords-preview" id="wm-wp-coords-preview">Position : X 0, Y 0</div>
+        <button id="wm-wp-save" class="menu-btn primary" style="width:100%;margin-top:8px;">PLACER LE MARQUEUR</button>
       </div>
     </div>
 

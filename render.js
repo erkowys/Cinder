@@ -1,6 +1,6 @@
 import { TILE_SIZE, ITEMS, COOK_TIME_PER_ITEM, PURIFY_TIME_PER_ITEM } from './data.js';
 import { getTileAndDecor, getTileAtGrid, getWaterDepthAt, getObjectsInBounds } from './world.js';
-import { drawItemSprite } from './sprites.js';
+import { drawItemSprite, drawWaypointIcon } from './sprites.js';
 
 const lightCanvas = document.createElement('canvas');
 const lightCtx = lightCanvas.getContext('2d');
@@ -340,9 +340,39 @@ export function renderGame(ctx, canvas, state) {
       const hy = h.gy * TILE_SIZE + TILE_SIZE / 2;
       if (hx < camera.x - halfW - 40 || hx > camera.x + halfW + 40 || hy < camera.y - halfH - 40 || hy > camera.y + halfH + 40) continue;
 
+      const isSandHole = h.soil === 'sand' || getTileAtGrid(world, h.gx, h.gy) === 1;
       if (h.open) {
         const variant = h.variant || (['normal', 'stony', 'deep'][tileHash(h.gx, h.gy) % 3]);
-        if (variant === 'deep') {
+        if (isSandHole) {
+          if (variant === 'deep') {
+            ctx.fillStyle = '#b89a5e';
+            ctx.beginPath(); ctx.ellipse(hx, hy, 21.5, 16, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#8a6f3d';
+            ctx.beginPath(); ctx.ellipse(hx, hy + 1, 17, 12, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#4d3b1d';
+            ctx.beginPath(); ctx.ellipse(hx, hy + 2.5, 12, 8.5, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#e3cc98'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.ellipse(hx, hy, 21, 15.5, 0, 0, Math.PI * 2); ctx.stroke();
+          } else if (variant === 'stony') {
+            ctx.fillStyle = '#bfa267';
+            ctx.beginPath(); ctx.ellipse(hx, hy, 20.5, 15.2, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#755c31';
+            ctx.beginPath(); ctx.ellipse(hx, hy + 1, 15.5, 11.2, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#ebd6a7'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.ellipse(hx, hy, 20, 14.8, 0, 0, Math.PI * 2); ctx.stroke();
+            for (const [rx, ry, rr] of [[-14, -6, 3.0], [14, -7, 2.8], [-12, 8, 2.8], [13, 7, 3.2]]) {
+              ctx.fillStyle = '#f2e8d5'; ctx.strokeStyle = '#8c7858'; ctx.lineWidth = 1;
+              ctx.beginPath(); ctx.arc(hx + rx, hy + ry, rr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            }
+          } else {
+            ctx.fillStyle = '#bda066';
+            ctx.beginPath(); ctx.ellipse(hx, hy, 20, 15, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#6e562c';
+            ctx.beginPath(); ctx.ellipse(hx, hy + 1, 15.8, 11.2, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#e6d19e'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.ellipse(hx, hy, 19.5, 14.5, 0, 0, Math.PI * 2); ctx.stroke();
+          }
+        } else if (variant === 'deep') {
           ctx.fillStyle = '#472f1b';
           ctx.beginPath(); ctx.ellipse(hx, hy, 21.5, 16, 0, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = '#291a0e';
@@ -409,6 +439,11 @@ export function renderGame(ctx, canvas, state) {
     drawObject(ctx, obj, now, player.spawnBedId, sun, graphicsUltra);
   }
 
+  const nearGlassWindows = (!isMenu && enclosedAlpha > 0.04)
+    ? visibleObjects.filter(o => (o.type === 'wood_glass_wall' || o.type === 'stone_glass_wall') && Math.hypot(o.x - player.x, o.y - player.y) <= 135)
+    : [];
+  const seenThroughWindow = (ex, ey) => nearGlassWindows.some(w => Math.hypot(w.x - ex, w.y - ey) <= 220);
+
   // 6. Animaux
   for (const animal of world.animals) {
     if (
@@ -418,7 +453,7 @@ export function renderGame(ctx, canvas, state) {
     if (!isMenu && enclosedAlpha >= 0.72) {
       const agx = Math.floor(animal.x / TILE_SIZE);
       const agy = Math.floor(animal.y / TILE_SIZE);
-      if (!interiorKeys || !interiorKeys.has(`${agx},${agy}`)) continue;
+      if ((!interiorKeys || !interiorKeys.has(`${agx},${agy}`)) && !seenThroughWindow(animal.x, animal.y)) continue;
     }
     drawAnimal(ctx, animal, now, world);
   }
@@ -432,7 +467,7 @@ export function renderGame(ctx, canvas, state) {
     if (!isMenu && enclosedAlpha > 0.04) {
       const mgx = Math.floor(mob.x / TILE_SIZE);
       const mgy = Math.floor(mob.y / TILE_SIZE);
-      const insideHouse = interiorKeys && interiorKeys.has(`${mgx},${mgy}`);
+      const insideHouse = (interiorKeys && interiorKeys.has(`${mgx},${mgy}`)) || seenThroughWindow(mob.x, mob.y);
       if (!insideHouse) {
         if (enclosedAlpha >= 0.72) continue;
         ctx.save();
@@ -634,7 +669,7 @@ export function renderGame(ctx, canvas, state) {
     } else if (obj.type === 'bone_torch') {
       const r = 115 + Math.sin(now * 0.02 + obj.id * 2) * 7;
       drawWarmGlow(ctx, obj.x, obj.y - 12, r, `rgba(255, 168, 62, ${warmBoost * 0.46})`);
-    } else if ((obj.type === 'furnace' || obj.type === 'water_purifier') && (obj.burnRemaining || 0) > 0) {
+    } else if ((obj.type === 'furnace' || obj.type === 'smelter' || obj.type === 'water_purifier') && (obj.burnRemaining || 0) > 0) {
       const r = 95 + Math.sin(now * 0.022 + obj.id) * 7;
       const col = obj.type === 'water_purifier'
         ? `rgba(80, 195, 255, ${warmBoost * 0.45})`
@@ -762,6 +797,19 @@ export function renderGame(ctx, canvas, state) {
       const [gx, gy] = key.split(',').map(Number);
       indoorCtx.fillRect(gx * TILE_SIZE - 2, gy * TILE_SIZE - 2, TILE_SIZE + 4, TILE_SIZE + 4);
     }
+    // Fenetres (Murs Vitres) : quand le joueur s'approche a l'interieur, ouvre la vue sur l'exterieur (meme la nuit) !
+    for (const obj of visibleObjects) {
+      if (obj.type !== 'wood_glass_wall' && obj.type !== 'stone_glass_wall') continue;
+      if (Math.hypot(obj.x - player.x, obj.y - player.y) > 135) continue;
+      const g = indoorCtx.createRadialGradient(obj.x, obj.y, 35, obj.x, obj.y, 225);
+      g.addColorStop(0, 'rgba(0,0,0,1)');
+      g.addColorStop(0.7, 'rgba(0,0,0,0.85)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      indoorCtx.fillStyle = g;
+      indoorCtx.beginPath();
+      indoorCtx.arc(obj.x, obj.y, 225, 0, Math.PI * 2);
+      indoorCtx.fill();
+    }
     indoorCtx.restore();
     ctx.drawImage(indoorCanvas, 0, 0);
   }
@@ -798,7 +846,7 @@ export function renderGame(ctx, canvas, state) {
         const ox = (obj.x - camera.x) * camera.zoom + canvas.width / 2;
         const oy = (obj.y - camera.y) * camera.zoom + canvas.height / 2;
         punchLight(lightCtx, ox, oy, (220 + flicker) * camera.zoom);
-      } else if ((obj.type === 'furnace' || obj.type === 'water_purifier') && (obj.burnRemaining || 0) > 0) {
+      } else if ((obj.type === 'furnace' || obj.type === 'smelter' || obj.type === 'water_purifier') && (obj.burnRemaining || 0) > 0) {
         const flicker = Math.sin(now * 0.02 + obj.id) * 8;
         const ox = (obj.x - camera.x) * camera.zoom + canvas.width / 2;
         const oy = (obj.y - camera.y) * camera.zoom + canvas.height / 2;
@@ -828,6 +876,7 @@ export function renderGame(ctx, canvas, state) {
       }
     }
     for (const corpse of world.corpses) {
+      if (corpse.isAncient) continue;
       const dM = Math.round(Math.hypot(corpse.x - player.x, corpse.y - player.y) / TILE_SIZE);
       drawEdgeIndicator(ctx, canvas, camera, corpse.x, corpse.y, '#f5c378', `STUFF ${dM}m`);
     }
@@ -898,20 +947,34 @@ export function renderMinimap(minimapCanvas, world, player) {
       mctx.fillStyle = '#5ee3ff'; mctx.fillRect(rx - 2.5, ry - 2.5, 5, 5);
     } else if (obj.type === 'campfire' || obj.type === 'bone_torch' || obj.type === 'furnace') {
       mctx.fillStyle = '#ff9f43'; mctx.beginPath(); mctx.arc(rx, ry, 2.6, 0, Math.PI * 2); mctx.fill();
-    } else if (obj.type === 'bed') {
-      mctx.fillStyle = obj.id === player.spawnBedId ? '#ff4d4d' : '#c0392b';
-      mctx.fillRect(rx - 3, ry - 3, 6, 6);
-      mctx.strokeStyle = '#fff'; mctx.lineWidth = 1; mctx.strokeRect(rx - 3, ry - 3, 6, 6);
+    } else if (obj.type === 'smelter') {
+      mctx.fillStyle = '#ff7b29'; mctx.beginPath(); mctx.arc(rx, ry, 2.8, 0, Math.PI * 2); mctx.fill();
     }
   }
 
-  for (const corpse of world.corpses) {
-    const rx = (corpse.x / TILE_SIZE - pgx + radiusTiles) * cellSize;
-    const ry = (corpse.y / TILE_SIZE - pgy + radiusTiles) * cellSize;
-    if (rx >= 0 && ry >= 0 && rx <= w && ry <= h) {
-      mctx.fillStyle = '#ffd166';
-      mctx.beginPath(); mctx.arc(rx, ry, 3.5, 0, Math.PI * 2); mctx.fill();
-      mctx.strokeStyle = '#140f0c'; mctx.lineWidth = 1; mctx.stroke();
+  const playerCorpses = (world.corpses || []).filter(c => !c.isAncient);
+  const lastDeath = playerCorpses.length > 0 ? playerCorpses[playerCorpses.length - 1] : null;
+  if (lastDeath) {
+    const rawX = (lastDeath.x / TILE_SIZE - pgx + radiusTiles) * cellSize;
+    const rawY = (lastDeath.y / TILE_SIZE - pgy + radiusTiles) * cellSize;
+    const dx = Math.max(9, Math.min(w - 9, rawX));
+    const dy = Math.max(16, Math.min(h - 9, rawY));
+    mctx.save();
+    mctx.translate(dx, dy);
+    drawWaypointIcon(mctx, 'skull', 13, '#ffffff');
+    mctx.restore();
+  }
+
+  if (Array.isArray(world.waypoints)) {
+    for (const wp of world.waypoints) {
+      const rawX = (wp.gx + 0.5 - pgx + radiusTiles) * cellSize;
+      const rawY = (wp.gy + 0.5 - pgy + radiusTiles) * cellSize;
+      const wx = Math.max(8, Math.min(w - 8, rawX));
+      const wy = Math.max(16, Math.min(h - 8, rawY));
+      mctx.save();
+      mctx.translate(wx, wy);
+      drawWaypointIcon(mctx, wp.icon || 'star', 12, wp.color || '#ffd166');
+      mctx.restore();
     }
   }
 
@@ -1134,29 +1197,55 @@ function drawCorpse(ctx, corpse, now) {
   ctx.save();
   ctx.translate(corpse.x, corpse.y);
   if (corpse.isAncient) {
-    // Ancien survivant (squelette en haillons gris/verts, bien distinct du joueur!)
-    ctx.fillStyle = 'rgba(0,0,0,0.28)';
-    ctx.beginPath(); ctx.ellipse(0, 7, 19, 9, 0, 0, Math.PI * 2); ctx.fill();
-    // Haillons dechires vert-gris sombre
-    ctx.fillStyle = '#3d4a3f'; ctx.strokeStyle = '#181f1a'; ctx.lineWidth = 1.6;
+    const v = corpse.variant ?? (corpse.id % 3);
+    ctx.fillStyle = 'rgba(0,0,0,0.26)';
+    ctx.beginPath(); ctx.ellipse(0, 6, 20, 9, 0, 0, Math.PI * 2); ctx.fill();
+
+    if (v === 2) {
+      ctx.fillStyle = 'rgba(82, 58, 34, 0.65)';
+      ctx.beginPath(); ctx.ellipse(-4, 4, 16, 8, 0.1, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.strokeStyle = '#26221c'; ctx.lineWidth = 4.2; ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(-15, 3); ctx.lineTo(-4, -7); ctx.lineTo(8, -4); ctx.lineTo(10, 6); ctx.lineTo(-10, 9);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-    // Cotes / os visibles
-    ctx.strokeStyle = '#dcd4c0'; ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-5, -2); ctx.lineTo(3, -1);
-    ctx.moveTo(-6, 2); ctx.lineTo(2, 3);
-    ctx.moveTo(-4, 5); ctx.lineTo(1, 6);
+    ctx.moveTo(-14, 5); ctx.lineTo(-6, 2); ctx.lineTo(8, -1);
+    ctx.moveTo(-13, -4); ctx.lineTo(-6, 2);
+    ctx.moveTo(2, -1); ctx.lineTo(5, -10);
+    ctx.moveTo(2, 0); ctx.lineTo(7, 9);
     ctx.stroke();
-    // Crane pale avec orbites sombres
-    ctx.fillStyle = '#e5dec9'; ctx.strokeStyle = '#2b2720'; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.arc(11, -2, 7.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#1f1b16';
-    ctx.beginPath(); ctx.arc(13, -4, 1.8, 0, Math.PI * 2); ctx.arc(13, 0.5, 1.8, 0, Math.PI * 2); ctx.fill();
-    // Vieille besace usee a cote
-    ctx.fillStyle = '#5c4632'; ctx.strokeStyle = '#241a11'; ctx.lineWidth = 1.4;
-    ctx.fillRect(-16, -6, 8, 9); ctx.strokeRect(-16, -6, 8, 9);
+
+    ctx.strokeStyle = '#ebe4d3'; ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-14, 5); ctx.lineTo(-6, 2); ctx.lineTo(8, -1);
+    ctx.moveTo(-13, -4); ctx.lineTo(-6, 2);
+    ctx.moveTo(2, -1); ctx.lineTo(5, -10);
+    ctx.moveTo(2, 0); ctx.lineTo(7, 9);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#f2ece0'; ctx.lineWidth = 2.0;
+    for (const rx of [-2, 1, 4]) {
+      ctx.beginPath(); ctx.moveTo(rx, -6); ctx.lineTo(rx, 5); ctx.stroke();
+    }
+
+    ctx.fillStyle = '#efe8d8'; ctx.strokeStyle = '#24201a'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(12, -1, 6.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillRect(15.5, -3.5, 3.5, 5); ctx.strokeRect(15.5, -3.5, 3.5, 5);
+    ctx.fillStyle = '#1c1814';
+    ctx.beginPath(); ctx.arc(13.2, -3.2, 1.7, 0, Math.PI * 2); ctx.arc(13.2, 1.2, 1.7, 0, Math.PI * 2); ctx.fill();
+
+    if (v === 0) {
+      ctx.fillStyle = '#6b492c'; ctx.strokeStyle = '#24170c'; ctx.lineWidth = 1.4;
+      ctx.fillRect(-16, -9, 9, 8); ctx.strokeRect(-16, -9, 9, 8);
+      ctx.fillStyle = '#d9b56c'; ctx.fillRect(-13, -6, 3, 2.5);
+    } else if (v === 1) {
+      ctx.fillStyle = '#754622'; ctx.strokeStyle = '#241307'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(11, -1, 7.2, Math.PI * 0.55, Math.PI * 1.45); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#9aa7b0'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(6, 10); ctx.lineTo(15, 13); ctx.stroke();
+    } else {
+      ctx.fillStyle = '#4a7a38';
+      ctx.beginPath(); ctx.arc(-4, 2, 3.5, 0, Math.PI * 2); ctx.arc(2, -4, 2.6, 0, Math.PI * 2); ctx.fill();
+    }
     ctx.restore();
     return;
   }
@@ -1389,6 +1478,43 @@ function drawObject(ctx, obj, now, spawnBedId, sun = { sx: 5, sy: 12, alpha: 0.2
     } else {
       ctx.fillStyle = '#38424a'; ctx.beginPath(); ctx.ellipse(5, 6, 4.5, 2.5, -0.4, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#487a3b'; ctx.beginPath(); ctx.ellipse(-9, 8, 5, 3, 0.3, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (obj.type === 'sand_pile') {
+    ctx.fillStyle = 'rgba(80, 62, 30, 0.24)';
+    ctx.beginPath(); ctx.ellipse(2, 8, 19, 9, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e6cf95'; ctx.strokeStyle = '#786030'; ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    ctx.moveTo(-18, 9); ctx.quadraticCurveTo(0, -17, 18, 9); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#f7e7ba';
+    ctx.beginPath(); ctx.ellipse(-4, 1, 7, 3.8, -0.35, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ba9a56';
+    ctx.fillRect(-7, 5, 2.4, 2); ctx.fillRect(5, 4, 2.2, 1.8); ctx.fillRect(0, -4, 2, 1.8);
+  } else if (obj.type === 'wood_glass_wall' || obj.type === 'stone_glass_wall') {
+    const isStone = obj.type === 'stone_glass_wall';
+    ctx.fillStyle = isStone ? '#42494f' : '#4a2d13';
+    ctx.fillRect(-24, -24, 48, 48);
+    ctx.fillStyle = isStone ? '#757f87' : '#734822';
+    ctx.fillRect(-21, -21, 42, 42);
+    ctx.fillStyle = '#6ed0f5'; ctx.strokeStyle = isStone ? '#25313a' : '#2e1b0b'; ctx.lineWidth = 2;
+    ctx.fillRect(-13, -13, 26, 26); ctx.strokeRect(-13, -13, 26, 26);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+    ctx.beginPath(); ctx.moveTo(-11, -11); ctx.lineTo(-1, -11); ctx.lineTo(-11, -1); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = isStone ? '#394652' : '#4a2d13'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(0, 13); ctx.moveTo(-13, 0); ctx.lineTo(13, 0); ctx.stroke();
+    ctx.strokeStyle = isStone ? '#1f2326' : '#291709'; ctx.lineWidth = 2;
+    ctx.strokeRect(-24, -24, 48, 48);
+  } else if (obj.type === 'smelter') {
+    ctx.fillStyle = 'rgba(0,0,0,0.34)'; ctx.fillRect(-20, -16, 44, 40);
+    ctx.fillStyle = '#6e452d'; ctx.strokeStyle = '#24140b'; ctx.lineWidth = 2;
+    ctx.fillRect(-21, -21, 42, 42); ctx.strokeRect(-21, -21, 42, 42);
+    ctx.fillStyle = '#474f57'; ctx.fillRect(-17, -18, 34, 11);
+    ctx.fillStyle = '#23282e'; ctx.fillRect(-9, -15, 18, 5);
+    ctx.fillStyle = '#1a120d'; ctx.fillRect(-13, -2, 26, 18);
+    if ((obj.burnRemaining || 0) > 0) {
+      const fl = 1 + Math.sin(now * 0.025 + obj.id) * 0.16;
+      ctx.fillStyle = '#ff6b1a'; ctx.fillRect(-10, 4, 20, 10 * fl);
+      ctx.fillStyle = '#ffe066'; ctx.fillRect(-6, 7, 12, 6 * fl);
     }
   } else if (obj.type === 'bush') {
     ctx.fillStyle = 'rgba(0,0,0,0.22)';
@@ -2018,10 +2144,7 @@ export function renderWorldMap(canvas, world, player, wmState) {
   for (const obj of nearObjs) {
     const sx = w / 2 + (obj.x / TILE_SIZE - centerGx) * zoom;
     const sy = h / 2 + (obj.y / TILE_SIZE - centerGy) * zoom;
-    if (obj.type === 'bed') {
-      mctx.fillStyle = '#ff4d4d'; mctx.fillRect(sx - 4, sy - 4, 8, 8);
-      mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.2; mctx.strokeRect(sx - 4, sy - 4, 8, 8);
-    } else if (obj.type === 'chest') {
+    if (obj.type === 'chest') {
       mctx.fillStyle = obj.isTreasure ? '#ffd166' : '#d9963b';
       mctx.fillRect(sx - 3, sy - 3, 6, 6);
     } else if (obj.type === 'campfire' || obj.type === 'furnace') {
@@ -2029,13 +2152,41 @@ export function renderWorldMap(canvas, world, player, wmState) {
     }
   }
 
-  // Cadavres du joueur
-  for (const c of (world.corpses || [])) {
-    if (c.isAncient) continue;
-    const sx = w / 2 + (c.x / TILE_SIZE - centerGx) * zoom;
-    const sy = h / 2 + (c.y / TILE_SIZE - centerGy) * zoom;
-    mctx.fillStyle = '#ffe066'; mctx.strokeStyle = '#140f0c'; mctx.lineWidth = 1.5;
-    mctx.beginPath(); mctx.arc(sx, sy, 4.5, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
+  const pCorpses = (world.corpses || []).filter(c => !c.isAncient);
+  const lastCorpse = pCorpses.length > 0 ? pCorpses[pCorpses.length - 1] : null;
+  if (lastCorpse) {
+    const sx = w / 2 + (lastCorpse.x / TILE_SIZE - centerGx) * zoom;
+    const sy = h / 2 + (lastCorpse.y / TILE_SIZE - centerGy) * zoom;
+    mctx.save();
+    mctx.translate(sx, sy);
+    drawWaypointIcon(mctx, 'skull', 20, '#ffffff');
+    mctx.font = '900 11px sans-serif';
+    mctx.textAlign = 'center';
+    mctx.fillStyle = '#140f0c';
+    mctx.fillText('Derniere mort', 1, 18);
+    mctx.fillStyle = '#ffd166';
+    mctx.fillText('Derniere mort', 0, 17);
+    mctx.restore();
+  }
+
+  if (Array.isArray(world.waypoints)) {
+    for (const wp of world.waypoints) {
+      const sx = w / 2 + (wp.gx + 0.5 - centerGx) * zoom;
+      const sy = h / 2 + (wp.gy + 0.5 - centerGy) * zoom;
+      mctx.save();
+      mctx.translate(sx, sy);
+      drawWaypointIcon(mctx, wp.icon || 'star', 20, wp.color || '#ffd166');
+      if (wp.name) {
+        mctx.font = '900 11px sans-serif';
+        mctx.textAlign = 'center';
+        const tw = mctx.measureText(wp.name).width;
+        mctx.fillStyle = 'rgba(12, 16, 22, 0.84)';
+        mctx.fillRect(-tw / 2 - 4, 11, tw + 8, 14);
+        mctx.fillStyle = '#fff5e0';
+        mctx.fillText(wp.name, 0, 21);
+      }
+      mctx.restore();
+    }
   }
 
   // Croix rouge sur la World Map si le joueur possede une Carte au Tresor

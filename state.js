@@ -12,7 +12,7 @@ export const INDOOR_ZOOM = 2.18;
 export const INDOOR_NIGHT_ZOOM = 2.52;
 export const ANIMAL_VISION_RANGE = 345;
 export const CONTINUOUS_BUILD_TYPES = new Set([
-  'wood_wall', 'stone_wall', 'wood_floor', 'stone_floor', 'wood_roof', 'stone_roof'
+  'wood_wall', 'stone_wall', 'wood_glass_wall', 'stone_glass_wall', 'wood_floor', 'stone_floor', 'wood_roof', 'stone_roof'
 ]);
 
 const canvasEl = document.getElementById('gameCanvas');
@@ -85,6 +85,15 @@ export const dom = {
   furnaceStatusTxtEl: document.getElementById('furnace-status-txt'),
   furnacePlayerGridEl: document.getElementById('furnace-player-grid'),
   furnaceFeedbackEl: document.getElementById('furnace-feedback'),
+  smelterOverlay: document.getElementById('smelter-overlay'),
+  smelterInputSlotEl: document.getElementById('smelter-input-slot'),
+  smelterFuelSlotEl: document.getElementById('smelter-fuel-slot'),
+  smelterOutputSlotEl: document.getElementById('smelter-output-slot'),
+  smelterFlameFillEl: document.getElementById('smelter-flame-fill'),
+  smelterCookFillEl: document.getElementById('smelter-cook-fill'),
+  smelterStatusTxtEl: document.getElementById('smelter-status-txt'),
+  smelterPlayerGridEl: document.getElementById('smelter-player-grid'),
+  smelterFeedbackEl: document.getElementById('smelter-feedback'),
 
   purifierOverlay: document.getElementById('purifier-overlay'),
   purifierInputSlotEl: document.getElementById('purifier-input-slot'),
@@ -141,7 +150,14 @@ export const dom = {
   worldmapOverlay: document.getElementById('worldmap-overlay'),
   worldmapCanvas: document.getElementById('worldmap-canvas'),
   worldmapCoords: document.getElementById('worldmap-coords'),
-  mapTearFx: document.getElementById('map-tear-fx')
+  mapTearFx: document.getElementById('map-tear-fx'),
+  wmWpListPanel: document.getElementById('wm-wp-list-panel'),
+  wmWpList: document.getElementById('wm-wp-list'),
+  wmWpDialog: document.getElementById('wm-wp-dialog'),
+  wmWpName: document.getElementById('wm-wp-name'),
+  wmWpIcons: document.getElementById('wm-wp-icons'),
+  wmWpColors: document.getElementById('wm-wp-colors'),
+  wmWpCoordsPreview: document.getElementById('wm-wp-coords-preview')
 };
 
 export const state = {
@@ -166,6 +182,7 @@ export const state = {
   chestPicked: null,
   activeCorpse: null,
   activeFurnace: null,
+  activeSmelter: null,
   activePurifier: null,
   activeChest: null,
   bestiaryOpen: false,
@@ -221,12 +238,14 @@ export const state = {
   autosaveTimer: 0,
   minimapTimer: 0,
   furnaceUiTimer: 0,
+  smelterUiTimer: 0,
   purifierUiTimer: 0,
   canteenUiTimer: 0,
   critAlertTimer: 0,
   lowOxyAlertTimer: 0,
   deathLockTimer: 0,
   furnaceFeedbackTimer: 0,
+  smelterFeedbackTimer: 0,
   purifierFeedbackTimer: 0,
   zombieFlowField: null,
   activeRoofKeys: new Set(),
@@ -326,11 +345,12 @@ export function showTooltip(itemId, x, y, slotData = null) {
 export function hideTooltip() { dom.tooltipEl.classList.add('hidden'); }
 
 export function closeAllModals() {
-  state.invOpen = false; state.activeCorpse = null; state.activeFurnace = null; state.activePurifier = null; state.activeChest = null; state.bestiaryOpen = false; state.activeMap = null;
+  state.invOpen = false; state.activeCorpse = null; state.activeFurnace = null; state.activeSmelter = null; state.activePurifier = null; state.activeChest = null; state.bestiaryOpen = false; state.activeMap = null;
   state.pickedSlotIndex = null; state.chestPicked = null;
   hideTooltip();
   dom.invOverlay.classList.add('hidden');
   dom.furnaceOverlay.classList.add('hidden');
+  if (dom.smelterOverlay) dom.smelterOverlay.classList.add('hidden');
   dom.purifierOverlay.classList.add('hidden');
   dom.chestOverlay.classList.add('hidden');
   dom.corpseOverlay.classList.add('hidden');

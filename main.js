@@ -5,7 +5,7 @@ import {
   hasWallBetween, getConnectedRoofKeys, checkEnclosedIndoors, computeZombieFlowField,
   getFlowDirection, computePathToPoint, findSiegeTarget, findNearestZombieForRaid, spawnMobAroundPlayer
 } from './world.js';
-import { drawHudIcon, drawDayNightClock, drawLogoEmblem } from './sprites.js';
+import { drawHudIcon, drawDayNightClock, drawLogoEmblem, drawWaypointIcon } from './sprites.js';
 import { playSfx, isSoundEnabled, setSoundEnabled } from './audio.js';
 import { renderGame, renderMinimap, renderTreasureMap, renderWorldMap } from './render.js';
 import {
@@ -31,7 +31,7 @@ import { sortBackpack, applyPlayerDamage, updateArmorHud, getArmorDefense } from
 import { refreshInventoryUI, closeInventory, toggleSmartInventory } from './crafting.js';
 import { updateTutorialUI, updateDynamicKeyLabels } from './tutorial.js';
 import {
-  closeFurnaceModal, tickAllFurnaces, closePurifierModal, tickAllPurifiers, tickPurifyingCanteens,
+  closeFurnaceModal, tickAllFurnaces, closeSmelterModal, tickAllSmelters, closePurifierModal, tickAllPurifiers, tickPurifyingCanteens,
   sortChest, depositDuplicatesToChest, closeChestModal, closeCorpseModal, takeAllFromCorpse
 } from './stations.js';
 import { alertHerd, handleAnimalDeath, handleMobDeath, moveMobSmart, moveAnimalFlee } from './ai.js';
@@ -44,6 +44,10 @@ import { pollGamepad, bindInputEvents } from './input.js';
 function resize() {
   dom.canvas.width = window.innerWidth;
   dom.canvas.height = window.innerHeight;
+  if (dom.worldmapCanvas && state.worldMapOpen) {
+    dom.worldmapCanvas.width = window.innerWidth;
+    dom.worldmapCanvas.height = window.innerHeight;
+  }
 }
 window.addEventListener('resize', resize);
 resize();
@@ -55,7 +59,7 @@ document.querySelectorAll('.vital-icon').forEach(el => {
 function togglePause() {
   if (state.mode !== 'playing' || state.isDead) return;
   if (!dom.controlsModal.classList.contains('hidden')) { closeControlsModal(); return; }
-  if (state.invOpen || state.activeFurnace || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen || state.activeMap || state.worldMapOpen) { closeAllModals(); refreshInventoryUI(); return; }
+  if (state.invOpen || state.activeFurnace || state.activeSmelter || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen || state.activeMap || state.worldMapOpen) { closeAllModals(); refreshInventoryUI(); return; }
   state.paused = !state.paused;
   mouse.down = false; hideTooltip();
   if (state.paused) {
@@ -93,7 +97,7 @@ if (IS_MOBILE_UA) state.inputMode = 'touch';
 function updateMobileControlsVisibility() {
   if (!dom.mobileControls) return;
   const enabled = state.mobileControlsMode === 'on' || (state.mobileControlsMode === 'auto' && state.inputMode === 'touch');
-  const uiBusy = state.mode !== 'playing' || state.paused || state.isDead || state.invOpen || Boolean(state.activeFurnace) || Boolean(state.activePurifier) || Boolean(state.activeChest) || Boolean(state.activeCorpse) || state.bestiaryOpen;
+  const uiBusy = state.mode !== 'playing' || state.paused || state.isDead || state.invOpen || Boolean(state.activeFurnace) || Boolean(state.activeSmelter) || Boolean(state.activePurifier) || Boolean(state.activeChest) || Boolean(state.activeCorpse) || state.bestiaryOpen;
   dom.mobileControls.classList.toggle('hidden', !enabled || uiBusy);
 }
 
@@ -116,6 +120,7 @@ function update(dt, now) {
 
   ensureChunksAround(state.world, state.player.x, state.player.y, 2);
   tickAllFurnaces(dt);
+  tickAllSmelters(dt);
   tickAllPurifiers(dt);
   tickPurifyingCanteens(dt);
 
@@ -149,7 +154,7 @@ function update(dt, now) {
   updateTutorialUI(false);
   updateMobileControlsVisibility();
 
-  const uiBusy = state.invOpen || Boolean(state.activeFurnace) || Boolean(state.activePurifier) || Boolean(state.activeChest) || Boolean(state.activeCorpse) || state.bestiaryOpen || state.worldMapOpen;
+  const uiBusy = state.invOpen || Boolean(state.activeFurnace) || Boolean(state.activeSmelter) || Boolean(state.activePurifier) || Boolean(state.activeChest) || Boolean(state.activeCorpse) || state.bestiaryOpen || state.worldMapOpen;
 
   if (!uiBusy) {
     let dx = state.gpMoveX + state.touchMoveX, dy = state.gpMoveY + state.touchMoveY;
@@ -392,6 +397,7 @@ function update(dt, now) {
       else if (near && near.kind === 'chest') { dom.contextPrompt.textContent = `${kInt} : Ouvrir le Coffre`; dom.contextPrompt.classList.remove('hidden'); }
       else if (near && near.kind === 'bestiary') { dom.contextPrompt.textContent = `${kInt} : Ouvrir le Bestiaire`; dom.contextPrompt.classList.remove('hidden'); }
       else if (near && near.kind === 'furnace') { dom.contextPrompt.textContent = `${kInt} : Ouvrir le Four`; dom.contextPrompt.classList.remove('hidden'); }
+      else if (near && near.kind === 'smelter') { dom.contextPrompt.textContent = `${kInt} : Ouvrir le Fourneau`; dom.contextPrompt.classList.remove('hidden'); }
       else if (near && near.kind === 'water_purifier') { dom.contextPrompt.textContent = `${kInt} : Ouvrir le Purificateur d Eau`; dom.contextPrompt.classList.remove('hidden'); }
       else if (near && near.kind === 'combiner') { dom.contextPrompt.textContent = `${kInt} : Ouvrir le Combineur`; dom.contextPrompt.classList.remove('hidden'); }
       else if (near && near.kind === 'door') { dom.contextPrompt.textContent = near.ref.open ? `${kInt} : Fermer la porte` : `${kInt} : Ouvrir la porte`; dom.contextPrompt.classList.remove('hidden'); }
@@ -998,6 +1004,7 @@ if (dom.settingMobileBtn) {
 }
 
 document.getElementById('furnace-close').onclick = closeFurnaceModal;
+document.getElementById('smelter-close').onclick = closeSmelterModal;
 document.getElementById('purifier-close').onclick = closePurifierModal;
 document.getElementById('chest-sort-btn').onclick = sortChest;
 document.getElementById('chest-deposit-btn').onclick = depositDuplicatesToChest;
@@ -1038,7 +1045,136 @@ if (dom.worldmapCanvas) {
     state.worldMapState.centerGy -= dy / state.worldMapState.zoom;
   });
   window.addEventListener('mouseup', () => { state.worldMapState.dragging = false; });
+  dom.worldmapCanvas.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    if (!state.worldMapOpen) return;
+    const rect = dom.worldmapCanvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    const gx = Math.floor(state.worldMapState.centerGx + (sx - dom.worldmapCanvas.width / 2) / state.worldMapState.zoom);
+    const gy = Math.floor(state.worldMapState.centerGy + (sy - dom.worldmapCanvas.height / 2) / state.worldMapState.zoom);
+    openWaypointDialog(gx, gy);
+  });
 }
+
+// ==================== SYSTEME DE MARQUEURS PERSONNALISES (CARTE PLEIN ECRAN) ====================
+const WP_ICONS = ['star', 'home', 'skull', 'sword', 'chest', 'tree', 'pick', 'flag'];
+const WP_COLORS = ['#ffd166', '#ff5e57', '#5ee886', '#56ccf2', '#ff9f43', '#c56cf0', '#ffffff'];
+let wpDraft = { gx: 0, gy: 0, icon: 'star', color: '#ffd166' };
+
+function renderWaypointList() {
+  if (!dom.wmWpList || !state.world) return;
+  const list = state.world.waypoints || [];
+  dom.wmWpList.innerHTML = '';
+  if (list.length === 0) {
+    dom.wmWpList.innerHTML = '<div style="font-size:11px;color:#8fa3b8;text-align:center;padding:12px;">Aucun marqueur.<br>Clic Droit sur la carte ou "+ Marqueur ici".</div>';
+    return;
+  }
+  for (let i = 0; i < list.length; i++) {
+    const wp = list[i];
+    const row = document.createElement('div');
+    row.className = 'wm-wp-item';
+    const cv = document.createElement('canvas');
+    cv.width = 22; cv.height = 22;
+    const c2 = cv.getContext('2d');
+    c2.translate(11, 11);
+    drawWaypointIcon(c2, wp.icon || 'star', 18, wp.color || '#ffd166');
+    row.appendChild(cv);
+
+    const info = document.createElement('div');
+    info.className = 'wm-wp-item-info';
+    info.innerHTML = `<div class="wm-wp-item-name">${wp.name || 'Marqueur'}</div><div class="wm-wp-item-pos">X: ${wp.gx}  Y: ${wp.gy}</div>`;
+    info.onclick = () => {
+      state.worldMapState.centerGx = wp.gx;
+      state.worldMapState.centerGy = wp.gy;
+    };
+    row.appendChild(info);
+
+    const del = document.createElement('button');
+    del.className = 'wm-wp-del';
+    del.textContent = 'X';
+    del.onclick = e => {
+      e.stopPropagation();
+      state.world.waypoints.splice(i, 1);
+      playSfx('place');
+      renderWaypointList();
+      saveCurrentSurvival();
+    };
+    row.appendChild(del);
+    dom.wmWpList.appendChild(row);
+  }
+}
+
+function openWaypointDialog(gx, gy) {
+  wpDraft = { gx, gy, icon: 'star', color: '#ffd166' };
+  if (dom.wmWpName) dom.wmWpName.value = '';
+  if (dom.wmWpCoordsPreview) dom.wmWpCoordsPreview.textContent = `Position : X ${gx}, Y ${gy}`;
+
+  if (dom.wmWpIcons) {
+    dom.wmWpIcons.innerHTML = '';
+    for (const ic of WP_ICONS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wm-icon-btn' + (ic === wpDraft.icon ? ' active' : '');
+      const cv = document.createElement('canvas');
+      cv.width = 22; cv.height = 22;
+      const c2 = cv.getContext('2d');
+      c2.translate(11, 11);
+      drawWaypointIcon(c2, ic, 18, '#ffd166');
+      btn.appendChild(cv);
+      btn.onclick = () => {
+        wpDraft.icon = ic;
+        dom.wmWpIcons.querySelectorAll('.wm-icon-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      };
+      dom.wmWpIcons.appendChild(btn);
+    }
+  }
+
+  if (dom.wmWpColors) {
+    dom.wmWpColors.innerHTML = '';
+    for (const col of WP_COLORS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wm-color-btn' + (col === wpDraft.color ? ' active' : '');
+      btn.style.background = col;
+      btn.onclick = () => {
+        wpDraft.color = col;
+        dom.wmWpColors.querySelectorAll('.wm-color-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      };
+      dom.wmWpColors.appendChild(btn);
+    }
+  }
+
+  if (dom.wmWpDialog) dom.wmWpDialog.classList.remove('hidden');
+  if (dom.wmWpName) dom.wmWpName.focus();
+}
+
+document.getElementById('worldmap-add-wp').onclick = () => {
+  if (!state.player) return;
+  openWaypointDialog(Math.floor(state.player.x / TILE_SIZE), Math.floor(state.player.y / TILE_SIZE));
+};
+document.getElementById('worldmap-toggle-list').onclick = () => {
+  if (!dom.wmWpListPanel) return;
+  dom.wmWpListPanel.classList.toggle('hidden');
+  if (!dom.wmWpListPanel.classList.contains('hidden')) renderWaypointList();
+};
+document.getElementById('wm-wp-list-close').onclick = () => dom.wmWpListPanel?.classList.add('hidden');
+document.getElementById('wm-wp-cancel').onclick = () => dom.wmWpDialog?.classList.add('hidden');
+document.getElementById('wm-wp-save').onclick = () => {
+  if (!state.world) return;
+  if (!Array.isArray(state.world.waypoints)) state.world.waypoints = [];
+  const name = (dom.wmWpName?.value || '').trim() || 'Marqueur';
+  state.world.waypoints.push({
+    id: 'wp_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+    name, gx: wpDraft.gx, gy: wpDraft.gy, icon: wpDraft.icon, color: wpDraft.color
+  });
+  playSfx('craft');
+  dom.wmWpDialog?.classList.add('hidden');
+  renderWaypointList();
+  saveCurrentSurvival();
+};
 document.getElementById('corpse-take-all').onclick = takeAllFromCorpse;
 
 document.getElementById('pause-toggle').onclick = togglePause;

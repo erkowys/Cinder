@@ -1,11 +1,11 @@
-export const GAME_VERSION = '0.12.4';
+export const GAME_VERSION = '0.12.5';
 export const TILE_SIZE = 48;
 export const CHUNK_SIZE = 16;
 
 export const PLAYER_STRUCTURES = new Set([
-  'workbench', 'combiner', 'furnace', 'water_purifier', 'chest', 'bestiary', 'bed', 'campfire', 'bone_torch',
-  'wood_wall', 'wood_door',
-  'stone_wall', 'stone_door'
+  'workbench', 'combiner', 'furnace', 'smelter', 'water_purifier', 'chest', 'bestiary', 'bed', 'campfire', 'bone_torch',
+  'wood_wall', 'wood_door', 'wood_glass_wall',
+  'stone_wall', 'stone_door', 'stone_glass_wall'
 ]);
 
 export const ITEMS = {
@@ -13,7 +13,9 @@ export const ITEMS = {
   wood: { id: 'wood', name: 'Bois', type: 'resource', sortGroup: 4, maxStack: 64, color: '#8b5a2b', info: 'Materiau de base et combustible (1 cuisson au Four).' },
   birch_wood: { id: 'birch_wood', name: 'Bois Bouleau', type: 'resource', sortGroup: 4, maxStack: 64, color: '#e8e2d5', info: 'Bois blanc de la Foret de Bouleaux. Renforce les outils en pierre au Combineur (durabilite x2).' },
   stone: { id: 'stone', name: 'Pierre', type: 'resource', sortGroup: 4, maxStack: 64, color: '#7f8c8d', info: 'Permet de forger des outils, le Four et des fortifications.' },
-  coal: { id: 'coal', name: 'Charbon', type: 'resource', sortGroup: 4, maxStack: 64, color: '#2b2d30', info: 'Combustible puissant : 1 Charbon cuit 2 viandes au Four.' },
+  coal: { id: 'coal', name: 'Charbon', type: 'resource', sortGroup: 4, maxStack: 64, color: '#2b2d30', info: 'Combustible puissant : 1 Charbon cuit 2 viandes au Four ou fond 2 materiaux au Fourneau.' },
+  sand: { id: 'sand', name: 'Sable', type: 'resource', sortGroup: 4, maxStack: 64, color: '#e3cc98', info: 'Recolte sur les Tas de Sable des plages a la Pelle. A fondre au Fourneau pour obtenir du Verre.' },
+  glass: { id: 'glass', name: 'Verre', type: 'resource', sortGroup: 4, maxStack: 64, color: '#9be8ff', info: 'Obtenu en fondant du Sable dans un Fourneau. Permet de fabriquer des Murs Vitres.' },
   flint: { id: 'flint', name: 'Silex', type: 'resource', sortGroup: 4, maxStack: 64, color: '#485460', info: 'Pierre tranchante (30% sur les rochers).' },
   bone: { id: 'bone', name: 'Os', type: 'resource', sortGroup: 4, maxStack: 64, color: '#e8e0d0', info: 'Recolte sur les squelettes. Sert pour le Gourdin et le Combineur.' },
   wool: { id: 'wool', name: 'Laine', type: 'resource', sortGroup: 4, maxStack: 64, color: '#efeae1', info: 'Recoltee sur les moutons (50%). Requise pour fabriquer un Lit.' },
@@ -83,6 +85,7 @@ export const ITEMS = {
   workbench: { id: 'workbench', name: 'Etabli', type: 'placeable', layer: 'object', placeType: 'workbench', sortGroup: 3, maxStack: 8, color: '#9e6838', info: 'Ouvrez votre inventaire (Tab / I) a cote pour acceder aux recettes.' },
   combiner: { id: 'combiner', name: 'Combineur', type: 'placeable', layer: 'object', placeType: 'combiner', sortGroup: 3, maxStack: 4, color: '#6b5b95', info: 'Fusionne un outil/objet avec des materiaux (E a cote).' },
   furnace: { id: 'furnace', name: 'Four', type: 'placeable', layer: 'object', placeType: 'furnace', sortGroup: 3, maxStack: 4, color: '#5c646b', info: 'Cuit vos viandes en temps reel (E a cote).' },
+  smelter: { id: 'smelter', name: 'Fourneau', type: 'placeable', layer: 'object', placeType: 'smelter', sortGroup: 3, maxStack: 4, color: '#7a4b32', info: 'Fourneau de fusion (hors nourriture) : fond le Sable en Verre et autres materiaux (E a cote).' },
   water_purifier: { id: 'water_purifier', name: 'Purificateur d Eau', type: 'placeable', layer: 'object', placeType: 'water_purifier', sortGroup: 3, maxStack: 4, color: '#3c7a99', info: 'Transforme rapidement vos gourdes d eau salee en eau douce (E a cote).' },
   chest: { id: 'chest', name: 'Coffre', type: 'placeable', layer: 'object', placeType: 'chest', sortGroup: 3, maxStack: 8, color: '#8f5a2b', info: 'Stocke jusqu a 18 piles d objets (ouvrir avec E).' },
   bestiary: { id: 'bestiary', name: 'Bestiaire', type: 'placeable', layer: 'object', placeType: 'bestiary', sortGroup: 3, maxStack: 4, color: '#8c3b2b', info: 'Codex de survie (ouvrir avec E) : creatures, objets, succes et notifications.' },
@@ -92,10 +95,12 @@ export const ITEMS = {
 
   // Constructions - Bois & Pierre
   wood_wall: { id: 'wood_wall', name: 'Mur Bois', type: 'placeable', layer: 'object', placeType: 'wood_wall', sortGroup: 3, maxStack: 64, hp: 110, color: '#6e4720', info: 'Resistance : 110 PV. Demonter avec X.' },
+  wood_glass_wall: { id: 'wood_glass_wall', name: 'Mur Vitre Bois', type: 'placeable', layer: 'object', placeType: 'wood_glass_wall', sortGroup: 3, maxStack: 64, hp: 95, color: '#75a8bf', info: 'Mur en bois avec fenetre (95 PV). Approchez-vous a l interieur pour voir dehors meme la nuit.' },
   wood_door: { id: 'wood_door', name: 'Porte Bois', type: 'placeable', layer: 'object', placeType: 'wood_door', sortGroup: 3, maxStack: 16, hp: 95, color: '#8a582b', info: 'Resistance : 95 PV. Ouvrir/fermer avec E.' },
   wood_floor: { id: 'wood_floor', name: 'Sol Bois', type: 'placeable', layer: 'floor', placeType: 'wood_floor', sortGroup: 3, maxStack: 64, hp: 100, color: '#996a3d', info: 'Plancher (100 PV).' },
   wood_roof: { id: 'wood_roof', name: 'Toit Bois', type: 'placeable', layer: 'roof', placeType: 'wood_roof', sortGroup: 3, maxStack: 64, hp: 100, color: '#7a4224', info: 'Toiture (100 PV). S efface quand vous entrez.' },
   stone_wall: { id: 'stone_wall', name: 'Mur Pierre', type: 'placeable', layer: 'object', placeType: 'stone_wall', sortGroup: 3, maxStack: 64, hp: 330, color: '#737d85', info: 'Fortification solide (330 PV).' },
+  stone_glass_wall: { id: 'stone_glass_wall', name: 'Mur Vitre Pierre', type: 'placeable', layer: 'object', placeType: 'stone_glass_wall', sortGroup: 3, maxStack: 64, hp: 280, color: '#8ab8cf', info: 'Mur en pierre avec fenetre (280 PV). Approchez-vous a l interieur pour voir dehors meme la nuit.' },
   stone_door: { id: 'stone_door', name: 'Porte Pierre', type: 'placeable', layer: 'object', placeType: 'stone_door', sortGroup: 3, maxStack: 16, hp: 285, color: '#636d75', info: 'Porte blindee (285 PV). Ouvrir/fermer avec E.' },
   stone_floor: { id: 'stone_floor', name: 'Sol Pierre', type: 'placeable', layer: 'floor', placeType: 'stone_floor', sortGroup: 3, maxStack: 64, hp: 300, color: '#6b747c', info: 'Dallage renforce (300 PV).' },
   stone_roof: { id: 'stone_roof', name: 'Toit Pierre', type: 'placeable', layer: 'roof', placeType: 'stone_roof', sortGroup: 3, maxStack: 64, hp: 300, color: '#576068', info: 'Toit renforce (300 PV).' }
@@ -130,6 +135,7 @@ export const RECIPES = [
   { output: 'chest', amount: 1, station: 'workbench', category: 'build', cost: { wood: 6, stone: 2 }, desc: 'Coffre (E a cote) : 18 emplacements de stockage' },
   { output: 'bestiary', amount: 1, station: 'workbench', category: 'build', cost: { wood: 6, leather: 2, bone: 1 }, desc: 'Bestiaire (E a cote) : recense toutes vos decouvertes et vos 20 succes' },
   { output: 'furnace', amount: 1, station: 'workbench', category: 'build', cost: { stone: 16, wood: 6, flint: 2 }, desc: 'Four (E a cote) : cuit vos viandes en temps reel' },
+  { output: 'smelter', amount: 1, station: 'workbench', category: 'build', cost: { stone: 14, wood: 4, coal: 4, sand: 4 }, desc: 'Fourneau (E a cote) : fond le Sable en Verre et autres materiaux (hors bouffe)' },
   { output: 'water_purifier', amount: 1, station: 'workbench', category: 'build', cost: { stone: 8, wood: 4, coal: 2 }, desc: 'Purificateur d Eau (E a cote) : dessale vos gourdes en 2.5s' },
   { output: 'combiner', amount: 1, station: 'workbench', category: 'build', cost: { wood: 4, stone: 4 }, desc: 'Station de fusion (E a cote) pour ameliorer vos outils et objets' },
   { output: 'bed', amount: 1, station: 'workbench', category: 'survival', cost: { wood: 5, stone: 2, wool: 2 }, desc: 'Definit votre point de respawn (exige 2 Laines de mouton)' },
@@ -139,10 +145,12 @@ export const RECIPES = [
 
   // Etabli - Constructions Bois & Pierre
   { output: 'wood_wall', amount: 1, station: 'workbench', category: 'build', cost: { wood: 2 }, desc: 'Mur en bois (110 PV)' },
+  { output: 'wood_glass_wall', amount: 1, station: 'workbench', category: 'build', cost: { wood: 2, glass: 2 }, desc: 'Mur en bois avec fenetre (95 PV) : permet de voir dehors depuis votre maison' },
   { output: 'wood_door', amount: 1, station: 'workbench', category: 'build', cost: { wood: 3 }, desc: 'Porte en bois (95 PV) - E pour ouvrir/fermer' },
   { output: 'wood_floor', amount: 2, station: 'workbench', category: 'build', cost: { wood: 1 }, desc: 'Plancher en bois (100 PV)' },
   { output: 'wood_roof', amount: 2, station: 'workbench', category: 'build', cost: { wood: 1 }, desc: 'Toit en bois (100 PV) - s efface en entrant' },
   { output: 'stone_wall', amount: 1, station: 'workbench', category: 'build', cost: { stone: 3 }, desc: 'Mur en pierre ultra resistant (330 PV)' },
+  { output: 'stone_glass_wall', amount: 1, station: 'workbench', category: 'build', cost: { stone: 3, glass: 2 }, desc: 'Mur en pierre avec fenetre (280 PV) : permet de voir dehors depuis votre maison' },
   { output: 'stone_door', amount: 1, station: 'workbench', category: 'build', cost: { stone: 3, wood: 1 }, desc: 'Porte en pierre renforcee (285 PV)' },
   { output: 'stone_floor', amount: 2, station: 'workbench', category: 'build', cost: { stone: 2 }, desc: 'Dallage en pierre (300 PV)' },
   { output: 'stone_roof', amount: 2, station: 'workbench', category: 'build', cost: { stone: 2 }, desc: 'Toit en pierre (300 PV)' },
@@ -206,6 +214,18 @@ export const FURNACE_COOK_MAP = {
   mutton_raw: 'mutton_cooked',
   beef_raw: 'beef_cooked',
   pork_raw: 'pork_cooked'
+};
+
+export const SMELT_TIME_PER_ITEM = 4.0;
+
+export const SMELTER_FUEL_VALUES = {
+  wood: SMELT_TIME_PER_ITEM * 1,
+  birch_wood: SMELT_TIME_PER_ITEM * 1,
+  coal: SMELT_TIME_PER_ITEM * 2
+};
+
+export const SMELTER_MAP = {
+  sand: 'glass'
 };
 
 export const CODEX_ENTITIES = [
@@ -301,6 +321,14 @@ export const CODEX_ENTITIES = [
     lore: 'Source principale de Pierre et de Silex tranchant.'
   },
   {
+    id: 'entity_sand_pile',
+    tab: 'nature',
+    name: 'Tas de Sable',
+    sprite: 'entity_sand_pile',
+    stats: '40 PV | Pelle requise | Recolte : +2 Sable',
+    lore: 'Monticule de sable fin sur les plages. Se recolte uniquement avec une Pelle.'
+  },
+  {
     id: 'entity_coal_rock',
     tab: 'nature',
     name: 'Filon de Charbon',
@@ -335,6 +363,12 @@ export const CODEX_BONUS_INFO = {
 
   // Ressources
   wood: 'Le bois est le pilier de toute survie : il sert aux premiers outils, aux constructions, aux fortifications au Marteau (3 Bois) et comme combustible de base dans le Four (1 cuisson).',
+  sand: 'Recolte sur les Tas de Sable des plages avec une Pelle (ou en creusant dans le sable). Fond au Fourneau pour creer du Verre.',
+  glass: 'Cree en fondant du Sable dans un Fourneau. Sert a construire des Murs Vitres en Bois ou en Pierre pour observer l exterieur depuis votre abri.',
+  smelter: 'Fourneau industriel reserve aux materiaux (Sable -> Verre, et futurs minerais). Ne cuit pas la nourriture.',
+  wood_glass_wall: 'Mur en bois perce d une vitre. Approchez-vous a l interieur pour regarder dehors sans ouvrir votre porte.',
+  stone_glass_wall: 'Mur en pierre perce d une vitre blindee (280 PV). Ideal pour surveiller les zombies la nuit depuis votre base.',
+  entity_sand_pile: 'Les Tas de Sable apparaissent uniquement sur les plages (Beach). Seule une Pelle permet de les recolter.',
   birch_wood: 'Recolte sur les Bouleaux dans la Foret de Bouleaux. Au Combineur, 4 Bois de Bouleau doublent la durabilite de n importe quel outil en pierre (300 utilisations).',
   entity_birch_tree: 'Reconnaissable a son tronc blanc strie et son feuillage vert clair, le Bouleau pousse en forets ou vivent de nombreux cochons.',
   entity_big_birch_tree: 'Arbre colossal unique par Birch Biome (320 PV, Hache obligatoire). Il offre 10 Bois de Bouleau d un seul coup.',

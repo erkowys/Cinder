@@ -1,5 +1,6 @@
 import {
   ITEMS, COOK_TIME_PER_ITEM, FURNACE_FUEL_VALUES, FURNACE_COOK_MAP,
+  SMELT_TIME_PER_ITEM, SMELTER_FUEL_VALUES, SMELTER_MAP,
   PURIFY_TIME_PER_ITEM, AUTO_PURIFY_TIME, PURIFIER_FUEL_VALUES, PURIFIER_MAP
 } from './data.js';
 import { playSfx } from './audio.js';
@@ -912,4 +913,226 @@ export function checkCorpseEmpty() {
     if (idx !== -1) state.world.corpses.splice(idx, 1);
     closeCorpseModal(); saveCurrentSurvival();
   } else { renderCorpseUI(); }
+}
+
+// ==================== FOURNEAU DE FUSION (MATERIAUX : SABLE -> VERRE, HORS NOURRITURE) ====================
+export function showSmelterFeedback(msg) {
+  if (!dom.smelterFeedbackEl) return;
+  dom.smelterFeedbackEl.textContent = msg;
+  dom.smelterFeedbackEl.classList.remove('hidden');
+  state.smelterFeedbackTimer = 2.6;
+}
+
+export function openSmelterModal(smelter) {
+  if (state.paused || state.isDead) return;
+  closeAllModals();
+  state.activeSmelter = smelter;
+  mouse.down = false;
+  if (dom.smelterFeedbackEl) dom.smelterFeedbackEl.classList.add('hidden');
+  if (dom.smelterOverlay) dom.smelterOverlay.classList.remove('hidden');
+  renderSmelterUI();
+}
+
+export function closeSmelterModal() {
+  state.activeSmelter = null;
+  hideTooltip();
+  if (dom.smelterOverlay) dom.smelterOverlay.classList.add('hidden');
+  refreshInventoryUI();
+}
+
+export function updateSmelterProgressBars() {
+  const f = state.activeSmelter;
+  if (!f || !dom.smelterFlameFillEl) return;
+  const flamePct = f.burnMax > 0 ? Math.min(100, (f.burnRemaining / f.burnMax) * 100) : 0;
+  const cookPct = Math.min(100, ((f.smeltProgress || 0) / SMELT_TIME_PER_ITEM) * 100);
+  dom.smelterFlameFillEl.style.height = `${flamePct}%`;
+  dom.smelterCookFillEl.style.width = `${cookPct}%`;
+  if (f.burnRemaining > 0) {
+    dom.smelterStatusTxtEl.textContent = `Allume (${Math.ceil(f.burnRemaining)}s)`;
+    dom.smelterStatusTxtEl.style.color = '';
+  } else if (f.input && !f.fuel) {
+    dom.smelterStatusTxtEl.textContent = 'Combustible requis';
+    dom.smelterStatusTxtEl.style.color = '#ffb142';
+  } else {
+    dom.smelterStatusTxtEl.textContent = 'Eteint';
+    dom.smelterStatusTxtEl.style.color = '';
+  }
+}
+
+export function renderSmelterUI() {
+  if (!state.activeSmelter) return;
+  const f = state.activeSmelter;
+
+  renderSlotContent(dom.smelterInputSlotEl, f.input, 38);
+  renderSlotContent(dom.smelterFuelSlotEl, f.fuel, 38);
+  renderSlotContent(dom.smelterOutputSlotEl, f.output, 38);
+  updateSmelterProgressBars();
+
+  dom.smelterInputSlotEl.onclick = () => {
+    if (!f.input) return;
+    const added = addItem(f.input.id, f.input.count);
+    if (added > 0) {
+      f.input.count -= added;
+      if (f.input.count <= 0) { f.input = null; f.smeltProgress = 0; }
+      playSfx('place'); renderSmelterUI(); saveCurrentSurvival();
+    }
+  };
+  dom.smelterFuelSlotEl.onclick = () => {
+    if (!f.fuel) return;
+    const added = addItem(f.fuel.id, f.fuel.count);
+    if (added > 0) {
+      f.fuel.count -= added;
+      if (f.fuel.count <= 0) f.fuel = null;
+      playSfx('place'); renderSmelterUI(); saveCurrentSurvival();
+    }
+  };
+  dom.smelterOutputSlotEl.onclick = () => {
+    if (!f.output) return;
+    const added = addItem(f.output.id, f.output.count);
+    if (added > 0) {
+      f.output.count -= added;
+      if (f.output.count <= 0) f.output = null;
+      playSfx('craft'); renderSmelterUI(); saveCurrentSurvival();
+    }
+  };
+
+  const insertSmeltItem = (data, slotIdx, amount, targetType) => {
+    if (targetType === 'input') {
+      if (!SMELTER_MAP[data.id]) {
+        playSfx('denied');
+        showSmelterFeedback('Le Fourneau fond uniquement des materiaux (Sable, etc.), pas de nourriture.');
+        return;
+      }
+      if (!f.input) {
+        f.input = { id: data.id, count: amount };
+        consumeItem(data.id, amount, slotIdx);
+        playSfx('place'); if (dom.smelterFeedbackEl) dom.smelterFeedbackEl.classList.add('hidden');
+        renderSmelterUI(); saveCurrentSurvival();
+      } else if (f.input.id === data.id) {
+        const maxStack = ITEMS[data.id].maxStack || 64;
+        const take = Math.min(amount, maxStack - f.input.count);
+        if (take > 0) {
+          f.input.count += take; consumeItem(data.id, take, slotIdx);
+          playSfx('place'); renderSmelterUI(); saveCurrentSurvival();
+        } else { playSfx('denied'); showSmelterFeedback("Case 'A fondre' pleine."); }
+      } else {
+        playSfx('denied');
+        showSmelterFeedback(`Case occupee par ${ITEMS[f.input.id]?.name || 'un autre materiau'}.`);
+      }
+    } else {
+      if (!SMELTER_FUEL_VALUES[data.id]) {
+        playSfx('denied'); showSmelterFeedback('Inserez du Bois ou du Charbon comme combustible.'); return;
+      }
+      if (!f.fuel) {
+        f.fuel = { id: data.id, count: amount };
+        consumeItem(data.id, amount, slotIdx);
+        playSfx('fire'); if (dom.smelterFeedbackEl) dom.smelterFeedbackEl.classList.add('hidden');
+        renderSmelterUI(); saveCurrentSurvival();
+      } else if (f.fuel.id === data.id) {
+        const maxStack = ITEMS[data.id].maxStack || 64;
+        const take = Math.min(amount, maxStack - f.fuel.count);
+        if (take > 0) {
+          f.fuel.count += take; consumeItem(data.id, take, slotIdx);
+          playSfx('fire'); renderSmelterUI(); saveCurrentSurvival();
+        } else { playSfx('denied'); showSmelterFeedback('Case Combustible pleine.'); }
+      } else {
+        playSfx('denied'); showSmelterFeedback('Case Combustible occupee par un autre combustible.');
+      }
+    }
+  };
+
+  const wireDrop = (el, tType) => {
+    el.ondragover = e => {
+      if (!state.dragPayload || state.dragPayload.zone !== 'smelterPlayer') return;
+      e.preventDefault(); el.classList.add('drag-over');
+    };
+    el.ondragleave = () => el.classList.remove('drag-over');
+    el.ondrop = e => {
+      e.preventDefault(); el.classList.remove('drag-over');
+      const p = state.dragPayload; state.dragPayload = null;
+      if (!p || p.zone !== 'smelterPlayer') return;
+      const d = state.player.slots[p.index];
+      if (d) insertSmeltItem(d, p.index, d.count, tType);
+    };
+  };
+  wireDrop(dom.smelterInputSlotEl, 'input');
+  wireDrop(dom.smelterFuelSlotEl, 'fuel');
+
+  dom.smelterPlayerGridEl.innerHTML = '';
+  for (let i = 0; i < 24; i++) {
+    const slot = document.createElement('div');
+    slot.className = 'slot';
+    const data = state.player.slots[i];
+    if (data) {
+      renderSlotContent(slot, data, 34);
+      const isSmeltable = Boolean(SMELTER_MAP[data.id]);
+      const isFuel = Boolean(SMELTER_FUEL_VALUES[data.id]);
+      if (!isSmeltable && !isFuel) slot.style.opacity = '0.42';
+      slot.draggable = true;
+      slot.ondragstart = e => {
+        state.dragPayload = { zone: 'smelterPlayer', index: i };
+        slot.classList.add('dragging'); hideTooltip();
+        try { e.dataTransfer.setData('text/plain', `sp:${i}`); e.dataTransfer.effectAllowed = 'move'; } catch {}
+      };
+      slot.ondragend = () => { slot.classList.remove('dragging'); state.dragPayload = null; };
+      slot.onclick = e => {
+        const amt = e.shiftKey ? data.count : 1;
+        if (isSmeltable) insertSmeltItem(data, i, amt, 'input');
+        else if (isFuel) insertSmeltItem(data, i, amt, 'fuel');
+        else { playSfx('denied'); showSmelterFeedback('Le Fourneau ne cuit pas la nourriture : inserez du Sable et du Bois/Charbon.'); }
+      };
+    }
+    dom.smelterPlayerGridEl.appendChild(slot);
+  }
+}
+
+export function tickAllSmelters(dt) {
+  let uiDirty = false;
+  for (const obj of state.world.objects) {
+    if (obj.type !== 'smelter') continue;
+    const outputId = obj.input ? SMELTER_MAP[obj.input.id] : null;
+    const outMax = outputId ? (ITEMS[outputId].maxStack || 64) : 64;
+    const canAcceptOut = outputId && (!obj.output || (obj.output.id === outputId && obj.output.count < outMax));
+
+    if (obj.burnRemaining > 0) {
+      obj.burnRemaining = Math.max(0, obj.burnRemaining - dt);
+      if (Math.random() < dt * 4) addParticles(obj.x + (Math.random() - 0.5) * 10, obj.y - 16, '#ffb142', 1, true);
+    }
+
+    if (obj.burnRemaining <= 0 && canAcceptOut && obj.fuel && SMELTER_FUEL_VALUES[obj.fuel.id]) {
+      const fVal = SMELTER_FUEL_VALUES[obj.fuel.id];
+      obj.burnRemaining = fVal;
+      obj.burnMax = fVal;
+      obj.fuel.count -= 1;
+      if (obj.fuel.count <= 0) obj.fuel = null;
+      if (state.activeSmelter === obj) uiDirty = true;
+    }
+
+    if (obj.burnRemaining > 0 && canAcceptOut) {
+      obj.smeltProgress = (obj.smeltProgress || 0) + dt;
+      if (obj.smeltProgress >= SMELT_TIME_PER_ITEM) {
+        obj.smeltProgress = 0;
+        obj.input.count -= 1;
+        if (obj.input.count <= 0) obj.input = null;
+        if (!obj.output) obj.output = { id: outputId, count: 1 };
+        else obj.output.count += 1;
+        discoverCodexEntry(outputId);
+        if (state.activeSmelter === obj) uiDirty = true;
+      }
+    } else if (!canAcceptOut) {
+      obj.smeltProgress = 0;
+    }
+  }
+
+  if (state.smelterFeedbackTimer > 0) {
+    state.smelterFeedbackTimer -= dt;
+    if (state.smelterFeedbackTimer <= 0 && dom.smelterFeedbackEl) dom.smelterFeedbackEl.classList.add('hidden');
+  }
+  if (state.activeSmelter) {
+    if (uiDirty) renderSmelterUI();
+    else {
+      state.smelterUiTimer -= dt;
+      if (state.smelterUiTimer <= 0) { updateSmelterProgressBars(); state.smelterUiTimer = 0.08; }
+    }
+  }
 }

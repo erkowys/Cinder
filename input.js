@@ -17,7 +17,7 @@ import {
 
 export function isMenuOrModalVisible() {
   if (state.mode !== 'playing' || state.paused || state.isDead) return true;
-  if (state.invOpen || state.activeFurnace || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen || state.worldMapOpen) return true;
+  if (state.invOpen || state.activeFurnace || state.activeSmelter || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen || state.worldMapOpen) return true;
   if (!dom.controlsModal.classList.contains('hidden')) return true;
   return false;
 }
@@ -45,7 +45,7 @@ export function closeTopOverlayFromGamepad() {
     dom.changelogModal.classList.add('hidden');
     return;
   }
-  if (state.invOpen || state.activeFurnace || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen || state.activeMap || state.worldMapOpen) {
+  if (state.invOpen || state.activeFurnace || state.activeSmelter || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen || state.activeMap || state.worldMapOpen) {
     closeAllModals(); refreshInventoryUI(); return;
   }
   if (state.paused) { callbacks.togglePause(); }
@@ -226,6 +226,10 @@ export function bindInputEvents() {
       if (e.code === 'Enter') createAndLaunchNewSurvival();
       return;
     }
+    if (document.activeElement === dom.wmWpName) {
+      if (e.code === 'Escape' && dom.wmWpDialog) dom.wmWpDialog.classList.add('hidden');
+      return;
+    }
 
     state.inputMode = 'keyboard';
     state.touchMoveX = 0; state.touchMoveY = 0; state.touchAttackDown = false;
@@ -297,7 +301,7 @@ export function bindInputEvents() {
   });
 
   dom.canvas.addEventListener('mousedown', e => {
-    if (state.mode !== 'playing' || state.paused || state.isDead || state.invOpen || state.activeFurnace || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen) return;
+    if (state.mode !== 'playing' || state.paused || state.isDead || state.invOpen || state.activeFurnace || state.activeSmelter || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen) return;
     if (e.button === 0) mouse.down = true;
     if (e.button === 2) {
       mouse.rightDown = true;
@@ -315,7 +319,7 @@ export function bindInputEvents() {
   window.addEventListener('blur', () => { mouse.down = false; mouse.rightDown = false; state.lastDragBuildKey = ''; });
 
   dom.canvas.addEventListener('wheel', e => {
-    if (state.mode !== 'playing' || state.paused || state.invOpen || state.activeFurnace || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen) return;
+    if (state.mode !== 'playing' || state.paused || state.invOpen || state.activeFurnace || state.activeSmelter || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen) return;
     state.player.selectedSlot = (state.player.selectedSlot + (e.deltaY > 0 ? 1 : -1) + 6) % 6;
     refreshInventoryUI();
   });

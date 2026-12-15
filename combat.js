@@ -1,6 +1,6 @@
 import { TILE_SIZE, ITEMS, PLAYER_STRUCTURES } from './data.js';
 import {
-  makeObject, createCorpse, getTileAtGrid, isBlocked, isNearWater, markObjectGridDirty,
+  makeObject, createCorpse, generateAncientCorpseLoot, getTileAtGrid, isBlocked, isNearWater, markObjectGridDirty,
   findNearestInteractable, findBedAtPoint, hasWallBetween
 } from './world.js';
 import { playSfx } from './audio.js';
@@ -13,7 +13,7 @@ import { discoverCodexEntry, unlockAchievement, checkShelterAchievement, openBes
 import { saveCurrentSurvival } from './saves.js';
 import { countItem, addItem, consumeItem, damageHeldTool, ensureDurabilityOnSlots } from './inventory.js';
 import { openInventory, refreshInventoryUI } from './crafting.js';
-import { openFurnaceModal, openPurifierModal, openChestModal, openCorpseModal } from './stations.js';
+import { openFurnaceModal, openSmelterModal, openPurifierModal, openChestModal, openCorpseModal } from './stations.js';
 import { alertHerd, handleAnimalDeath, handleMobDeath } from './ai.js';
 
 export function getRepairCostsForStructure(type, fortified) {
@@ -196,7 +196,7 @@ export function hideCostPrompt() {
 }
 
 export function performAttack() {
-  if (state.isDead || state.paused || state.invOpen || state.activeFurnace || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen || state.player.attackCooldown > 0) return;
+  if (state.isDead || state.paused || state.invOpen || state.activeFurnace || state.activeSmelter || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen || state.player.attackCooldown > 0) return;
 
   const held = state.player.heldItemId ? ITEMS[state.player.heldItemId] : null;
   const cd = (held && held.cooldown) ? held.cooldown : 0.28;
@@ -226,7 +226,8 @@ export function performAttack() {
 
   if (held && held.toolType === 'shovel') {
     const wm = screenToWorld(mouse.x, mouse.y);
-    if (tryShovelDig(wm.x, wm.y, held)) {
+    const hasSandPileAtMouse = state.world.objects.some(o => o.type === 'sand_pile' && Math.hypot(o.x - wm.x, o.y - wm.y) < 34);
+    if (!hasSandPileAtMouse && tryShovelDig(wm.x, wm.y, held)) {
       state.player.attackCooldown = cd;
       state.player.swingTimer = Math.min(0.18, cd * 0.85);
       return;
@@ -347,12 +348,17 @@ export function performAttack() {
         obj.shakeTimer = 0.12; playSfx('denied'); addParticles(obj.x, obj.y, '#5e391c', 3);
         addFloatingText(obj.x, obj.y - 26, 'Hache requise', '#ff7675'); return;
       }
+      if (obj.type === 'sand_pile' && (!held || held.toolType !== 'shovel')) {
+        obj.shakeTimer = 0.12; playSfx('denied'); addParticles(obj.x, obj.y, '#e3cc98', 4);
+        addFloatingText(obj.x, obj.y - 22, 'Pelle requise', '#ff7675'); return;
+      }
 
       let dmg = 10;
       if (held && held.type === 'tool') {
         if (held.toolType === 'dagger' && obj.type === 'bush') dmg = held.bushPower || 25;
         else if (held.toolType === 'axe' && (obj.type === 'tree' || obj.type === 'birch_tree' || obj.type === 'big_tree' || obj.type === 'apple_big_tree' || obj.type === 'big_birch_tree' || obj.naturalStructure)) dmg = held.power;
         else if (held.toolType === 'pick' && (obj.type === 'rock' || obj.type === 'coal_rock')) dmg = held.power;
+        else if (held.toolType === 'shovel' && obj.type === 'sand_pile') dmg = held.power;
         else dmg = 12;
       }
 
@@ -424,7 +430,7 @@ export function getBuildPreview() {
 }
 
 export function dismantleUnderMouse() {
-  if (state.isDead || state.paused || state.invOpen || state.activeFurnace || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen) return;
+  if (state.isDead || state.paused || state.invOpen || state.activeFurnace || state.activeSmelter || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen) return;
   const wm = screenToWorld(mouse.x, mouse.y);
   if (Math.hypot(wm.x - state.player.x, wm.y - state.player.y) > 155) {
     addFloatingText(state.player.x, state.player.y - 24, 'Trop loin', '#ff7675', true); return;
@@ -524,7 +530,7 @@ export function tryFillHeldCanteen(item) {
 }
 
 export function useSelectedItem(allowBedClick = false) {
-  if (state.isDead || state.paused || state.mode !== 'playing' || state.invOpen || state.activeFurnace || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen) return;
+  if (state.isDead || state.paused || state.mode !== 'playing' || state.invOpen || state.activeFurnace || state.activeSmelter || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen) return;
 
   const itemId = state.player.heldItemId;
   const item = itemId ? ITEMS[itemId] : null;
@@ -664,13 +670,14 @@ export function useSelectedItem(allowBedClick = false) {
 
 export function handleInteractKey() {
   if (state.isDead || state.paused || state.mode !== 'playing') return;
-  if (state.invOpen || state.activeFurnace || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen) { closeAllModals(); refreshInventoryUI(); return; }
+  if (state.invOpen || state.activeFurnace || state.activeSmelter || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen) { closeAllModals(); refreshInventoryUI(); return; }
 
   const near = findNearestInteractable(state.world, state.player.x, state.player.y, 74);
   if (near) {
     if (near.kind === 'corpse') { openCorpseModal(near.ref); return; }
     if (near.kind === 'combiner') { openInventory('combiner'); return; }
     if (near.kind === 'furnace') { openFurnaceModal(near.ref); return; }
+    if (near.kind === 'smelter') { openSmelterModal(near.ref); return; }
     if (near.kind === 'water_purifier') { openPurifierModal(near.ref); return; }
     if (near.kind === 'chest') { openChestModal(near.ref); return; }
     if (near.kind === 'bestiary') { openBestiaryModal(); return; }
@@ -734,7 +741,7 @@ export function handleInteractKey() {
 }
 
 export function quickEat() {
-  if (state.isDead || state.paused || state.mode !== 'playing' || state.invOpen || state.activeFurnace || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen) return;
+  if (state.isDead || state.paused || state.mode !== 'playing' || state.invOpen || state.activeFurnace || state.activeSmelter || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen) return;
   if (state.player.hunger >= state.player.maxHunger && state.player.hp >= state.player.maxHp) {
     addFloatingText(state.player.x, state.player.y - 24, 'Deja rassasie', '#cbb9a8', true);
     return;
@@ -772,7 +779,7 @@ export function quickEat() {
 }
 
 export function quickDrink() {
-  if (state.isDead || state.paused || state.mode !== 'playing' || state.invOpen || state.activeFurnace || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen) return;
+  if (state.isDead || state.paused || state.mode !== 'playing' || state.invOpen || state.activeFurnace || state.activeSmelter || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen) return;
   if (state.player.thirst >= state.player.maxThirst) {
     addFloatingText(state.player.x, state.player.y - 24, 'Soif deja pleine', '#74c0fc', true);
     return;
@@ -858,7 +865,7 @@ export function findNearestLockTarget() {
 }
 
 export function toggleLockOn() {
-  if (state.isDead || state.paused || state.mode !== 'playing' || state.invOpen || state.activeFurnace || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen) return;
+  if (state.isDead || state.paused || state.mode !== 'playing' || state.invOpen || state.activeFurnace || state.activeSmelter || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen) return;
   if (state.lockedTarget) {
     state.lockedTarget = null;
     playSfx('place');
@@ -946,40 +953,51 @@ function tryShovelDig(wx, wy, shovelItem) {
   let hole = state.world.holes[key];
   if (hole && hole.open) return false;
 
+  const isSandTile = t === 1;
   const requiredHits = shovelItem.digHits || 4;
   if (!hole || hole.filled) {
     const buriedItem = hole?.item || null;
     const vr = Math.random();
     const variant = vr < 0.34 ? 'deep' : (vr < 0.67 ? 'stony' : 'normal');
-    hole = { gx, gy, hits: 0, maxHits: requiredHits, open: false, filled: false, variant, item: buriedItem };
+    hole = { gx, gy, hits: 0, maxHits: requiredHits, open: false, filled: false, variant, soil: isSandTile ? 'sand' : 'dirt', item: buriedItem };
     state.world.holes[key] = hole;
   }
   hole.maxHits = Math.min(hole.maxHits || requiredHits, requiredHits);
   hole.hits += 1;
   damageHeldTool(1);
   playSfx('dig');
-  addParticles(cx, cy, '#6e4a26', 8);
+  addParticles(cx, cy, isSandTile ? '#e3cc98' : '#6e4a26', 8);
 
   if (hole.hits >= hole.maxHits) {
     hole.open = true;
     hole.filled = false;
     state.screenShake = Math.max(state.screenShake, 0.22);
 
-    if (Array.isArray(state.world.treasures)) {
-      const tr = state.world.treasures.find(trItem => !trItem.found && Math.abs(trItem.gx - gx) <= 2 && Math.abs(trItem.gy - gy) <= 2);
-      if (tr) {
-        tr.found = true;
-        delete state.world.holes[key];
-        spawnTreasureChestAt(gx, gy, tr.id);
-        for (const s of state.player.slots) {
-          if (s && s.id === 'treasure_map' && s.treasureId === tr.id) s.found = true;
+    let matchedTreasure = Array.isArray(state.world.treasures)
+      ? state.world.treasures.find(trItem => !trItem.found && Math.abs(trItem.gx - gx) <= 2 && Math.abs(trItem.gy - gy) <= 2)
+      : null;
+    let matchedMapSlot = null;
+    if (!matchedTreasure) {
+      matchedMapSlot = state.player.slots.find(
+        s => s && s.id === 'treasure_map' && !s.found && typeof s.tx === 'number' && Math.abs(s.tx - gx) <= 2 && Math.abs(s.ty - gy) <= 2
+      );
+    }
+    if (matchedTreasure || matchedMapSlot) {
+      const tId = matchedTreasure ? matchedTreasure.id : (matchedMapSlot.treasureId || null);
+      if (matchedTreasure) matchedTreasure.found = true;
+      if (matchedMapSlot) matchedMapSlot.found = true;
+      delete state.world.holes[key];
+      spawnTreasureChestAt(gx, gy, tId);
+      for (const s of state.player.slots) {
+        if (s && s.id === 'treasure_map' && ((tId && s.treasureId === tId) || (Math.abs((s.tx ?? 99999) - gx) <= 2 && Math.abs((s.ty ?? 99999) - gy) <= 2))) {
+          s.found = true;
         }
-        playSfx('treasure');
-        addParticles(cx, cy, '#ffd166', 18, true);
-        addFloatingText(cx, cy - 28, 'TRESOR DETERRE !', '#ffd166');
-        saveCurrentSurvival();
-        return true;
       }
+      playSfx('treasure');
+      addParticles(cx, cy, '#ffd166', 18, true);
+      addFloatingText(cx, cy - 28, 'TRESOR DETERRE !', '#ffd166');
+      saveCurrentSurvival();
+      return true;
     }
 
     if (hole.item) {
@@ -990,27 +1008,28 @@ function tryShovelDig(wx, wy, shovelItem) {
 
     const roll = Math.random();
     if (roll < 0.04) {
-      const ancientLoot = [
-        { id: 'wood_sword', count: 1, durability: 26 },
-        { id: 'wood_pick', count: 1, durability: 22 },
-        { id: 'leather_helmet', count: 1, durability: 55 },
-        { id: 'berry', count: 4 },
-        { id: 'stone', count: 3 },
-        { id: 'flint', count: 1 }
-      ];
-      state.world.corpses.push(createCorpse(cx, cy, ancientLoot, true));
+      state.world.corpses.push(createCorpse(cx, cy, generateAncientCorpseLoot(), true));
       playSfx('treasure');
-      addFloatingText(cx, cy - 26, 'Ancien cadavre decouvert !', '#f5c378');
+      addFloatingText(cx, cy - 26, 'Ancien squelette decouvert !', '#f5c378');
+    } else if (isSandTile) {
+      if (roll < 0.42) {
+        const cnt = Math.random() < 0.45 ? 2 : 1;
+        hole.item = { id: 'sand', count: cnt };
+        hole.naturalLoot = true;
+        addFloatingText(cx, cy - 22, 'Sable trouve (Clic Droit)', '#f5dc9b', true);
+      } else {
+        addFloatingText(cx, cy - 20, 'Trou de sable creuse', '#e3cc98', true);
+      }
     } else if (roll < 0.26) {
       const cnt = Math.random() < 0.45 ? 2 : 1;
       hole.item = { id: 'stone', count: cnt };
       hole.naturalLoot = true;
-      addFloatingText(cx, cy - 22, `Pierres trouvees (Clic Droit)`, '#b8c4cc', true);
+      addFloatingText(cx, cy - 22, 'Pierres trouvees (Clic Droit)', '#b8c4cc', true);
     } else if (roll < 0.44) {
       const cnt = Math.random() < 0.45 ? 2 : 1;
       hole.item = { id: 'wood', count: cnt };
       hole.naturalLoot = true;
-      addFloatingText(cx, cy - 22, `Bois trouve (Clic Droit)`, '#d9a773', true);
+      addFloatingText(cx, cy - 22, 'Bois trouve (Clic Droit)', '#d9a773', true);
     } else {
       addFloatingText(cx, cy - 20, 'Trou creuse', '#c9a682', true);
     }
@@ -1059,6 +1078,10 @@ export function toggleWorldMap() {
   state.worldMapOpen = true;
   state.worldMapState.centerGx = state.player.x / TILE_SIZE;
   state.worldMapState.centerGy = state.player.y / TILE_SIZE;
+  if (dom.worldmapCanvas) {
+    dom.worldmapCanvas.width = window.innerWidth;
+    dom.worldmapCanvas.height = window.innerHeight;
+  }
   if (dom.worldmapOverlay) dom.worldmapOverlay.classList.remove('hidden');
   renderWorldMap(dom.worldmapCanvas, state.world, state.player, state.worldMapState);
 }

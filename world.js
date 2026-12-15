@@ -361,6 +361,12 @@ export function generateChunk(world, cx, cy) {
       if (Math.hypot(gx, gy) < 3.6) continue;
 
       const tile = tiles[ly][lx];
+      if (tile === 1) {
+        if (seededRand(world.seed, gx, gy, 41) < 0.045) {
+          world.objects.push(makeObject('sand_pile', gx, gy));
+        }
+        continue;
+      }
       if (tile !== 2 && tile !== 3 && tile !== 4) continue;
 
       const fVal = noises.forest(gx * 0.075, gy * 0.075);
@@ -454,14 +460,7 @@ export function generateChunk(world, cx, cy) {
         const agx = cx * CHUNK_SIZE + alx;
         const agy = cy * CHUNK_SIZE + aly;
         if (!world.objects.some(o => o.gx === agx && o.gy === agy)) {
-          const ancientLoot = [
-            { id: 'wood_sword', count: 1, durability: 24 },
-            { id: 'wood_pick', count: 1, durability: 20 },
-            { id: 'berry', count: 3 },
-            { id: 'stone', count: 3 },
-            { id: 'flint', count: 1 }
-          ];
-          world.corpses.push(createCorpse(agx * TILE_SIZE + TILE_SIZE / 2, agy * TILE_SIZE + TILE_SIZE / 2, ancientLoot, true));
+          world.corpses.push(createCorpse(agx * TILE_SIZE + TILE_SIZE / 2, agy * TILE_SIZE + TILE_SIZE / 2, generateAncientCorpseLoot(), true));
         }
       }
     }
@@ -499,6 +498,7 @@ export function createWorld() {
     roofs: {},
     holes: {},
     treasures: [],
+    waypoints: [],
     objects: [],
     animals: [],
     corpses: [],
@@ -558,6 +558,7 @@ export function createBasePlateWorld() {
     roofs: {},
     holes: {},
     treasures: [],
+    waypoints: [],
     objects: [],
     animals: [],
     corpses: [],
@@ -697,6 +698,7 @@ export function createBasePlateWorld() {
     world.objects.push(makeObject('birch_tree', gx, gy));
   }
   world.objects.push(makeObject('big_birch_tree', 17, -11));
+  for (const [gx, gy] of [[-11, -3], [-10, 1], [-12, 4]]) world.objects.push(makeObject('sand_pile', gx, gy));
   const pigHerd = 'herd_bp_pigs';
   world.animals.push(makeAnimal('pig', 14 * TILE_SIZE, -10 * TILE_SIZE, pigHerd, 'male'));
   world.animals.push(makeAnimal('pig', 15.4 * TILE_SIZE, -9.5 * TILE_SIZE, pigHerd, 'female'));
@@ -748,6 +750,9 @@ export function makeObject(type, gx, gy, rotation = 0) {
   if (type === 'rock') return { id: nextObjId++, type, gx, gy, x, y, hp: 75, maxHp: 75, radius: 18, solid: true, drop: 'stone', dropAmount: 3, shakeTimer: 0 };
   if (type === 'coal_rock') return { id: nextObjId++, type, gx, gy, x, y, hp: 90, maxHp: 90, radius: 18, solid: true, drop: 'coal', dropAmount: 2, shakeTimer: 0 };
   if (type === 'bush') return { id: nextObjId++, type, gx, gy, x, y, hp: 25, maxHp: 25, radius: 14, solid: false, drop: 'berry', dropAmount: 2, shakeTimer: 0 };
+  if (type === 'sand_pile') return { id: nextObjId++, type, gx, gy, x, y, hp: 40, maxHp: 40, radius: 15, solid: false, drop: 'sand', dropAmount: 2, shakeTimer: 0 };
+  if (type === 'wood_glass_wall') return { id: nextObjId++, type, gx, gy, x, y, hp: 95, maxHp: 95, radius: 22, solid: true, rotation, drop: 'wood_glass_wall', dropAmount: 1, shakeTimer: 0 };
+  if (type === 'stone_glass_wall') return { id: nextObjId++, type, gx, gy, x, y, hp: 280, maxHp: 280, radius: 22, solid: true, rotation, drop: 'stone_glass_wall', dropAmount: 1, shakeTimer: 0 };
   if (type === 'wood_wall') return { id: nextObjId++, type, gx, gy, x, y, hp: 110, maxHp: 110, radius: 22, solid: true, rotation, drop: 'wood_wall', dropAmount: 1, shakeTimer: 0 };
   if (type === 'stone_wall') return { id: nextObjId++, type, gx, gy, x, y, hp: 330, maxHp: 330, radius: 22, solid: true, rotation, fortified: false, drop: 'stone_wall', dropAmount: 1, shakeTimer: 0 };
   if (type === 'wood_door') return { id: nextObjId++, type, gx, gy, x, y, hp: 95, maxHp: 95, radius: 20, solid: true, open: false, rotation, drop: 'wood_door', dropAmount: 1, shakeTimer: 0 };
@@ -772,15 +777,55 @@ export function makeObject(type, gx, gy, rotation = 0) {
       drop: 'furnace', dropAmount: 1, shakeTimer: 0
     };
   }
+  if (type === 'smelter') {
+    return {
+      id: nextObjId++, type, gx, gy, x, y, hp: 150, maxHp: 150, radius: 21, solid: true, rotation,
+      input: null, fuel: null, output: null,
+      burnRemaining: 0, burnMax: 0, smeltProgress: 0,
+      drop: 'smelter', dropAmount: 1, shakeTimer: 0
+    };
+  }
   if (type === 'bed') return { id: nextObjId++, type, gx, gy, x, y, hp: 70, maxHp: 70, radius: 16, solid: false, rotation, drop: 'bed', dropAmount: 1, shakeTimer: 0 };
   if (type === 'campfire') return { id: nextObjId++, type, gx, gy, x, y, hp: 50, maxHp: 50, radius: 14, solid: false, rotation, drop: 'campfire', dropAmount: 1, shakeTimer: 0 };
   if (type === 'bone_torch') return { id: nextObjId++, type, gx, gy, x, y, hp: 40, maxHp: 40, radius: 10, solid: false, rotation, drop: 'bone_torch', dropAmount: 1, shakeTimer: 0 };
   return null;
 }
 
+export function generateAncientCorpseLoot() {
+  const randInt = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const pool = [
+    () => ({ id: 'wood_sword', count: 1, durability: randInt(12, 38) }),
+    () => ({ id: 'wood_pick', count: 1, durability: randInt(12, 36) }),
+    () => ({ id: 'wood_axe', count: 1, durability: randInt(14, 38) }),
+    () => ({ id: 'wood_shovel', count: 1, durability: randInt(12, 38) }),
+    () => ({ id: 'stone_pick', count: 1, durability: randInt(35, 90) }),
+    () => ({ id: 'flint_dagger', count: 1, durability: randInt(25, 65) }),
+    () => ({ id: 'leather_helmet', count: 1, durability: randInt(25, 68) }),
+    () => ({ id: 'leather_leggings', count: 1, durability: randInt(30, 75) }),
+    () => ({ id: 'berry', count: randInt(2, 6) }),
+    () => ({ id: 'wood', count: randInt(2, 6) }),
+    () => ({ id: 'stone', count: randInt(2, 5) }),
+    () => ({ id: 'flint', count: randInt(1, 3) }),
+    () => ({ id: 'bone', count: randInt(1, 2) }),
+    () => ({ id: 'arrow', count: randInt(3, 8) }),
+    () => ({ id: 'coal', count: randInt(1, 3) })
+  ];
+  const count = randInt(3, 5);
+  const picked = [];
+  const used = new Set();
+  for (let i = 0; i < count; i++) {
+    const idx = Math.floor(Math.random() * pool.length);
+    if (used.has(idx) && Math.random() < 0.7) continue;
+    used.add(idx);
+    picked.push(pool[idx]());
+  }
+  return picked;
+}
+
 export function createCorpse(x, y, slots, isAncient = false) {
   const items = slots.filter(Boolean).map(s => ({ ...s }));
-  return { id: nextObjId++, x, y, items, isAncient };
+  const variant = isAncient ? Math.floor(Math.random() * 3) : 0;
+  return { id: nextObjId++, x, y, items, isAncient, variant };
 }
 
 export function getBiomeNameAt(world, px, py) {
@@ -834,11 +879,11 @@ export function findNearestInteractable(world, px, py, maxDist = 74) {
   }
 
   for (const obj of world.objects) {
-    if (obj.type !== 'combiner' && obj.type !== 'furnace' && obj.type !== 'water_purifier' && obj.type !== 'chest' && obj.type !== 'bestiary' && obj.type !== 'wood_door' && obj.type !== 'stone_door') continue;
+    if (obj.type !== 'combiner' && obj.type !== 'furnace' && obj.type !== 'smelter' && obj.type !== 'water_purifier' && obj.type !== 'chest' && obj.type !== 'bestiary' && obj.type !== 'wood_door' && obj.type !== 'stone_door') continue;
     const d = Math.hypot(obj.x - px, obj.y - py);
     if (d < bestDist) {
       bestDist = d;
-      const kind = obj.type === 'combiner' ? 'combiner' : obj.type === 'furnace' ? 'furnace' : obj.type === 'water_purifier' ? 'water_purifier' : obj.type === 'chest' ? 'chest' : obj.type === 'bestiary' ? 'bestiary' : 'door';
+      const kind = obj.type === 'combiner' ? 'combiner' : obj.type === 'furnace' ? 'furnace' : obj.type === 'smelter' ? 'smelter' : obj.type === 'water_purifier' ? 'water_purifier' : obj.type === 'chest' ? 'chest' : obj.type === 'bestiary' ? 'bestiary' : 'door';
       best = { kind, ref: obj };
     }
   }
@@ -901,7 +946,7 @@ export function getObjectsInBounds(world, minGx, maxGx, minGy, maxGy) {
 
 export function isWallOrClosedDoor(obj) {
   if (!obj.solid) return false;
-  return obj.type === 'wood_wall' || obj.type === 'stone_wall' || obj.type === 'wood_door' || obj.type === 'stone_door';
+  return obj.type === 'wood_wall' || obj.type === 'stone_wall' || obj.type === 'wood_glass_wall' || obj.type === 'stone_glass_wall' || obj.type === 'wood_door' || obj.type === 'stone_door';
 }
 
 export function hasWallBetween(world, x1, y1, x2, y2) {
