@@ -63,6 +63,7 @@ export const dom = {
   minimapWrap: document.getElementById('minimap-wrap'),
   minimapCanvas: document.getElementById('minimap-canvas'),
   minimapBiome: document.getElementById('minimap-biome'),
+  minimapCoords: document.getElementById('minimap-coords'),
   contextPrompt: document.getElementById('context-prompt'),
   costPrompt: document.getElementById('cost-prompt'),
   hotbarEl: document.getElementById('hotbar'),
@@ -136,7 +137,11 @@ export const dom = {
   armorPaperdoll: document.getElementById('armor-paperdoll'),
   mapOverlay: document.getElementById('map-overlay'),
   treasureMapCanvas: document.getElementById('treasure-map-canvas'),
-  treasureMapHint: document.getElementById('treasure-map-hint')
+  treasureMapHint: document.getElementById('treasure-map-hint'),
+  worldmapOverlay: document.getElementById('worldmap-overlay'),
+  worldmapCanvas: document.getElementById('worldmap-canvas'),
+  worldmapCoords: document.getElementById('worldmap-coords'),
+  mapTearFx: document.getElementById('map-tear-fx')
 };
 
 export const state = {
@@ -165,6 +170,8 @@ export const state = {
   activeChest: null,
   bestiaryOpen: false,
   activeMap: null,
+  worldMapOpen: false,
+  worldMapState: { zoom: 5.5, centerGx: 0, centerGy: 0, dragging: false, lastX: 0, lastY: 0 },
   bestiaryTab: 'creatures',
   showMinimap: true,
   graphicsUltra: true,
@@ -328,5 +335,7 @@ export function closeAllModals() {
   dom.chestOverlay.classList.add('hidden');
   dom.corpseOverlay.classList.add('hidden');
   dom.bestiaryOverlay.classList.add('hidden');
+  state.worldMapOpen = false;
   if (dom.mapOverlay) dom.mapOverlay.classList.add('hidden');
+  if (dom.worldmapOverlay) dom.worldmapOverlay.classList.add('hidden');
 }

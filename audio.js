@@ -128,6 +128,10 @@ export function playSfx(name) {
       break;
     case 'dig': playTone({ freq: 145, endFreq: 75, duration: 0.09, type: 'triangle', gain: 0.14 }); break;
     case 'breakTool': playTone({ freq: 240, endFreq: 52, duration: 0.24, type: 'sawtooth', gain: 0.18 }); break;
+    case 'tear':
+      playTone({ freq: 520, endFreq: 190, duration: 0.14, type: 'sawtooth', gain: 0.11 });
+      setTimeout(() => playTone({ freq: 380, endFreq: 120, duration: 0.16, type: 'sawtooth', gain: 0.10 }), 95);
+      break;
     case 'treasure':
       playTone({ freq: 440, endFreq: 554, duration: 0.12, type: 'triangle', gain: 0.14 });
       setTimeout(() => playTone({ freq: 659, endFreq: 880, duration: 0.20, type: 'triangle', gain: 0.14 }), 110);

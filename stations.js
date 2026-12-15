@@ -785,7 +785,43 @@ function wireChestDrag(slot, zone, index, hasItem) {
   };
 }
 
+function checkTreasureChestEmptied() {
+  const chest = state.activeChest;
+  if (!chest || !chest.isTreasure || chest.mapTorn) return;
+  if (chest.items.some(Boolean)) return;
+  chest.mapTorn = true;
+  // Supprimer la carte au tresor correspondante et jouer l'animation de dechirure !
+  let removed = false;
+  for (let i = 0; i < state.player.slots.length; i++) {
+    const s = state.player.slots[i];
+    if (s && s.id === 'treasure_map' && (!chest.treasureId || s.treasureId === chest.treasureId || s.found)) {
+      state.player.slots[i] = null;
+      removed = true;
+      break;
+    }
+  }
+  if (removed) {
+    if (state.activeMap) {
+      state.activeMap = null;
+      if (dom.mapOverlay) dom.mapOverlay.classList.add('hidden');
+    }
+    playSfx('tear');
+    if (dom.mapTearFx) {
+      dom.mapTearFx.classList.remove('hidden', 'active');
+      void dom.mapTearFx.offsetWidth;
+      dom.mapTearFx.classList.add('active');
+      setTimeout(() => {
+        dom.mapTearFx.classList.add('hidden');
+        dom.mapTearFx.classList.remove('active');
+      }, 1250);
+    }
+    refreshInventoryUI();
+    saveCurrentSurvival();
+  }
+}
+
 export function renderChestUI() {
+  checkTreasureChestEmptied();
   if (!state.activeChest) return;
   dom.chestGridEl.innerHTML = '';
   for (let i = 0; i < 18; i++) {

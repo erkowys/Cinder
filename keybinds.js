@@ -13,7 +13,7 @@ export const KEYBIND_ACTIONS = [
   { id: 'quickEat', label: 'Manger rapide (depuis le sac)' },
   { id: 'quickDrink', label: 'Boire rapide (eau douce prioritaire)' },
   { id: 'lockOn', label: 'Lock-On creature la plus proche (toggle)' },
-  { id: 'openMap', label: 'Agrandir la Carte au Tresor (U)' }
+  { id: 'openMap', label: 'Ouvrir la World Map Xaero (U)' }
 ];
 
 export function getPresetKeybinds(layout = 'azerty') {

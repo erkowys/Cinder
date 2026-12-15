@@ -1,13 +1,13 @@
 import { TILE_SIZE, ITEMS } from './data.js';
 import {
-  ensureChunksAround, createCorpse, getTileAt, getWaterDepthAt, getWaterSpeedMultiplier,
+  ensureChunksAround, createCorpse, getTileAt, getBiomeNameAt, getWaterDepthAt, getWaterSpeedMultiplier,
   isBlocked, isNearWater, findNearestWorkbench, findNearestInteractable, findBedAtPoint,
   hasWallBetween, getConnectedRoofKeys, checkEnclosedIndoors, computeZombieFlowField,
   getFlowDirection, computePathToPoint, findSiegeTarget, findNearestZombieForRaid, spawnMobAroundPlayer
 } from './world.js';
 import { drawHudIcon, drawDayNightClock, drawLogoEmblem } from './sprites.js';
 import { playSfx, isSoundEnabled, setSoundEnabled } from './audio.js';
-import { renderGame, renderMinimap, renderTreasureMap } from './render.js';
+import { renderGame, renderMinimap, renderTreasureMap, renderWorldMap } from './render.js';
 import {
   BASE_ZOOM, INDOOR_ZOOM, INDOOR_NIGHT_ZOOM, ANIMAL_VISION_RANGE, CONTINUOUS_BUILD_TYPES,
   dom, state, keys, mouse, callbacks,
@@ -37,7 +37,7 @@ import {
 import { alertHerd, handleAnimalDeath, handleMobDeath, moveMobSmart, moveAnimalFlee } from './ai.js';
 import {
   findHammerActionAtPoint, findStructureHpAtPoint, renderCostPrompt, hideCostPrompt,
-  performAttack, getBuildPreview, useSelectedItem, findNearestOpenHole, closeTreasureMapModal
+  performAttack, getBuildPreview, useSelectedItem, findNearestOpenHole, closeTreasureMapModal, closeWorldMapModal
 } from './combat.js';
 import { pollGamepad, bindInputEvents } from './input.js';
 
@@ -55,7 +55,7 @@ document.querySelectorAll('.vital-icon').forEach(el => {
 function togglePause() {
   if (state.mode !== 'playing' || state.isDead) return;
   if (!dom.controlsModal.classList.contains('hidden')) { closeControlsModal(); return; }
-  if (state.invOpen || state.activeFurnace || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen || state.activeMap) { closeAllModals(); refreshInventoryUI(); return; }
+  if (state.invOpen || state.activeFurnace || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen || state.activeMap || state.worldMapOpen) { closeAllModals(); refreshInventoryUI(); return; }
   state.paused = !state.paused;
   mouse.down = false; hideTooltip();
   if (state.paused) {
@@ -149,7 +149,7 @@ function update(dt, now) {
   updateTutorialUI(false);
   updateMobileControlsVisibility();
 
-  const uiBusy = state.invOpen || Boolean(state.activeFurnace) || Boolean(state.activePurifier) || Boolean(state.activeChest) || Boolean(state.activeCorpse) || state.bestiaryOpen;
+  const uiBusy = state.invOpen || Boolean(state.activeFurnace) || Boolean(state.activePurifier) || Boolean(state.activeChest) || Boolean(state.activeCorpse) || state.bestiaryOpen || state.worldMapOpen;
 
   if (!uiBusy) {
     let dx = state.gpMoveX + state.touchMoveX, dy = state.gpMoveY + state.touchMoveY;
@@ -882,16 +882,12 @@ function update(dt, now) {
     state.minimapTimer -= dt;
     if (state.minimapTimer <= 0) {
       renderMinimap(dom.minimapCanvas, state.world, state.player);
-      if (state.player.spawnBedId) {
-        const bed = state.world.objects.find(o => o.id === state.player.spawnBedId);
-        if (bed) {
-          const distM = Math.round(Math.hypot(bed.x - state.player.x, bed.y - state.player.y) / TILE_SIZE);
-          dom.minimapBiome.textContent = `Lit : ${distM}m`;
-        } else {
-          dom.minimapBiome.textContent = state.world.profileName || 'CARTE';
-        }
-      } else {
-        dom.minimapBiome.textContent = state.world.profileName || 'CARTE';
+      const biomeLabel = getBiomeNameAt(state.world, state.player.x, state.player.y);
+      dom.minimapBiome.textContent = biomeLabel;
+      if (dom.minimapCoords) {
+        const px = Math.floor(state.player.x / TILE_SIZE);
+        const py = Math.floor(state.player.y / TILE_SIZE);
+        dom.minimapCoords.textContent = `X: ${px}  Y: ${py}`;
       }
       state.minimapTimer = 0.1;
     }
@@ -1008,6 +1004,41 @@ document.getElementById('chest-deposit-btn').onclick = depositDuplicatesToChest;
 document.getElementById('chest-close').onclick = closeChestModal;
 document.getElementById('corpse-close').onclick = closeCorpseModal;
 document.getElementById('map-close').onclick = closeTreasureMapModal;
+document.getElementById('worldmap-close').onclick = closeWorldMapModal;
+document.getElementById('worldmap-zoom-in').onclick = () => {
+  state.worldMapState.zoom = Math.min(14, state.worldMapState.zoom * 1.25);
+};
+document.getElementById('worldmap-zoom-out').onclick = () => {
+  state.worldMapState.zoom = Math.max(2, state.worldMapState.zoom / 1.25);
+};
+document.getElementById('worldmap-recenter').onclick = () => {
+  if (!state.player) return;
+  state.worldMapState.centerGx = state.player.x / TILE_SIZE;
+  state.worldMapState.centerGy = state.player.y / TILE_SIZE;
+};
+if (dom.worldmapCanvas) {
+  dom.worldmapCanvas.addEventListener('wheel', e => {
+    if (!state.worldMapOpen) return;
+    e.preventDefault();
+    state.worldMapState.zoom = Math.max(2, Math.min(14, state.worldMapState.zoom * (e.deltaY < 0 ? 1.18 : 0.85)));
+  }, { passive: false });
+  dom.worldmapCanvas.addEventListener('mousedown', e => {
+    if (!state.worldMapOpen) return;
+    state.worldMapState.dragging = true;
+    state.worldMapState.lastX = e.clientX;
+    state.worldMapState.lastY = e.clientY;
+  });
+  window.addEventListener('mousemove', e => {
+    if (!state.worldMapOpen || !state.worldMapState.dragging) return;
+    const dx = e.clientX - state.worldMapState.lastX;
+    const dy = e.clientY - state.worldMapState.lastY;
+    state.worldMapState.lastX = e.clientX;
+    state.worldMapState.lastY = e.clientY;
+    state.worldMapState.centerGx -= dx / state.worldMapState.zoom;
+    state.worldMapState.centerGy -= dy / state.worldMapState.zoom;
+  });
+  window.addEventListener('mouseup', () => { state.worldMapState.dragging = false; });
+}
 document.getElementById('corpse-take-all').onclick = takeAllFromCorpse;
 
 document.getElementById('pause-toggle').onclick = togglePause;
@@ -1041,6 +1072,15 @@ function loop(now) {
   }
   pollGamepad(dt);
   update(dt, now);
+  if (state.worldMapOpen && state.mode === 'playing') {
+    renderWorldMap(dom.worldmapCanvas, state.world, state.player, state.worldMapState);
+    if (dom.worldmapCoords) {
+      const px = Math.floor(state.player.x / TILE_SIZE);
+      const py = Math.floor(state.player.y / TILE_SIZE);
+      const bName = getBiomeNameAt(state.world, state.player.x, state.player.y);
+      dom.worldmapCoords.textContent = `Position : X ${px}, Y ${py} — ${bName}`;
+    }
+  }
   if (state.activeMap && state.mode === 'playing') {
     renderTreasureMap(dom.treasureMapCanvas, state.world, state.player, state.activeMap);
     if (dom.treasureMapHint) {

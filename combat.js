@@ -5,7 +5,7 @@ import {
 } from './world.js';
 import { playSfx } from './audio.js';
 import { drawItemSprite } from './sprites.js';
-import { renderTreasureMap } from './render.js';
+import { renderTreasureMap, renderWorldMap } from './render.js';
 import {
   dom, state, mouse, screenToWorld, addFloatingText, addParticles, spawnArrow, closeAllModals
 } from './state.js';
@@ -334,7 +334,7 @@ export function performAttack() {
   // 3. Ressources naturelles
   for (let i = state.world.objects.length - 1; i >= 0; i--) {
     const obj = state.world.objects[i];
-    if (PLAYER_STRUCTURES.has(obj.type)) continue;
+    if (PLAYER_STRUCTURES.has(obj.type) && !obj.naturalStructure) continue;
 
     if (Math.hypot(obj.x - hitX, obj.y - hitY) < obj.radius + 22) {
       if (hasWallBetween(state.world, state.player.x, state.player.y, obj.x, obj.y)) continue;
@@ -343,7 +343,7 @@ export function performAttack() {
         obj.shakeTimer = 0.12; playSfx('denied'); addParticles(obj.x, obj.y, '#7f8c8d', 3);
         addFloatingText(obj.x, obj.y - 20, 'Pioche requise', '#ff7675'); return;
       }
-      if ((obj.type === 'big_tree' || obj.type === 'apple_big_tree') && (!held || held.toolType !== 'axe')) {
+      if ((obj.type === 'big_tree' || obj.type === 'apple_big_tree' || obj.type === 'big_birch_tree') && (!held || held.toolType !== 'axe')) {
         obj.shakeTimer = 0.12; playSfx('denied'); addParticles(obj.x, obj.y, '#5e391c', 3);
         addFloatingText(obj.x, obj.y - 26, 'Hache requise', '#ff7675'); return;
       }
@@ -351,7 +351,7 @@ export function performAttack() {
       let dmg = 10;
       if (held && held.type === 'tool') {
         if (held.toolType === 'dagger' && obj.type === 'bush') dmg = held.bushPower || 25;
-        else if (held.toolType === 'axe' && (obj.type === 'tree' || obj.type === 'birch_tree' || obj.type === 'big_tree' || obj.type === 'apple_big_tree')) dmg = held.power;
+        else if (held.toolType === 'axe' && (obj.type === 'tree' || obj.type === 'birch_tree' || obj.type === 'big_tree' || obj.type === 'apple_big_tree' || obj.type === 'big_birch_tree' || obj.naturalStructure)) dmg = held.power;
         else if (held.toolType === 'pick' && (obj.type === 'rock' || obj.type === 'coal_rock')) dmg = held.power;
         else dmg = 12;
       }
@@ -368,7 +368,11 @@ export function performAttack() {
       if (obj.hp <= 0) {
         state.screenShake = Math.max(state.screenShake, 0.5);
         discoverCodexEntry('entity_' + obj.type);
-        if (obj.type === 'big_tree' || obj.type === 'apple_big_tree') unlockAchievement('big_tree_cut');
+        if (obj.type === 'big_tree' || obj.type === 'apple_big_tree' || obj.type === 'big_birch_tree') unlockAchievement('big_tree_cut');
+        if (obj.type === 'chest' && Array.isArray(obj.items)) {
+          const loot = obj.items.filter(Boolean);
+          if (loot.length > 0) state.world.corpses.push(createCorpse(obj.x, obj.y, loot, false));
+        }
         addItem(obj.drop, obj.dropAmount);
         addFloatingText(obj.x, obj.y - 16, `+${obj.dropAmount} ${ITEMS[obj.drop].name}`, '#ffeaa7');
         if (obj.type === 'apple_big_tree') {
@@ -432,6 +436,11 @@ export function dismantleUnderMouse() {
   const objIdx = state.world.objects.findIndex(o => o.gx === gx && o.gy === gy && PLAYER_STRUCTURES.has(o.type));
   if (objIdx !== -1) {
     const obj = state.world.objects[objIdx];
+    if (obj.naturalStructure || obj.isTreasure) {
+      playSfx('denied');
+      addFloatingText(cx, cy - 18, 'Structure naturelle : cassez-la a la hache / main', '#ff7675', true);
+      return;
+    }
     // Si c'est un coffre ou un four avec du contenu, on restitue les objets (ou dans un sac au sol si plein)
     const leftover = [];
     if (obj.type === 'chest' && Array.isArray(obj.items)) {
@@ -463,7 +472,11 @@ export function dismantleUnderMouse() {
   }
 
   if (state.world.roofs[key]) {
-    const rf = state.world.roofs[key]; const rType = typeof rf === 'string' ? rf : rf.type;
+    const rf = state.world.roofs[key];
+    if (rf && typeof rf === 'object' && rf.naturalStructure) {
+      playSfx('denied'); addFloatingText(cx, cy - 18, 'Structure naturelle : non demontable avec X', '#ff7675', true); return;
+    }
+    const rType = typeof rf === 'string' ? rf : rf.type;
     delete state.world.roofs[key]; addItem(rType, 1);
     playSfx(rType === 'stone_roof' ? 'stone' : 'wood');
     addParticles(cx, cy, ITEMS[rType].color, 7);
@@ -471,7 +484,11 @@ export function dismantleUnderMouse() {
     return;
   }
   if (state.world.floors[key]) {
-    const fl = state.world.floors[key]; const fType = typeof fl === 'string' ? fl : fl.type;
+    const fl = state.world.floors[key];
+    if (fl && typeof fl === 'object' && fl.naturalStructure) {
+      playSfx('denied'); addFloatingText(cx, cy - 18, 'Structure naturelle : non demontable avec X', '#ff7675', true); return;
+    }
+    const fType = typeof fl === 'string' ? fl : fl.type;
     delete state.world.floors[key]; addItem(fType, 1);
     playSfx(fType === 'stone_floor' ? 'stone' : 'wood');
     addParticles(cx, cy, ITEMS[fType].color, 7);
@@ -893,9 +910,10 @@ export function closeTreasureMapModal() {
   if (dom.mapOverlay) dom.mapOverlay.classList.add('hidden');
 }
 
-function spawnTreasureChestAt(gx, gy) {
+function spawnTreasureChestAt(gx, gy, treasureId = null) {
   const chest = makeObject('chest', gx, gy, 0);
   chest.isTreasure = true;
+  chest.treasureId = treasureId;
   chest.emergeTimer = 0.75;
   chest.emergeDuration = 0.75;
   chest.items[0] = { id: 'birch_wood', count: 8 };
@@ -918,7 +936,7 @@ function tryShovelDig(wx, wy, shovelItem) {
   const gy = Math.floor(wy / TILE_SIZE);
   const key = `${gx},${gy}`;
   const t = getTileAtGrid(state.world, gx, gy);
-  if (t !== 2 && t !== 3 && t !== 4) return false;
+  if (t !== 1 && t !== 2 && t !== 3 && t !== 4) return false;
   if (state.world.floors[key] || state.world.objects.some(o => o.gx === gx && o.gy === gy)) return false;
 
   if (!state.world.holes) state.world.holes = {};
@@ -948,11 +966,11 @@ function tryShovelDig(wx, wy, shovelItem) {
     state.screenShake = Math.max(state.screenShake, 0.22);
 
     if (Array.isArray(state.world.treasures)) {
-      const tr = state.world.treasures.find(trItem => !trItem.found && Math.abs(trItem.gx - gx) <= 1 && Math.abs(trItem.gy - gy) <= 1);
+      const tr = state.world.treasures.find(trItem => !trItem.found && Math.abs(trItem.gx - gx) <= 2 && Math.abs(trItem.gy - gy) <= 2);
       if (tr) {
         tr.found = true;
         delete state.world.holes[key];
-        spawnTreasureChestAt(gx, gy);
+        spawnTreasureChestAt(gx, gy, tr.id);
         for (const s of state.player.slots) {
           if (s && s.id === 'treasure_map' && s.treasureId === tr.id) s.found = true;
         }
@@ -980,7 +998,7 @@ function tryShovelDig(wx, wy, shovelItem) {
         { id: 'stone', count: 3 },
         { id: 'flint', count: 1 }
       ];
-      state.world.corpses.push(createCorpse(cx, cy, ancientLoot));
+      state.world.corpses.push(createCorpse(cx, cy, ancientLoot, true));
       playSfx('treasure');
       addFloatingText(cx, cy - 26, 'Ancien cadavre decouvert !', '#f5c378');
     } else if (roll < 0.26) {
@@ -1031,20 +1049,27 @@ function tryShovelRefill(wx, wy) {
   return true;
 }
 
-export function toggleTreasureMap() {
+export function toggleWorldMap() {
   if (state.paused || state.isDead || state.mode !== 'playing') return;
-  if (state.activeMap) {
-    closeTreasureMapModal();
+  if (state.worldMapOpen) {
+    closeWorldMapModal();
     return;
   }
-  const mapSlot = state.player.slots.find(s => s && s.id === 'treasure_map' && !s.found)
-    || state.player.slots.find(s => s && s.id === 'treasure_map');
-  if (!mapSlot) {
-    playSfx('denied');
-    addFloatingText(state.player.x, state.player.y - 24, 'Aucune Carte au Tresor dans le sac', '#ffb142', true);
-    return;
-  }
-  openTreasureMapModal(mapSlot);
+  closeAllModals();
+  state.worldMapOpen = true;
+  state.worldMapState.centerGx = state.player.x / TILE_SIZE;
+  state.worldMapState.centerGy = state.player.y / TILE_SIZE;
+  if (dom.worldmapOverlay) dom.worldmapOverlay.classList.remove('hidden');
+  renderWorldMap(dom.worldmapCanvas, state.world, state.player, state.worldMapState);
+}
+
+export function closeWorldMapModal() {
+  state.worldMapOpen = false;
+  if (dom.worldmapOverlay) dom.worldmapOverlay.classList.add('hidden');
+}
+
+export function toggleTreasureMap() {
+  toggleWorldMap();
 }
 
 function tryCollectHoleLootAt(wx, wy) {

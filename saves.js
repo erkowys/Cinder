@@ -2,7 +2,7 @@ import {
   GAME_VERSION, TILE_SIZE, COOK_TIME_PER_ITEM, PURIFY_TIME_PER_ITEM
 } from './data.js';
 import {
-  createWorld, createBasePlateWorld, migrateLegacyTilesToChunks, ensureChunksAround, syncNextObjId
+  createWorld, createBasePlateWorld, migrateLegacyTilesToChunks, ensureChunksAround, syncNextObjId, getBiomeNameAt
 } from './world.js';
 import {
   SURVIVALS_DB_KEY, LEGACY_V06_KEY, BASEPLATE_ID, BASE_ZOOM,
@@ -315,7 +315,7 @@ export function launchSurvivalRecord(rec) {
   state.zombieFlowField = null;
 
   state.mode = 'playing';
-  dom.minimapBiome.textContent = state.world.profileName || 'CARTE';
+  dom.minimapBiome.textContent = getBiomeNameAt(state.world, state.player.x, state.player.y);
   dom.mainMenu.classList.add('hidden');
   dom.survivalsModal.classList.add('hidden');
   dom.settingsModal.classList.add('hidden');

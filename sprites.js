@@ -56,6 +56,19 @@ export function drawItemSprite(ctx, itemId, size = 32, slotData = null) {
       break;
     }
 
+    case 'entity_big_birch_tree': {
+      ctx.fillStyle = '#f2ede3'; ctx.strokeStyle = '#26231e'; ctx.lineWidth = 1.5;
+      ctx.fillRect(-5, 0, 10, 13); ctx.strokeRect(-5, 0, 10, 13);
+      ctx.fillStyle = '#26231e'; ctx.fillRect(-4, 3, 5, 1.8); ctx.fillRect(0, 7, 5, 1.8); ctx.fillRect(-4, 10, 4, 1.5);
+      ctx.fillStyle = '#388735'; ctx.strokeStyle = '#184216'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(0, -5, 12.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#6ec95f';
+      ctx.beginPath(); ctx.arc(-4, -8, 6.5, 0, Math.PI * 2); ctx.arc(5, -5, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#a4eb8a';
+      ctx.beginPath(); ctx.arc(-3, -10, 3.5, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+
     case 'entity_birch_tree': {
       ctx.fillStyle = '#ece6da'; ctx.strokeStyle = '#2e2a24'; ctx.lineWidth = 1.3;
       ctx.fillRect(-3.5, 1, 7, 11); ctx.strokeRect(-3.5, 1, 7, 11);

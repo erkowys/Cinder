@@ -915,6 +915,36 @@ export function renderMinimap(minimapCanvas, world, player) {
     }
   }
 
+  // Radar creatures style Xaero's Minimap (animaux & monstres proches)
+  if (world.animals) {
+    for (const a of world.animals) {
+      const rx = (a.x / TILE_SIZE - pgx + radiusTiles) * cellSize;
+      const ry = (a.y / TILE_SIZE - pgy + radiusTiles) * cellSize;
+      if (rx < 3 || ry < 3 || rx > w - 3 || ry > h - 3) continue;
+      mctx.fillStyle = a.animalType === 'pig' ? '#ff9eb5' : a.animalType === 'sheep' ? '#f5f2eb' : '#b87a4b';
+      mctx.beginPath(); mctx.arc(rx, ry, 2.0, 0, Math.PI * 2); mctx.fill();
+    }
+  }
+  if (world.mobs) {
+    for (const m of world.mobs) {
+      const rx = (m.x / TILE_SIZE - pgx + radiusTiles) * cellSize;
+      const ry = (m.y / TILE_SIZE - pgy + radiusTiles) * cellSize;
+      if (rx < 3 || ry < 3 || rx > w - 3 || ry > h - 3) continue;
+      mctx.fillStyle = m.mobType === 'skeleton' ? '#e6eef5' : '#ff3b3b';
+      mctx.strokeStyle = '#140f0c'; mctx.lineWidth = 0.8;
+      mctx.beginPath(); mctx.arc(rx, ry, 2.4, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
+    }
+  }
+
+  // Points cardinaux style Xaero
+  mctx.fillStyle = 'rgba(14, 10, 8, 0.72)';
+  mctx.fillRect(w / 2 - 7, 2, 14, 12);
+  mctx.fillStyle = '#ffd166';
+  mctx.font = '900 10px sans-serif';
+  mctx.textAlign = 'center';
+  mctx.textBaseline = 'middle';
+  mctx.fillText('N', w / 2, 8);
+
   // Croix rouge du tresor directement sur la minimap si le joueur a une Carte au Tresor !
   if (player && Array.isArray(player.slots)) {
     for (const s of player.slots) {
@@ -1103,6 +1133,33 @@ function drawEdgeIndicator(ctx, canvas, camera, wx, wy, color, label) {
 function drawCorpse(ctx, corpse, now) {
   ctx.save();
   ctx.translate(corpse.x, corpse.y);
+  if (corpse.isAncient) {
+    // Ancien survivant (squelette en haillons gris/verts, bien distinct du joueur!)
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath(); ctx.ellipse(0, 7, 19, 9, 0, 0, Math.PI * 2); ctx.fill();
+    // Haillons dechires vert-gris sombre
+    ctx.fillStyle = '#3d4a3f'; ctx.strokeStyle = '#181f1a'; ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-15, 3); ctx.lineTo(-4, -7); ctx.lineTo(8, -4); ctx.lineTo(10, 6); ctx.lineTo(-10, 9);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    // Cotes / os visibles
+    ctx.strokeStyle = '#dcd4c0'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-5, -2); ctx.lineTo(3, -1);
+    ctx.moveTo(-6, 2); ctx.lineTo(2, 3);
+    ctx.moveTo(-4, 5); ctx.lineTo(1, 6);
+    ctx.stroke();
+    // Crane pale avec orbites sombres
+    ctx.fillStyle = '#e5dec9'; ctx.strokeStyle = '#2b2720'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(11, -2, 7.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#1f1b16';
+    ctx.beginPath(); ctx.arc(13, -4, 1.8, 0, Math.PI * 2); ctx.arc(13, 0.5, 1.8, 0, Math.PI * 2); ctx.fill();
+    // Vieille besace usee a cote
+    ctx.fillStyle = '#5c4632'; ctx.strokeStyle = '#241a11'; ctx.lineWidth = 1.4;
+    ctx.fillRect(-16, -6, 8, 9); ctx.strokeRect(-16, -6, 8, 9);
+    ctx.restore();
+    return;
+  }
   const pulse = 0.25 + Math.sin(now * 0.005) * 0.12;
   ctx.strokeStyle = `rgba(245, 195, 120, ${pulse + 0.25})`; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.stroke();
@@ -1245,7 +1302,26 @@ function drawObject(ctx, obj, now, spawnBedId, sun = { sx: 5, sy: 12, alpha: 0.2
   ctx.save();
   if (obj.rotation) ctx.rotate(obj.rotation * (Math.PI / 2));
 
-  if (obj.type === 'birch_tree') {
+  if (obj.type === 'big_birch_tree') {
+    ctx.fillStyle = `rgba(8, 12, 10, ${sun.alpha})`;
+    ctx.beginPath(); ctx.ellipse(sun.sx * 1.15, 15 + sun.sy * 0.8, 34, 18, 0, 0, Math.PI * 2); ctx.fill();
+    // Tronc massif blanc strie bouleau
+    ctx.fillStyle = '#f4f0e8'; ctx.strokeStyle = '#24211c'; ctx.lineWidth = 2.2;
+    ctx.fillRect(-11, -8, 22, 29); ctx.strokeRect(-11, -8, 22, 29);
+    ctx.fillStyle = '#2e2a24';
+    ctx.fillRect(-9, -2, 9, 2.5); ctx.fillRect(0, 4, 10, 2.5); ctx.fillRect(-8, 10, 8, 2.2); ctx.fillRect(1, 15, 9, 2.2);
+    // Couronne geante vert lumineux
+    ctx.fillStyle = '#327a2f'; ctx.beginPath(); ctx.arc(wind * 0.8, -16, 30, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#174015'; ctx.lineWidth = 2.2; ctx.stroke();
+    ctx.fillStyle = '#5bb84c';
+    ctx.beginPath();
+    ctx.arc(-11 + wind, -20, 19, 0, Math.PI * 2);
+    ctx.arc(12 + wind, -16, 18, 0, Math.PI * 2);
+    ctx.arc(0 + wind, -27, 17, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#92e677';
+    ctx.beginPath(); ctx.arc(-8 + wind, -26, 11, 0, Math.PI * 2); ctx.arc(7 + wind, -22, 9, 0, Math.PI * 2); ctx.fill();
+  } else if (obj.type === 'birch_tree') {
     ctx.fillStyle = `rgba(8, 12, 10, ${sun.alpha})`;
     ctx.beginPath(); ctx.ellipse(sun.sx * 0.9, 11 + sun.sy * 0.6, 25, 13, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#efeae0'; ctx.strokeStyle = '#2e2a24'; ctx.lineWidth = 1.8;
@@ -1440,25 +1516,52 @@ function drawObject(ctx, obj, now, spawnBedId, sun = { sx: 5, sy: 12, alpha: 0.2
     ctx.fillStyle = '#f2c15a';
     ctx.fillRect(-1.2, -11, 2.4, 24);
   } else if (obj.type === 'chest') {
-    const emerge = (obj.emergeTimer && obj.emergeDuration) ? Math.max(0, obj.emergeTimer / obj.emergeDuration) : 0;
-    if (emerge > 0) {
+    if (obj.isTreasure) {
+      // Sprite special : Trou creuse avec Coffre au Tresor dore encastre dedans !
       ctx.fillStyle = '#4a321e';
-      ctx.beginPath(); ctx.ellipse(0, 12, 24, 12, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, 7, 25, 16, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#1c120a';
+      ctx.beginPath(); ctx.ellipse(0, 8, 21, 13, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#6e4c2e'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(0, 7, 24.5, 15.5, 0, 0, Math.PI * 2); ctx.stroke();
+
+      const emerge = (obj.emergeTimer && obj.emergeDuration) ? Math.max(0, obj.emergeTimer / obj.emergeDuration) : 0;
       ctx.save();
-      ctx.beginPath(); ctx.rect(-28, -32, 56, 46); ctx.clip();
-      ctx.translate(0, emerge * 26);
+      if (emerge > 0) {
+        ctx.beginPath(); ctx.rect(-28, -32, 56, 48); ctx.clip();
+        ctx.translate(0, emerge * 24);
+      }
+      // Coffre acajou sombre + armatures en or + rubis rouge
+      ctx.fillStyle = '#5c2c14'; ctx.strokeStyle = '#240f05'; ctx.lineWidth = 2;
+      ctx.fillRect(-19, -14, 38, 28); ctx.strokeRect(-19, -14, 38, 28);
+      ctx.fillStyle = '#7d3e1c'; ctx.fillRect(-17, -12, 34, 10);
+      // Cerclages or brillant
+      ctx.fillStyle = '#f5c542'; ctx.strokeStyle = '#6b4708'; ctx.lineWidth = 1;
+      ctx.fillRect(-19, -3, 38, 4.5);
+      ctx.fillRect(-14, -14, 4.5, 28);
+      ctx.fillRect(9.5, -14, 4.5, 28);
+      // Cadenas or + gemme rubis
+      ctx.fillStyle = '#ffd966'; ctx.fillRect(-5, -5, 10, 10); ctx.strokeRect(-5, -5, 10, 10);
+      ctx.fillStyle = '#e83b3b'; ctx.fillRect(-2.5, -2.5, 5, 5);
+      // Lueur subtile si encore plein
+      if (obj.items && obj.items.some(Boolean)) {
+        const gl = 0.25 + Math.sin(now * 0.007) * 0.15;
+        ctx.strokeStyle = `rgba(255, 218, 102, ${gl})`; ctx.lineWidth = 2;
+        ctx.strokeRect(-21, -16, 42, 32);
+      }
+      ctx.restore();
+    } else {
+      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(-19, -12, 42, 32);
+      ctx.fillStyle = '#73441d'; ctx.strokeStyle = '#261407'; ctx.lineWidth = 2;
+      ctx.fillRect(-20, -16, 40, 32); ctx.strokeRect(-20, -16, 40, 32);
+      ctx.fillStyle = '#995f2e'; ctx.fillRect(-18, -14, 36, 11);
+      ctx.fillStyle = '#495057';
+      ctx.fillRect(-20, -3, 40, 4);
+      ctx.fillRect(-13, -16, 4, 32);
+      ctx.fillRect(9, -16, 4, 32);
+      ctx.fillStyle = '#f2c15a'; ctx.strokeStyle = '#4a3208'; ctx.lineWidth = 1.2;
+      ctx.fillRect(-4, -5, 8, 9); ctx.strokeRect(-4, -5, 8, 9);
     }
-    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(-19, -12, 42, 32);
-    ctx.fillStyle = obj.isTreasure ? '#8f551e' : '#73441d'; ctx.strokeStyle = '#261407'; ctx.lineWidth = 2;
-    ctx.fillRect(-20, -16, 40, 32); ctx.strokeRect(-20, -16, 40, 32);
-    ctx.fillStyle = obj.isTreasure ? '#b8762c' : '#995f2e'; ctx.fillRect(-18, -14, 36, 11);
-    ctx.fillStyle = obj.isTreasure ? '#e8b948' : '#495057';
-    ctx.fillRect(-20, -3, 40, 4);
-    ctx.fillRect(-13, -16, 4, 32);
-    ctx.fillRect(9, -16, 4, 32);
-    ctx.fillStyle = '#f2c15a'; ctx.strokeStyle = '#4a3208'; ctx.lineWidth = 1.2;
-    ctx.fillRect(-4, -5, 8, 9); ctx.strokeRect(-4, -5, 8, 9);
-    if (emerge > 0) ctx.restore();
   } else if (obj.type === 'water_purifier') {
     ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(-20, -16, 44, 40);
     ctx.fillStyle = '#3c4a57'; ctx.strokeStyle = '#182026'; ctx.lineWidth = 2;
@@ -1785,25 +1888,97 @@ export function renderTreasureMap(mapCanvas, world, player, mapData) {
   const h = mapCanvas.height;
   const tx = mapData.tx;
   const ty = mapData.ty;
-  const pgx = player.x / TILE_SIZE;
-  const pgy = player.y / TILE_SIZE;
-
-  // Vue etendue centree sur le joueur (comme une grande minimap qui montre toute la region)
-  const distToTreasure = Math.hypot(tx - pgx, ty - pgy);
-  const halfSpan = Math.min(46, Math.max(30, Math.ceil(distToTreasure) + 8));
-  const centerGx = Math.round((pgx + tx) * 0.5);
-  const centerGy = Math.round((pgy + ty) * 0.5);
+  const halfSpan = 28;
   const cell = w / (halfSpan * 2);
 
-  mctx.fillStyle = '#1b4965';
+  // Parchemin antique (bien distinct de la World Map Xaero)
+  mctx.fillStyle = '#d9bf8c';
   mctx.fillRect(0, 0, w, h);
 
   for (let dy = -halfSpan; dy < halfSpan; dy++) {
     for (let dx = -halfSpan; dx < halfSpan; dx++) {
-      const gx = centerGx + dx;
-      const gy = centerGy + dy;
-      const key = `${gx},${gy}`;
+      const gx = tx + dx;
+      const gy = ty + dy;
       const t = getTileAtGrid(world, gx, gy);
+      let col = '#b8a06a';
+      if (t === 0) col = '#7599a6';
+      else if (t === 1) col = '#e6d09c';
+      else if (t === 2) col = '#aeb87b';
+      else if (t === 3) col = '#7d945c';
+      else if (t === 4) col = '#c2d48a';
+      mctx.fillStyle = col;
+      mctx.fillRect((dx + halfSpan) * cell, (dy + halfSpan) * cell, cell + 0.6, cell + 0.6);
+    }
+  }
+
+  mctx.strokeStyle = '#6e4a26';
+  mctx.lineWidth = 4;
+  mctx.strokeRect(2, 2, w - 4, h - 4);
+  mctx.fillStyle = '#472c14';
+  mctx.font = '900 13px sans-serif';
+  mctx.textAlign = 'center';
+  mctx.fillText('N', w / 2, 18);
+
+  const cx = w / 2;
+  const cy = h / 2;
+  mctx.strokeStyle = mapData.found ? '#2ecc71' : '#c92a2a';
+  mctx.lineWidth = 4.8;
+  mctx.lineCap = 'round';
+  mctx.beginPath();
+  mctx.moveTo(cx - 11, cy - 11); mctx.lineTo(cx + 11, cy + 11);
+  mctx.moveTo(cx + 11, cy - 11); mctx.lineTo(cx - 11, cy + 11);
+  mctx.stroke();
+
+  const pgx = player.x / TILE_SIZE;
+  const pgy = player.y / TILE_SIZE;
+  const px = Math.max(11, Math.min(w - 11, (pgx - tx + halfSpan) * cell));
+  const py = Math.max(11, Math.min(h - 11, (pgy - ty + halfSpan) * cell));
+
+  mctx.save();
+  mctx.translate(px, py);
+  mctx.rotate(player.angle || 0);
+  mctx.fillStyle = '#ffffff';
+  mctx.strokeStyle = '#1b140e';
+  mctx.lineWidth = 2;
+  mctx.beginPath();
+  mctx.moveTo(9, 0); mctx.lineTo(-6, -5.5); mctx.lineTo(-3, 0); mctx.lineTo(-6, 5.5);
+  mctx.closePath();
+  mctx.fill(); mctx.stroke();
+  mctx.restore();
+}
+
+export function renderWorldMap(canvas, world, player, wmState) {
+  if (!canvas || !world || !player) return;
+  const mctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  const zoom = wmState?.zoom || 5.5; // pixels par case
+  const centerGx = wmState?.centerGx ?? (player.x / TILE_SIZE);
+  const centerGy = wmState?.centerGy ?? (player.y / TILE_SIZE);
+
+  mctx.fillStyle = '#0e1720';
+  mctx.fillRect(0, 0, w, h);
+
+  const halfTilesX = Math.ceil(w / (2 * zoom)) + 1;
+  const halfTilesY = Math.ceil(h / (2 * zoom)) + 1;
+  const minGx = Math.floor(centerGx - halfTilesX);
+  const maxGx = Math.ceil(centerGx + halfTilesX);
+  const minGy = Math.floor(centerGy - halfTilesY);
+  const maxGy = Math.ceil(centerGy + halfTilesY);
+
+  // Afficher uniquement les chunks deja explores (vrai style Xaero's World Map!)
+  for (let gy = minGy; gy <= maxGy; gy++) {
+    const cy = Math.floor(gy / 16);
+    const ly = ((gy % 16) + 16) % 16;
+    const sy = Math.floor(h / 2 + (gy - centerGy) * zoom);
+    const sh = Math.ceil(zoom);
+    for (let gx = minGx; gx <= maxGx; gx++) {
+      const cx = Math.floor(gx / 16);
+      const chunk = world.chunks[`${cx},${cy}`];
+      if (!chunk) continue;
+      const lx = ((gx % 16) + 16) % 16;
+      const t = chunk.tiles[ly][lx];
+      const key = `${gx},${gy}`;
       let col = '#1d5d8a';
       if (t === 1) col = '#d8c088';
       else if (t === 2) col = '#558c44';
@@ -1818,61 +1993,70 @@ export function renderTreasureMap(mapCanvas, world, player, mapData) {
         const rt = typeof world.roofs[key] === 'string' ? world.roofs[key] : world.roofs[key].type;
         col = rt === 'stone_roof' ? '#576068' : '#753b1e';
       }
+      const sx = Math.floor(w / 2 + (gx - centerGx) * zoom);
       mctx.fillStyle = col;
-      mctx.fillRect((dx + halfSpan) * cell, (dy + halfSpan) * cell, Math.ceil(cell), Math.ceil(cell));
+      mctx.fillRect(sx, sy, Math.ceil(zoom), sh);
     }
   }
 
-  // Legere grille cartographique
-  mctx.strokeStyle = 'rgba(20, 14, 8, 0.14)';
+  // Grille de chunks subtile (style Xaero)
+  mctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
   mctx.lineWidth = 1;
-  for (let i = 1; i < 8; i++) {
-    const p = (w / 8) * i;
-    mctx.beginPath(); mctx.moveTo(p, 0); mctx.lineTo(p, h); mctx.stroke();
-    mctx.beginPath(); mctx.moveTo(0, p); mctx.lineTo(w, p); mctx.stroke();
+  const startChunkX = Math.floor(minGx / 16) * 16;
+  for (let gx = startChunkX; gx <= maxGx; gx += 16) {
+    const sx = w / 2 + (gx - centerGx) * zoom;
+    mctx.beginPath(); mctx.moveTo(sx, 0); mctx.lineTo(sx, h); mctx.stroke();
+  }
+  const startChunkY = Math.floor(minGy / 16) * 16;
+  for (let gy = startChunkY; gy <= maxGy; gy += 16) {
+    const sy = h / 2 + (gy - centerGy) * zoom;
+    mctx.beginPath(); mctx.moveTo(0, sy); mctx.lineTo(w, sy); mctx.stroke();
   }
 
-  // Cadre & Boussole Nord
-  mctx.strokeStyle = '#6e4a26';
-  mctx.lineWidth = 4;
-  mctx.strokeRect(2, 2, w - 4, h - 4);
-  mctx.fillStyle = 'rgba(20, 14, 10, 0.85)';
-  mctx.fillRect(w / 2 - 12, 6, 24, 18);
-  mctx.fillStyle = '#ffd166';
-  mctx.font = '900 13px sans-serif';
-  mctx.textAlign = 'center';
-  mctx.textBaseline = 'middle';
-  mctx.fillText('N', w / 2, 15);
+  // Structures notables (lits, coffres, feux, murs)
+  const nearObjs = getObjectsInBounds(world, minGx, maxGx, minGy, maxGy);
+  for (const obj of nearObjs) {
+    const sx = w / 2 + (obj.x / TILE_SIZE - centerGx) * zoom;
+    const sy = h / 2 + (obj.y / TILE_SIZE - centerGy) * zoom;
+    if (obj.type === 'bed') {
+      mctx.fillStyle = '#ff4d4d'; mctx.fillRect(sx - 4, sy - 4, 8, 8);
+      mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.2; mctx.strokeRect(sx - 4, sy - 4, 8, 8);
+    } else if (obj.type === 'chest') {
+      mctx.fillStyle = obj.isTreasure ? '#ffd166' : '#d9963b';
+      mctx.fillRect(sx - 3, sy - 3, 6, 6);
+    } else if (obj.type === 'campfire' || obj.type === 'furnace') {
+      mctx.fillStyle = '#ff9f43'; mctx.beginPath(); mctx.arc(sx, sy, 2.8, 0, Math.PI * 2); mctx.fill();
+    }
+  }
 
-  // Croix rouge du tresor
-  const tScreenX = Math.max(16, Math.min(w - 16, (tx + 0.5 - centerGx + halfSpan) * cell));
-  const tScreenY = Math.max(26, Math.min(h - 16, (ty + 0.5 - centerGy + halfSpan) * cell));
-  mctx.strokeStyle = '#140f0c';
-  mctx.lineWidth = 7;
-  mctx.lineCap = 'round';
-  mctx.beginPath();
-  mctx.moveTo(tScreenX - 10, tScreenY - 10); mctx.lineTo(tScreenX + 10, tScreenY + 10);
-  mctx.moveTo(tScreenX + 10, tScreenY - 10); mctx.lineTo(tScreenX - 10, tScreenY + 10);
-  mctx.stroke();
-  mctx.strokeStyle = mapData.found ? '#2ecc71' : '#ff2e2e';
-  mctx.lineWidth = 4.2;
-  mctx.beginPath();
-  mctx.moveTo(tScreenX - 10, tScreenY - 10); mctx.lineTo(tScreenX + 10, tScreenY + 10);
-  mctx.moveTo(tScreenX + 10, tScreenY - 10); mctx.lineTo(tScreenX - 10, tScreenY + 10);
-  mctx.stroke();
+  // Cadavres du joueur
+  for (const c of (world.corpses || [])) {
+    if (c.isAncient) continue;
+    const sx = w / 2 + (c.x / TILE_SIZE - centerGx) * zoom;
+    const sy = h / 2 + (c.y / TILE_SIZE - centerGy) * zoom;
+    mctx.fillStyle = '#ffe066'; mctx.strokeStyle = '#140f0c'; mctx.lineWidth = 1.5;
+    mctx.beginPath(); mctx.arc(sx, sy, 4.5, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
+  }
 
-  // Fleche du joueur en temps reel
-  const px = Math.max(12, Math.min(w - 12, (pgx - centerGx + halfSpan) * cell));
-  const py = Math.max(12, Math.min(h - 12, (pgy - centerGy + halfSpan) * cell));
+  // Croix rouge sur la World Map si le joueur possede une Carte au Tresor
+  for (const s of (player.slots || [])) {
+    if (!s || s.id !== 'treasure_map' || s.found || typeof s.tx !== 'number') continue;
+    const sx = w / 2 + (s.tx + 0.5 - centerGx) * zoom;
+    const sy = h / 2 + (s.ty + 0.5 - centerGy) * zoom;
+    mctx.strokeStyle = '#140f0c'; mctx.lineWidth = 6;
+    mctx.beginPath(); mctx.moveTo(sx - 8, sy - 8); mctx.lineTo(sx + 8, sy + 8); mctx.moveTo(sx + 8, sy - 8); mctx.lineTo(sx - 8, sy + 8); mctx.stroke();
+    mctx.strokeStyle = '#ff2e2e'; mctx.lineWidth = 3.5;
+    mctx.beginPath(); mctx.moveTo(sx - 8, sy - 8); mctx.lineTo(sx + 8, sy + 8); mctx.moveTo(sx + 8, sy - 8); mctx.lineTo(sx - 8, sy + 8); mctx.stroke();
+  }
+
+  // Fleche du joueur
+  const px = w / 2 + (player.x / TILE_SIZE - centerGx) * zoom;
+  const py = h / 2 + (player.y / TILE_SIZE - centerGy) * zoom;
   mctx.save();
   mctx.translate(px, py);
   mctx.rotate(player.angle || 0);
-  mctx.fillStyle = '#ffffff';
-  mctx.strokeStyle = '#140f0c';
-  mctx.lineWidth = 2.2;
-  mctx.beginPath();
-  mctx.moveTo(10, 0); mctx.lineTo(-7, -6); mctx.lineTo(-3.5, 0); mctx.lineTo(-7, 6);
-  mctx.closePath();
+  mctx.fillStyle = '#ffffff'; mctx.strokeStyle = '#140f0c'; mctx.lineWidth = 2;
+  mctx.beginPath(); mctx.moveTo(9, 0); mctx.lineTo(-6, -5.5); mctx.lineTo(-3, 0); mctx.lineTo(-6, 5.5); mctx.closePath();
   mctx.fill(); mctx.stroke();
   mctx.restore();
 }

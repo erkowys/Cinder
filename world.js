@@ -164,6 +164,11 @@ function spawnAnimalGroupInChunk(world, cx, cy, chunkTiles) {
   const centerTile = chunkTiles[baseLy][baseLx];
   if (centerTile !== 2 && centerTile !== 3 && centerTile !== 4) return;
 
+  // Empecher tout animal de spawn dans ou autour d'un cabanon / structure
+  const checkGx = cx * CHUNK_SIZE + baseLx;
+  const checkGy = cy * CHUNK_SIZE + baseLy;
+  if (world.objects.some(o => o.naturalStructure && Math.hypot(o.gx - checkGx, o.gy - checkGy) < 6.5)) return;
+
   const roll = seededRand(world.seed, cx, cy, 901);
   let groupType = null;
   if (centerTile === 4) {
@@ -212,24 +217,28 @@ export function buildAbandonedCabin(world, originGx, originGy, fixedTreasure = n
   const minX = originGx - 2, maxX = originGx + 2;
   const minY = originGy - 2, maxY = originGy + 2;
 
+  // Nettoyer objets ET animaux dans / autour du cabanon (aucun mouton coince dans un mur)
   world.objects = world.objects.filter(o => o.gx < minX - 1 || o.gx > maxX + 1 || o.gy < minY - 1 || o.gy > maxY + 1);
+  const cabCx = originGx * TILE_SIZE + TILE_SIZE / 2;
+  const cabCy = originGy * TILE_SIZE + TILE_SIZE / 2;
+  world.animals = world.animals.filter(a => Math.hypot(a.x - cabCx, a.y - cabCy) > 5.5 * TILE_SIZE);
 
   for (let gy = minY; gy <= maxY; gy++) {
     for (let gx = minX; gx <= maxX; gx++) {
       const k = `${gx},${gy}`;
-      world.floors[k] = { type: 'wood_floor', hp: 75, maxHp: 100 };
+      world.floors[k] = { type: 'wood_floor', hp: 100, maxHp: 100, naturalStructure: true };
       if (!(gx === maxX && gy === minY)) {
-        world.roofs[k] = { type: 'wood_roof', hp: 70, maxHp: 100 };
+        world.roofs[k] = { type: 'wood_roof', hp: 100, maxHp: 100, naturalStructure: true };
       }
       const isBorder = gx === minX || gx === maxX || gy === minY || gy === maxY;
       if (!isBorder) continue;
       if (gx === originGx && gy === maxY) {
         const door = makeObject('wood_door', gx, gy, 0);
-        door.hp = 70;
+        door.naturalStructure = true;
         world.objects.push(door);
       } else if (!(gx === maxX && gy === originGy)) {
         const wall = makeObject('wood_wall', gx, gy, 0);
-        wall.hp = 80;
+        wall.naturalStructure = true;
         world.objects.push(wall);
       }
     }
@@ -240,7 +249,7 @@ export function buildAbandonedCabin(world, originGx, originGy, fixedTreasure = n
   if (!fixedTreasure) {
     const noises = getWorldNoises(world);
     const profile = WORLD_PROFILES[world.profileIndex || 0] || WORLD_PROFILES[0];
-    for (let tries = 0; tries < 24; tries++) {
+    for (let tries = 0; tries < 32; tries++) {
       const ang = seededRand(world.seed, originGx + tries, originGy, 551) * Math.PI * 2;
       const dist = 18 + Math.floor(seededRand(world.seed, originGx, originGy + tries, 552) * 16);
       const candX = originGx + Math.round(Math.cos(ang) * dist);
@@ -248,7 +257,7 @@ export function buildAbandonedCabin(world, originGx, originGy, fixedTreasure = n
       const wx = (noises.warp(candX * 0.06, candY * 0.06) - 0.5) * 5.5;
       const wy = (noises.warp(candX * 0.06 + 31, candY * 0.06 + 17) - 0.5) * 5.5;
       const elev = noises.elev((candX + wx) * profile.elevFreq, (candY + wy) * profile.elevFreq);
-      if (elev > profile.waterLevel + profile.sandBand + 0.04) {
+      if (elev > profile.waterLevel + 0.03) {
         tx = candX; ty = candY; break;
       }
     }
@@ -259,6 +268,7 @@ export function buildAbandonedCabin(world, originGx, originGy, fixedTreasure = n
   world.treasures.push({ id: treasureId, gx: tx, gy: ty, found: false });
 
   const chest = makeObject('chest', originGx - 1, originGy - 1, 0);
+  chest.naturalStructure = true;
   chest.items[0] = { id: 'treasure_map', count: 1, tx, ty, treasureId, found: false };
   chest.items[1] = { id: 'wood', count: 6 };
   chest.items[2] = { id: 'flint', count: 3 };
@@ -388,7 +398,13 @@ export function generateChunk(world, cx, cy) {
 
       if (roll < treeChance) {
         if (tile === 4) {
-          world.objects.push(makeObject('birch_tree', gx, gy));
+          const bigBirchRoll = seededRand(world.seed, gx, gy, 29);
+          const hasNearBigBirch = world.objects.some(o => o.type === 'big_birch_tree' && Math.hypot(o.gx - gx, o.gy - gy) < 28);
+          if (bigBirchRoll < 0.07 && !hasNearBigBirch) {
+            world.objects.push(makeObject('big_birch_tree', gx, gy));
+          } else {
+            world.objects.push(makeObject('birch_tree', gx, gy));
+          }
         } else {
           const bigRoll = seededRand(world.seed, gx, gy, 22);
           const bigChance = tile === 3 ? 0.28 : 0.08;
@@ -410,8 +426,9 @@ export function generateChunk(world, cx, cy) {
   }
 
   if (Math.hypot(cx, cy) >= 1) {
-    spawnAnimalGroupInChunk(world, cx, cy, tiles);
-    if (Math.hypot(cx, cy) >= 1.4 && seededRand(world.seed, cx, cy, 808) < 0.10) {
+    // Cabanon abandonne : beaucoup plus rare (loin du depart, ~3% des chunks)
+    let spawnedCabin = false;
+    if (Math.hypot(cx, cy) >= 3.2 && seededRand(world.seed, cx, cy, 808) < 0.032) {
       const midTile = tiles[8][8];
       if (midTile === 2 || midTile === 3 || midTile === 4) {
         let dryArea = true;
@@ -420,7 +437,32 @@ export function generateChunk(world, cx, cy) {
             if (tiles[8 + dy][8 + dx] === 0) dryArea = false;
           }
         }
-        if (dryArea) buildAbandonedCabin(world, cx * CHUNK_SIZE + 8, cy * CHUNK_SIZE + 8);
+        if (dryArea) {
+          buildAbandonedCabin(world, cx * CHUNK_SIZE + 8, cy * CHUNK_SIZE + 8);
+          spawnedCabin = true;
+        }
+      }
+    }
+    if (!spawnedCabin) spawnAnimalGroupInChunk(world, cx, cy, tiles);
+
+    // Rare cadavre d'ancien joueur a l'air libre (~3.5% des chunks hors spawn)
+    if (!spawnedCabin && Math.hypot(cx, cy) >= 1.8 && seededRand(world.seed, cx, cy, 842) < 0.035) {
+      const alx = 4 + Math.floor(seededRand(world.seed, cx, cy, 843) * (CHUNK_SIZE - 8));
+      const aly = 4 + Math.floor(seededRand(world.seed, cx, cy, 844) * (CHUNK_SIZE - 8));
+      const at = tiles[aly][alx];
+      if (at === 1 || at === 2 || at === 3 || at === 4) {
+        const agx = cx * CHUNK_SIZE + alx;
+        const agy = cy * CHUNK_SIZE + aly;
+        if (!world.objects.some(o => o.gx === agx && o.gy === agy)) {
+          const ancientLoot = [
+            { id: 'wood_sword', count: 1, durability: 24 },
+            { id: 'wood_pick', count: 1, durability: 20 },
+            { id: 'berry', count: 3 },
+            { id: 'stone', count: 3 },
+            { id: 'flint', count: 1 }
+          ];
+          world.corpses.push(createCorpse(agx * TILE_SIZE + TILE_SIZE / 2, agy * TILE_SIZE + TILE_SIZE / 2, ancientLoot, true));
+        }
       }
     }
   }
@@ -650,10 +692,11 @@ export function createBasePlateWorld() {
     world.animals.push(makeAnimal('cow', ox * TILE_SIZE, oy * TILE_SIZE, cowHerd));
   }
 
-  // Vrai biome Foret de Bouleaux + Cochons + Cabane Abandonnee juste a cote sur la Base Plate !
-  for (const [gx, gy] of [[11, -9], [13, -12], [15, -7], [17, -11], [19, -9], [16, -14], [12, -6], [18, -13]]) {
+  // Vrai biome Foret de Bouleaux + 1 Grand Bouleau + Cochons + Cabane Abandonnee sur la Base Plate !
+  for (const [gx, gy] of [[11, -9], [13, -12], [15, -7], [19, -9], [16, -14], [12, -6], [18, -13]]) {
     world.objects.push(makeObject('birch_tree', gx, gy));
   }
+  world.objects.push(makeObject('big_birch_tree', 17, -11));
   const pigHerd = 'herd_bp_pigs';
   world.animals.push(makeAnimal('pig', 14 * TILE_SIZE, -10 * TILE_SIZE, pigHerd, 'male'));
   world.animals.push(makeAnimal('pig', 15.4 * TILE_SIZE, -9.5 * TILE_SIZE, pigHerd, 'female'));
@@ -699,6 +742,7 @@ export function makeObject(type, gx, gy, rotation = 0) {
 
   if (type === 'tree') return { id: nextObjId++, type, gx, gy, x, y, hp: 60, maxHp: 60, radius: 18, solid: true, drop: 'wood', dropAmount: 3, shakeTimer: 0 };
   if (type === 'birch_tree') return { id: nextObjId++, type, gx, gy, x, y, hp: 75, maxHp: 75, radius: 18, solid: true, drop: 'birch_wood', dropAmount: 2, shakeTimer: 0 };
+  if (type === 'big_birch_tree') return { id: nextObjId++, type, gx, gy, x, y, hp: 320, maxHp: 320, radius: 22, solid: true, drop: 'birch_wood', dropAmount: 10, shakeTimer: 0 };
   if (type === 'big_tree') return { id: nextObjId++, type, gx, gy, x, y, hp: 155, maxHp: 155, radius: 22, solid: true, drop: 'wood', dropAmount: 5, shakeTimer: 0 };
   if (type === 'apple_big_tree') return { id: nextObjId++, type, gx, gy, x, y, hp: 155, maxHp: 155, radius: 22, solid: true, drop: 'wood', dropAmount: 5, shakeTimer: 0 };
   if (type === 'rock') return { id: nextObjId++, type, gx, gy, x, y, hp: 75, maxHp: 75, radius: 18, solid: true, drop: 'stone', dropAmount: 3, shakeTimer: 0 };
@@ -734,9 +778,25 @@ export function makeObject(type, gx, gy, rotation = 0) {
   return null;
 }
 
-export function createCorpse(x, y, slots) {
-  const items = slots.filter(Boolean).map(s => ({ id: s.id, count: s.count }));
-  return { id: nextObjId++, x, y, items };
+export function createCorpse(x, y, slots, isAncient = false) {
+  const items = slots.filter(Boolean).map(s => ({ ...s }));
+  return { id: nextObjId++, x, y, items, isAncient };
+}
+
+export function getBiomeNameAt(world, px, py) {
+  if (!world) return 'Plains';
+  const gx = Math.floor(px / TILE_SIZE);
+  const gy = Math.floor(py / TILE_SIZE);
+  const t = getTileAtGrid(world, gx, gy);
+  if (t === 0) return world.isBasePlate ? 'Lake' : 'Ocean';
+  if (t === 1) return 'Beach';
+  if (t === 4) return 'Birch Biome';
+  if (t === 3) return 'Forest';
+  if (!world.isBasePlate) {
+    const noises = getWorldNoises(world);
+    if (noises.rock(gx * 0.072, gy * 0.072) > 0.60) return 'Rock Biome';
+  }
+  return world.isBasePlate ? 'Base Plate' : 'Plains';
 }
 
 export function isNearWater(world, px, py) {

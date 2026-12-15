@@ -1,4 +1,4 @@
-export const GAME_VERSION = '0.12.3';
+export const GAME_VERSION = '0.12.4';
 export const TILE_SIZE = 48;
 export const CHUNK_SIZE = 16;
 
@@ -269,6 +269,14 @@ export const CODEX_ENTITIES = [
     lore: 'Arbre a ecorce blanche striee typique de la Foret de Bouleaux.'
   },
   {
+    id: 'entity_big_birch_tree',
+    tab: 'nature',
+    name: 'Grand Bouleau',
+    sprite: 'entity_big_birch_tree',
+    stats: '320 PV | Hache requise | Recolte : +10 Bois de Bouleau',
+    lore: 'Geant blanc ultra rare (1 seul par Birch Biome). Tres long a abattre mais fournit 10 Bois de Bouleau.'
+  },
+  {
     id: 'entity_big_tree',
     tab: 'nature',
     name: 'Grand Arbre',
@@ -329,6 +337,7 @@ export const CODEX_BONUS_INFO = {
   wood: 'Le bois est le pilier de toute survie : il sert aux premiers outils, aux constructions, aux fortifications au Marteau (3 Bois) et comme combustible de base dans le Four (1 cuisson).',
   birch_wood: 'Recolte sur les Bouleaux dans la Foret de Bouleaux. Au Combineur, 4 Bois de Bouleau doublent la durabilite de n importe quel outil en pierre (300 utilisations).',
   entity_birch_tree: 'Reconnaissable a son tronc blanc strie et son feuillage vert clair, le Bouleau pousse en forets ou vivent de nombreux cochons.',
+  entity_big_birch_tree: 'Arbre colossal unique par Birch Biome (320 PV, Hache obligatoire). Il offre 10 Bois de Bouleau d un seul coup.',
   entity_pig: 'Le Cochon vit surtout dans la Foret de Bouleaux. Il donne uniquement des Cotelettes de Porc crues (+52 Faim, +24 Vie une fois cuites au Four).',
   pork_raw: 'Cotelette de porc crue (+20 Faim). A cuire au Four pour un excellent apport.',
   pork_cooked: 'Cotelette de porc grillee au Four (+52 Faim, +24 Vie) : excellent compromis entre le mouton et le steak.',

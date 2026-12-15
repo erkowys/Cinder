@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>CINDER v0.12.3 - Survie 2D</title>
+  <title>CINDER v0.12.4 - Survie 2D</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -26,7 +26,7 @@
         <button id="btn-settings" class="menu-btn">PARAMETRES</button>
         <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
       </div>
-      <div class="menu-version">v0.12.3 &mdash; Drag &amp; Drop &amp; UI Memory Patch</div>
+      <div class="menu-version">v0.12.4 &mdash; Xaero Map, Relics &amp; Birch Giants Update</div>
     </div>
   </div>
 
@@ -117,6 +117,16 @@
         <button class="close-btn" data-close="changelog-modal">X</button>
       </div>
       <div class="modal-body changelog-content">
+        <div class="log-entry">
+          <div class="log-ver">v0.12.4 &mdash; Xaero Map, Relics &amp; Birch Giants Update</div>
+          <ul>
+            <li>Minimap &amp; Carte du Monde style Xaero (touche U) : biome dynamique en anglais (Birch Biome, Rock Biome, Forest, Plains, Beach, Ocean), coordonnees X/Y en direct, radar creatures et Grande Carte du Monde interactive (zoom, deplacement, recentrage) ouvrable a tout moment avec U, separee de la Carte au Tresor parchemin.</li>
+            <li>Tresors &amp; Coffre au Tresor refaits : detection fiable (herbe &amp; sable, tolerance 2 cases), nouveau sprite de Coffre au Tresor dore dans son trou creuse, et animation de la Carte au Tresor qui se dechire quand le coffre est vide.</li>
+            <li>Anciens cadavres distincts : nouveau sprite squelettique en haillons (bien different du joueur), trouvables rarement a l'air libre ou en creusant.</li>
+            <li>Cabanons abandonnes corriges &amp; plus rares : 100% PV au spawn (zero barre de vie), aucun animal bloque dedans, plus rares, et impossible de les demonter avec X (il faut les casser a l'outil ou a la main).</li>
+            <li>Grand Arbre de Bouleau (Big Birch Tree) : 320 PV, hache requise, donne 10 Bois de Bouleau, limite a 1 maximum par biome Birch.</li>
+          </ul>
+        </div>
         <div class="log-entry">
           <div class="log-ver">v0.12.3 &mdash; Drag &amp; Drop &amp; UI Memory Patch</div>
           <ul>
@@ -391,10 +401,13 @@
       </div>
     </div>
 
-    <!-- MINIMAP -->
+    <!-- MINIMAP (STYLE XAERO) -->
     <div id="minimap-wrap">
-      <canvas id="minimap-canvas" width="144" height="144"></canvas>
-      <div class="minimap-label" id="minimap-biome">CARTE</div>
+      <canvas id="minimap-canvas" width="152" height="152"></canvas>
+      <div class="minimap-xaero-footer">
+        <div class="minimap-label" id="minimap-biome">Plains</div>
+        <div class="minimap-coords" id="minimap-coords">X: 0  Y: 0</div>
+      </div>
     </div>
 
     <!-- TUTORIEL DE DEPART (5 OBJECTIFS) -->
@@ -633,18 +646,57 @@
       </div>
     </div>
 
-    <!-- CARTE AU TRESOR ETENDUE (TOUCHE U — DEPLACEMENT LIBRE) -->
+    <!-- CARTE AU TRESOR PARCHEMIN (OBJET EN MAIN — CLIC DROIT / C) -->
     <div id="map-overlay" class="map-hud-overlay hidden">
-      <div id="map-window" class="map-expanded-window">
+      <div id="map-window" class="treasure-parchment-window">
         <div class="panel-header">
-          <span>CARTE ETENDUE &mdash; TRESOR (U pour fermer)</span>
+          <span>CARTE AU TRESOR (PARCHEMIN)</span>
           <button id="map-close" class="close-btn">X</button>
         </div>
         <div class="map-parchment-wrap">
-          <canvas id="treasure-map-canvas" width="460" height="460"></canvas>
+          <canvas id="treasure-map-canvas" width="340" height="340"></canvas>
         </div>
         <div id="treasure-map-hint" class="map-hint-text">Rejoignez la croix rouge et creusez avec une pelle !</div>
       </div>
+    </div>
+
+    <!-- GRANDE CARTE DU MONDE STYLE XAERO (TOUCHE U — OUVERTE A TOUT MOMENT) -->
+    <div id="worldmap-overlay" class="modal-overlay hidden">
+      <div id="worldmap-window">
+        <div class="panel-header">
+          <span>WORLD MAP &mdash; XAERO VIEW <span class="hint-inline" id="worldmap-meta">(Molette : Zoom &bull; Glisser : Deplacer &bull; U : Fermer)</span></span>
+          <div class="header-actions">
+            <button id="worldmap-zoom-out" class="hud-btn secondary">-</button>
+            <button id="worldmap-zoom-in" class="hud-btn secondary">+</button>
+            <button id="worldmap-recenter" class="hud-btn secondary">Recentrer</button>
+            <button id="worldmap-close" class="close-btn">X</button>
+          </div>
+        </div>
+        <div class="worldmap-canvas-wrap">
+          <canvas id="worldmap-canvas" width="760" height="500"></canvas>
+        </div>
+        <div class="worldmap-footer">
+          <span id="worldmap-coords">Position : X 0, Y 0</span>
+          <span class="worldmap-legend">
+            <i class="wm-dot" style="background:#558c44"></i>Plains
+            <i class="wm-dot" style="background:#3d6e31"></i>Forest
+            <i class="wm-dot" style="background:#74b552"></i>Birch
+            <i class="wm-dot" style="background:#d8c088"></i>Beach
+            <i class="wm-dot" style="background:#1d5d8a"></i>Ocean
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ANIMATION CARTE AU TRESOR DECHIREE -->
+    <div id="map-tear-fx" class="hidden">
+      <div class="tear-half tear-left">
+        <div class="tear-paper"></div>
+      </div>
+      <div class="tear-half tear-right">
+        <div class="tear-paper"></div>
+      </div>
+      <div class="tear-caption">Carte au Tresor dechiree !</div>
     </div>
 
     <!-- MENU PAUSE -->
