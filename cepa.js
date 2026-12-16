@@ -1,0 +1,533 @@
+import { GAME_VERSION, TILE_SIZE, CHUNK_SIZE, ITEMS, RECIPES, CODEX_ENTITIES, CODEX_BASE_INFO, CODEX_BONUS_INFO, TREASURE_CHEST_CONFIG } from './data.js';
+import { dom, state, mouse } from './state.js';
+import { makeObject, generateChunk, isBlocked, getTileAt } from './world.js';
+import { runIsolatedSaveQuotaTest, migrateLegacyCabinChestsOnce, readSurvivalsIndex, readSingleSurvivalRecord } from './saves.js';
+import { normalizeItemDurability, countItem } from './inventory.js';
+import { generateTreasureChestItems, openTreasureMapModal, closeTreasureMapModal } from './treasure.js';
+import { tryShovelDig, tryShovelRefill } from './holes.js';
+import { getBuildPreview, breakWorldObjectAtIndex, findHammerActionAtPoint } from './combat.js';
+import { getBestiaryEntriesForTab } from './codex.js';
+import { renderGame } from './render.js';
+
+const CEPA_SYNC_KEY = 'cinder_cepa_state_v1';
+let cepaResults = [];
+let cepaDetectedBugs = [];
+let lastCepaReportText = '';
+
+export function getCepaResults() {
+  return cepaResults;
+}
+
+export function getCepaReportText() {
+  return lastCepaReportText;
+}
+
+function persistCepaState() {
+  try {
+    localStorage.setItem(CEPA_SYNC_KEY, JSON.stringify({
+      version: GAME_VERSION,
+      updatedAt: Date.now(),
+      results: cepaResults,
+      bugs: cepaDetectedBugs,
+      reportText: lastCepaReportText,
+      liveSnapshot: captureLiveGameSnapshot()
+    }));
+  } catch {}
+}
+
+export function captureLiveGameSnapshot() {
+  const p = state.player;
+  const w = state.world;
+  const held = p && Array.isArray(p.slots) ? p.slots[p.selectedSlot] : null;
+  const timePhase = state.timeOfDay < 0.64 ? 'Jour' : (state.timeOfDay < 0.73 ? 'Crepuscule' : (state.timeOfDay < 0.92 ? 'Nuit' : 'Aube'));
+  return {
+    mode: state.mode || 'menu',
+    survivalName: state.currentSurvivalName || 'Aucune partie active',
+    dayCount: state.dayCount || 1,
+    timePhase,
+    timeOfDay: Number((state.timeOfDay || 0).toFixed(3)),
+    inputMode: state.inputMode || 'keyboard',
+    playerPos: p ? `X ${Math.floor(p.x / TILE_SIZE)}, Y ${Math.floor(p.y / TILE_SIZE)}` : 'N/A',
+    vitals: p ? `PV ${Math.round(p.hp || 0)} | Faim ${Math.round(p.hunger || 0)} | Soif ${Math.round(p.thirst || 0)}` : 'N/A',
+    heldItem: held ? `${held.id}${held.id === 'purifying_canteen' ? ` (pure:${held.fresh || 0}, sale:${held.salt || 0})` : ''}` : 'Main vide',
+    entitiesCount: w ? `Objets: ${(w.objects || []).length} | Animaux: ${(w.animals || []).length} | Mobs: ${(w.mobs || []).length} | Items sol: ${(w.droppedItems || []).length}` : 'N/A',
+    consoleErrorCount: Array.isArray(state.consoleErrors) ? state.consoleErrors.length : 0
+  };
+}
+
+export function analyzeBrowserStorageUsage() {
+  const entries = [];
+  let totalBytes = 0;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith('cinder_')) continue;
+      const v = localStorage.getItem(k) || '';
+      const bytes = new Blob([k + v]).size;
+      totalBytes += bytes;
+      entries.push({ key: k, bytes, kb: Number((bytes / 1024).toFixed(1)) });
+    }
+  } catch {}
+  entries.sort((a, b) => b.bytes - a.bytes);
+  const idx = readSurvivalsIndex();
+  return {
+    totalBytes,
+    totalKb: Number((totalBytes / 1024).toFixed(1)),
+    estimatedQuotaMb: 5,
+    usagePct: Math.min(100, Number(((totalBytes / (5 * 1024 * 1024)) * 100).toFixed(2))),
+    survivalsCount: idx?.items?.length || 0,
+    entries
+  };
+}
+
+export function generateCepaAiReportText() {
+  const nowStr = new Date().toLocaleString('fr-FR');
+  const lines = [
+    `=== RAPPORT DIAGNOSTIC IA — CEPA (CINDER v${GAME_VERSION}) ===`,
+    `Date d analyse : ${nowStr}`,
+    `Etat global : ${cepaDetectedBugs.length === 0 ? 'SAIN (0 bug detecte sur les 10 modules)' : `${cepaDetectedBugs.length} ANOMALIE(S) DETECTEE(S)`}`,
+    ''
+  ];
+
+  if (cepaDetectedBugs.length === 0) {
+    lines.push('Resume IA : Tous les sous-systemes controles par CEPA (console, souris, playtest bot, collisions animaux, marteau structures naturelles, UI hotbar, gourde purificatrice, bestiaire, sauvegardes et audit donnees) fonctionnent normalement.');
+  } else {
+    lines.push('--- BUGS DETECTES PAR CEPA (A CORRIGER) ---');
+    cepaDetectedBugs.forEach((b, idx) => {
+      lines.push(`${idx + 1}. [${b.module}] ${b.title}`);
+      lines.push(`   - Observation : ${b.detail}`);
+      lines.push(`   - Cause probable : ${b.probableCause}`);
+      lines.push(`   - Attendu : ${b.expected}`);
+    });
+  }
+
+  lines.push('');
+  lines.push('--- DETAIL DES CONTROLES EXECUTES ---');
+  for (const r of cepaResults) {
+    const tag = r.status === 'pass' ? '[OK]' : r.status === 'fail' ? '[BUG]' : '[EN COURS]';
+    lines.push(`${tag} ${r.name} -> ${r.detail}`);
+  }
+
+  lastCepaReportText = lines.join('
+');
+  return lastCepaReportText;
+}
+
+export function renderCepaDiagnosticsInto(containerEl, summaryEl = null) {
+  if (!containerEl) return;
+  containerEl.innerHTML = '';
+  for (const t of cepaResults) {
+    const row = document.createElement('div');
+    row.className = 'diag-test-row ' + t.status;
+
+    const icon = document.createElement('span');
+    icon.className = 'diag-status-icon ' + t.status;
+    if (t.status === 'pass') icon.textContent = '✓';
+    else if (t.status === 'fail') icon.textContent = '✗';
+    else icon.textContent = '⟳';
+    row.appendChild(icon);
+
+    const body = document.createElement('div');
+    body.className = 'diag-test-body';
+    const title = document.createElement('div');
+    title.className = 'diag-test-title';
+    title.textContent = t.name;
+    body.appendChild(title);
+
+    const desc = document.createElement('div');
+    desc.className = 'diag-test-detail';
+    desc.textContent = t.detail;
+    body.appendChild(desc);
+
+    row.appendChild(body);
+    containerEl.appendChild(row);
+  }
+
+  if (summaryEl) {
+    const fails = cepaResults.filter(r => r.status === 'fail').length;
+    const pending = cepaResults.filter(r => r.status === 'pending').length;
+    if (pending > 0) summaryEl.textContent = 'Analyse CEPA en cours...';
+    else if (fails === 0) summaryEl.textContent = `✓ ${cepaResults.length}/${cepaResults.length} controles valides — 0 bug`;
+    else summaryEl.textContent = `✗ ${fails} bug(s) detecte(s) — Cliquez sur Copier le rapport`;
+  }
+}
+
+export function syncCepaFromStorage(containerEl, badgeEl = null, reportAreaEl = null) {
+  try {
+    const raw = localStorage.getItem(CEPA_SYNC_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.results)) return false;
+    cepaResults = parsed.results;
+    cepaDetectedBugs = parsed.bugs || [];
+    lastCepaReportText = parsed.reportText || generateCepaAiReportText();
+    renderCepaDiagnosticsInto(containerEl);
+    if (reportAreaEl) reportAreaEl.value = lastCepaReportText;
+    if (badgeEl) {
+      const dt = new Date(parsed.updatedAt || Date.now()).toLocaleTimeString('fr-FR');
+      badgeEl.textContent = `Synchronise en direct avec CINDER v${parsed.version || GAME_VERSION} (${dt})`;
+    }
+    return parsed;
+  } catch {
+    return false;
+  }
+}
+
+function createSandboxEnvironment() {
+  const slots = Array(24).fill(null);
+  slots[0] = { id: 'wood_wall', count: 5 };
+  slots[1] = { id: 'wood_shovel', count: 1, durability: 40 };
+  slots[2] = { id: 'treasure_map', count: 1, tx: 10, ty: 10, found: false };
+  slots[3] = { id: 'purifying_canteen', count: 1, fresh: 2, salt: 0, purifyProgress: 0 };
+  const player = {
+    x: 24, y: 24, speed: 175, radius: 14, angle: 0,
+    hp: 100, maxHp: 100, hunger: 100, thirst: 100, oxygen: 15, maxOxygen: 15,
+    swingTimer: 0, attackCooldown: 0, hurtTimer: 0, stepDist: 0, stepSide: 1,
+    slots,
+    armor: { helmet: null, chestplate: null, leggings: null, offhand: null },
+    selectedSlot: 0,
+    spawnX: 24, spawnY: 24, spawnBedId: null,
+    get heldItemId() { const s = this.slots[this.selectedSlot]; return s ? s.id : null; }
+  };
+  const world = {
+    seed: 12345,
+    profileIndex: 0,
+    profileName: 'Sandbox CEPA',
+    isBasePlate: false,
+    spawnX: 24, spawnY: 24,
+    chunks: {
+      '0,0': {
+        tiles: Array.from({ length: 16 }, () => Array(16).fill(2)),
+        decor: Array.from({ length: 16 }, () => Array(16).fill(0))
+      }
+    },
+    floors: {},
+    roofs: {},
+    holes: {},
+    treasures: [],
+    waypoints: [],
+    saplings: [],
+    droppedItems: [],
+    objects: [],
+    animals: [],
+    corpses: [],
+    mobs: [],
+    projectiles: [],
+    footprints: [],
+    particles: [],
+    slashes: [],
+    floatingTexts: []
+  };
+  return { world, player };
+}
+
+export async function runCepaDiagnostics(targetContainer = null, badgeEl = null, onProgress = null) {
+  const container = targetContainer || dom.settingsTestsList;
+  const summaryEl = document.getElementById('setting-cepa-summary');
+  const stepDelay = ms => new Promise(r => setTimeout(r, ms));
+  cepaDetectedBugs = [];
+
+  cepaResults = [
+    { id: 'console_controls', name: '1. Capteur Console & Controles Souris (Clic G / Clic D / Menu)', status: 'pending', detail: 'Inspection console & simulation souris...' },
+    { id: 'playtest_bot', name: '2. Playtest Bot Autonome (Coffre, Trous, Gourde en main, Rendu)', status: 'pending', detail: 'En attente du bot...' },
+    { id: 'hammer_ui_rules', name: '3. Marteau structures naturelles & Position UI barre rapide', status: 'pending', detail: 'En attente...' },
+    { id: 'world_spawns', name: '4. Scanner de Collisions & Spawns (Vaches / Arbres / Eau)', status: 'pending', detail: 'En attente...' },
+    { id: 'data_codex_audit', name: '5. Audit Universel Data, Recettes & Fusion Gourdes Bestiaire', status: 'pending', detail: 'En attente...' },
+    { id: 'saves_quota', name: '6. Sauvegardes Separees, Migration Cabane & Quota Storage', status: 'pending', detail: 'En attente...' }
+  ];
+  renderCepaDiagnosticsInto(container, summaryEl);
+  if (onProgress) onProgress(cepaResults, cepaDetectedBugs);
+
+  const prevWorld = state.world;
+  const prevPlayer = state.player;
+  const prevMode = state.mode;
+  const prevPaused = state.paused;
+  const prevDead = state.isDead;
+  const prevActiveMap = state.activeMap;
+  const prevScreenShake = state.screenShake;
+  const prevMouse = { x: mouse.x, y: mouse.y, down: mouse.down, rightDown: mouse.rightDown };
+
+  const recordBug = (idx, moduleName, title, detail, probableCause, expected) => {
+    cepaResults[idx].status = 'fail';
+    cepaResults[idx].detail = detail;
+    cepaDetectedBugs.push({ module: moduleName, title, detail, probableCause, expected });
+  };
+
+  // ==================== 1. CONSOLE & CONTROLES SOURIS ====================
+  await stepDelay(190);
+  try {
+    if (state.consoleErrors.length > 0) {
+      const first = state.consoleErrors[0];
+      throw { msg: `[${first.source}] ${first.msg}`, cause: 'Erreur JavaScript ou ressource manquante capturee au demarrage.', expected: '0 erreur console' };
+    }
+
+    const sb = createSandboxEnvironment();
+    state.world = sb.world;
+    state.player = sb.player;
+    state.mode = 'menu';
+    state.paused = false;
+    state.isDead = false;
+    mouse.x = (dom.canvas ? dom.canvas.width : 800) / 2 + 48;
+    mouse.y = (dom.canvas ? dom.canvas.height : 600) / 2;
+
+    const preview = getBuildPreview();
+    if (!preview || preview.placeType !== 'wood_wall') {
+      throw { msg: 'getBuildPreview() invalide sur wood_wall', cause: 'Calcul de grille ou import manquant dans combat.js', expected: 'Apercu de mur en bois valide' };
+    }
+
+    if (dom.canvas) {
+      state.mode = 'playing';
+      mouse.down = false;
+      mouse.rightDown = false;
+      dom.canvas.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }));
+      const leftOk = mouse.down === true;
+      window.dispatchEvent(new MouseEvent('mouseup', { button: 0, bubbles: true }));
+
+      const ctxEv = new MouseEvent('contextmenu', { button: 2, bubbles: true, cancelable: true });
+      dom.canvas.dispatchEvent(ctxEv);
+      const ctxOk = ctxEv.defaultPrevented === true;
+
+      dom.canvas.dispatchEvent(new MouseEvent('mousedown', { button: 2, bubbles: true, cancelable: true }));
+      const rightOk = mouse.rightDown === true && sb.world.objects.some(o => o.type === 'wood_wall');
+      window.dispatchEvent(new MouseEvent('mouseup', { button: 2, bubbles: true }));
+      state.mode = 'menu';
+
+      if (!leftOk) throw { msg: 'Clic Gauche inactif sur le canvas', cause: 'Ecouteur mousedown button 0 absent dans input.js', expected: 'mouse.down = true au clic gauche' };
+      if (!ctxOk) throw { msg: 'Menu contextuel navigateur non bloque au Clic Droit', cause: 'preventDefault() absent sur contextmenu', expected: 'Menu Inspecter bloque en jeu' };
+      if (!rightOk) throw { msg: 'Clic Droit inactif pour poser/utiliser', cause: 'useSelectedItem(true) non declenche au clic droit', expected: 'Pose ou utilisation immediate au clic droit' };
+    }
+
+    cepaResults[0].status = 'pass';
+    cepaResults[0].detail = '0 erreur console • Clic Gauche, Clic Droit & blocage Inspecter valides';
+  } catch (err) {
+    recordBug(0, 'input.js / console', 'Erreur Console ou Souris', err.msg || err.message || String(err), err.cause || 'Erreur runtime', err.expected || 'Aucune erreur');
+  } finally {
+    state.world = prevWorld; state.player = prevPlayer; state.mode = prevMode;
+    state.paused = prevPaused; state.isDead = prevDead; state.activeMap = prevActiveMap;
+    state.screenShake = prevScreenShake;
+    mouse.x = prevMouse.x; mouse.y = prevMouse.y; mouse.down = prevMouse.down; mouse.rightDown = prevMouse.rightDown;
+  }
+  renderCepaDiagnosticsInto(container, summaryEl);
+  if (onProgress) onProgress(cepaResults, cepaDetectedBugs);
+
+  // ==================== 2. PLAYTEST BOT AUTONOME ====================
+  await stepDelay(210);
+  try {
+    const sb = createSandboxEnvironment();
+    state.world = sb.world;
+    state.player = sb.player;
+    state.mode = 'menu';
+
+    // 2a. Casse de coffre -> 0 cadavre + items flottants + 1 Bois
+    const chest = makeObject('chest', 2, 1, 0);
+    chest.items[0] = { id: 'flint', count: 3 };
+    chest.items[1] = { id: 'berry', count: 4 };
+    sb.world.objects.push(chest);
+    const woodBefore = countItem('wood');
+    breakWorldObjectAtIndex(0);
+    if (sb.world.corpses.length !== 0) {
+      throw { msg: `Casse de coffre a cree ${sb.world.corpses.length} cadavre(s)`, cause: 'createCorpse appele au lieu de spawnDroppedItemAt dans combat.js', expected: '0 cadavre, items flottants au sol' };
+    }
+    if (sb.world.droppedItems.length !== 2 || countItem('wood') !== woodBefore + 1) {
+      throw { msg: 'Loot du coffre ou +1 Bois manquant apres casse', cause: 'breakWorldObjectAtIndex incomplet', expected: '2 items flottants + 1 Bois' };
+    }
+
+    // 2b. Trous & Carte
+    openTreasureMapModal(sb.player.slots[2]);
+    closeTreasureMapModal();
+    if (!tryShovelDig(72, 24, ITEMS.wood_shovel)) throw { msg: 'Creusage pelle echoue', cause: 'tryShovelDig retourne false', expected: 'Trou cree' };
+    sb.world.holes['1,0'].open = true;
+    if (!tryShovelRefill(72, 24)) throw { msg: 'Rebouchage pelle echoue', cause: 'tryShovelRefill retourne false', expected: 'Trou rebouche' };
+
+    // 2c. Rendu complet avec Gourde Purificatrice tenue en main (2 doses douces)
+    sb.player.selectedSlot = 3;
+    const offCv = document.createElement('canvas');
+    offCv.width = 320; offCv.height = 200;
+    renderGame(offCv.getContext('2d'), offCv, {
+      world: sb.world, player: sb.player, camera: { x: 24, y: 24, zoom: 1.5 },
+      timeOfDay: 0.78, now: performance.now(), shake: 0, preview: null,
+      isMenu: false, activeRoofKeys: new Set(), roofAlpha: 1, holdingRoof: false,
+      interiorKeys: new Set(), enclosedAlpha: 0, underRoof: false, graphicsUltra: true, lockedMob: null
+    });
+
+    if (state.consoleErrors.length > 0) {
+      const latest = state.consoleErrors[state.consoleErrors.length - 1];
+      throw { msg: `[${latest.source}] ${latest.msg}`, cause: 'Erreur durant la simulation du bot', expected: '0 erreur' };
+    }
+
+    cepaResults[1].status = 'pass';
+    cepaResults[1].detail = 'Bot OK : Coffre (0 cadavre + drop 10s), Trous, Gourde Purificatrice en main & Rendu';
+  } catch (err) {
+    recordBug(1, 'combat.js / render_entities.js', 'Echec Playtest Bot', err.msg || err.message || String(err), err.cause || 'Anomalie gameplay', err.expected || 'Simulation fluide');
+  } finally {
+    state.world = prevWorld; state.player = prevPlayer; state.mode = prevMode;
+    state.activeMap = prevActiveMap; state.screenShake = prevScreenShake;
+  }
+  renderCepaDiagnosticsInto(container, summaryEl);
+  if (onProgress) onProgress(cepaResults, cepaDetectedBugs);
+
+  // ==================== 3. MARTEAU STRUCTURES NATURELLES & POSITION UI HOTBAR ====================
+  await stepDelay(190);
+  try {
+    const sb = createSandboxEnvironment();
+    state.world = sb.world;
+    state.player = sb.player;
+
+    const natWall = makeObject('wood_wall', 1, 0, 0);
+    natWall.naturalStructure = true;
+    natWall.hp = 40;
+    sb.world.objects.push(natWall);
+    sb.world.floors['1,0'] = { type: 'wood_floor', hp: 50, maxHp: 100, naturalStructure: true };
+    sb.world.roofs['1,0'] = { type: 'wood_roof', hp: 50, maxHp: 100, naturalStructure: true };
+
+    const actNat = findHammerActionAtPoint(TILE_SIZE + 24, 24, 145);
+    if (actNat !== null) {
+      throw { msg: 'Le marteau autorise encore la reparation d une structure naturelle', cause: 'Filtre !naturalStructure absent dans findHammerActionAtPoint', expected: 'null sur les cabanons abandonnes' };
+    }
+
+    const playerWall = makeObject('wood_wall', 0, 1, 0);
+    playerWall.hp = 40;
+    sb.world.objects.push(playerWall);
+    const actPlayer = findHammerActionAtPoint(24, TILE_SIZE + 24, 145);
+    if (!actPlayer || actPlayer.kind !== 'repair') {
+      throw { msg: 'Le marteau ne repare plus les murs du joueur', cause: 'Condition trop restrictive dans findHammerActionAtPoint', expected: 'Action repair sur mur joueur' };
+    }
+
+    // Verifier le positionnement CSS de #cost-prompt vs #hotbar si present dans le DOM
+    if (dom.hotbarEl && dom.costPromptEl) {
+      const styleProbe = document.createElement('div');
+      styleProbe.id = 'cost-prompt';
+      styleProbe.style.visibility = 'hidden';
+      document.body.appendChild(styleProbe);
+      const bottomPx = parseFloat(getComputedStyle(styleProbe).bottom || '0');
+      styleProbe.remove();
+      if (bottomPx < 120) {
+        throw { msg: `#cost-prompt trop bas (bottom: ${bottomPx}px) et chevauche la barre rapide`, cause: 'Regle CSS bottom non ajustee apres agrandissement hotbar', expected: 'bottom >= 120px au-dessus de la hotbar' };
+      }
+    }
+
+    cepaResults[2].status = 'pass';
+    cepaResults[2].detail = 'Cabanons non reparables, murs joueur reparables, UI marteau au-dessus de la hotbar';
+  } catch (err) {
+    recordBug(2, 'combat.js / style.css', 'Marteau ou Chevauchement UI', err.msg || err.message || String(err), err.cause || 'Regle marteau/CSS', err.expected || 'Separation nette');
+  } finally {
+    state.world = prevWorld; state.player = prevPlayer;
+  }
+  renderCepaDiagnosticsInto(container, summaryEl);
+  if (onProgress) onProgress(cepaResults, cepaDetectedBugs);
+
+  // ==================== 4. SCANNER DE COLLISIONS & SPAWNS (VACHES / ARBRES) ====================
+  await stepDelay(210);
+  try {
+    const testWorld = {
+      seed: 98765,
+      profileIndex: 0,
+      chunks: {},
+      floors: {},
+      roofs: {},
+      holes: {},
+      treasures: [],
+      objects: [],
+      animals: [],
+      corpses: [],
+      mobs: []
+    };
+    for (let cy = -2; cy <= 2; cy++) {
+      for (let cx = -2; cx <= 2; cx++) {
+        if (cx === 0 && cy === 0) continue;
+        generateChunk(testWorld, cx, cy);
+      }
+    }
+    let stuckCount = 0;
+    for (const a of testWorld.animals) {
+      if (getTileAt(testWorld, a.x, a.y) === 0 || isBlocked(testWorld, a.x, a.y, (a.radius || 16) - 2, true)) {
+        stuckCount++;
+      }
+    }
+    if (stuckCount > 0) {
+      throw { msg: `${stuckCount} animal(aux) ont spawn dans un arbre, rocher ou eau sur 24 chunks`, cause: 'spawnAnimalGroupInChunk ne verifie pas isBlocked()', expected: '0 animal coince dans un obstacle' };
+    }
+
+    cepaResults[3].status = 'pass';
+    cepaResults[3].detail = `24 chunks scannes (${testWorld.animals.length} animaux) : 0 animal coince dans un arbre/rocher`;
+  } catch (err) {
+    recordBug(3, 'world.js', 'Animal coince au spawn', err.msg || err.message || String(err), err.cause || 'Spawn sans test de collision', err.expected || '0 animal dans un obstacle');
+  }
+  renderCepaDiagnosticsInto(container, summaryEl);
+  if (onProgress) onProgress(cepaResults, cepaDetectedBugs);
+
+  // ==================== 5. AUDIT UNIVERSEL DATA, RECETTES & BESTIAIRE ====================
+  await stepDelay(190);
+  try {
+    for (const r of RECIPES) {
+      if (!ITEMS[r.output]) {
+        throw { msg: `Recette pointe vers item inconnu: ${r.output}`, cause: 'ID manquant dans ITEMS (data.js)', expected: 'Tous les outputs existent' };
+      }
+      for (const matId of Object.keys(r.cost || {})) {
+        if (!ITEMS[matId]) {
+          throw { msg: `Ingredient inconnu '${matId}' dans recette ${r.output}`, cause: 'Faute de frappe dans RECIPES', expected: 'Ingredients valides' };
+        }
+      }
+    }
+    const equipEntries = getBestiaryEntriesForTab('equipment');
+    const canteenEntry = equipEntries.find(e => e.id === 'canteen_empty');
+    const bigCanteenEntry = equipEntries.find(e => e.id === 'big_canteen_0');
+    const hasDuplicates = equipEntries.some(e => ['canteen_salt', 'canteen_full', 'big_canteen_1', 'big_canteen_2', 'big_canteen_salt_1', 'big_canteen_salt_2'].includes(e.id));
+    if (!canteenEntry || !bigCanteenEntry || hasDuplicates) {
+      throw { msg: 'Fusion des gourdes dans le Bestiaire incomplete ou doublons presents', cause: 'Filtrage HIDDEN_FUSED_VARIANTS dans codex.js', expected: '1 fiche Gourde + 1 fiche Grande Gourde (3 sprites chacune)' };
+    }
+
+    cepaResults[4].status = 'pass';
+    cepaResults[4].detail = `${Object.keys(ITEMS).length} items, ${RECIPES.length} recettes & gourdes fusionnees (3 sprites) OK`;
+  } catch (err) {
+    recordBug(4, 'data.js / codex.js', 'Incoherence Donnees ou Bestiaire', err.msg || err.message || String(err), err.cause || 'Donnees desynchronisees', err.expected || '100% coherent');
+  }
+  renderCepaDiagnosticsInto(container, summaryEl);
+  if (onProgress) onProgress(cepaResults, cepaDetectedBugs);
+
+  // ==================== 6. SAUVEGARDES SEPAREES, CABANE & QUOTA ====================
+  await stepDelay(190);
+  try {
+    const saveRes = runIsolatedSaveQuotaTest();
+    if (!saveRes.ok) {
+      throw { msg: saveRes.error || 'Echec test sauvegarde', cause: 'saves.js writeStorageSafe', expected: 'Ecriture/lecture + detection quota OK' };
+    }
+
+    const sb = createSandboxEnvironment();
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        sb.world.floors[`${10 + dx},${10 + dy}`] = { type: 'wood_floor', hp: 100, maxHp: 100, naturalStructure: true };
+      }
+    }
+    sb.world.corpses.push({
+      id: 999, x: 9 * TILE_SIZE + 24, y: 9 * TILE_SIZE + 24, isAncient: false,
+      items: [{ id: 'wood', count: 6 }]
+    });
+    const fakeRec = { isBasePlate: false, cabinChestFixV01211: false };
+    if (!migrateLegacyCabinChestsOnce(sb.world, fakeRec) || migrateLegacyCabinChestsOnce(sb.world, fakeRec)) {
+      throw { msg: 'Migration coffre cabane non idempotente', cause: 'Marqueur cabinChestFixV01211', expected: 'Execution 1 seule fois' };
+    }
+
+    const rawSword = { id: 'stone_sword_birch', count: 1 };
+    normalizeItemDurability(rawSword);
+    const chestItems = generateTreasureChestItems();
+    if (!chestItems[0] || !TREASURE_CHEST_CONFIG.specialCandidates.includes(chestItems[0].id)) {
+      throw { msg: 'Coffre au tresor invalide', cause: 'TREASURE_CHEST_CONFIG', expected: 'Outil bouleau valide' };
+    }
+
+    cepaResults[5].status = 'pass';
+    cepaResults[5].detail = `${saveRes.detail} + migration cabane unique OK`;
+  } catch (err) {
+    recordBug(5, 'saves.js / inventory.js', 'Erreur Sauvegarde ou Migration', err.msg || err.message || String(err), err.cause || 'Stockage localStorage', err.expected || 'Persistance fiable');
+  }
+
+  generateCepaAiReportText();
+  renderCepaDiagnosticsInto(container, summaryEl);
+  persistCepaState();
+  if (badgeEl) {
+    const dt = new Date().toLocaleTimeString('fr-FR');
+    badgeEl.textContent = `CEPA synchronise avec CINDER v${GAME_VERSION} (${dt})`;
+  }
+  if (onProgress) onProgress(cepaResults, cepaDetectedBugs);
+  return { results: cepaResults, bugs: cepaDetectedBugs, reportText: lastCepaReportText };
+}

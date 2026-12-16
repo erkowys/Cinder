@@ -297,7 +297,7 @@ function drawPlayer(ctx, player, now, world) {
     ctx.translate(12, -11);
     ctx.rotate(Math.PI / 2 - 0.12);
     ctx.translate(-12, -18);
-    drawItemSprite(ctx, player.armor.offhand.id, 24);
+    drawItemSprite(ctx, player.armor.offhand.id, 24, player.armor.offhand);
     ctx.restore();
   }
 
@@ -306,6 +306,7 @@ function drawPlayer(ctx, player, now, world) {
   ctx.fillStyle = '#f0be97';
   ctx.beginPath(); ctx.arc(12, 10, 4.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
+  const heldSlot = Array.isArray(player.slots) ? player.slots[player.selectedSlot] : null;
   if (player.heldItemId && ITEMS[player.heldItemId]) {
     const isTorch = player.heldItemId === 'torch' || player.heldItemId === 'bone_torch';
     if (isTorch) {
@@ -313,14 +314,14 @@ function drawPlayer(ctx, player, now, world) {
       ctx.translate(13, 10);
       ctx.rotate(Math.PI / 2 + 0.12);
       ctx.translate(-13, -19);
-      drawItemSprite(ctx, player.heldItemId, 26);
+      drawItemSprite(ctx, player.heldItemId, 26, heldSlot);
       ctx.restore();
     } else {
       ctx.save();
       ctx.translate(16, 11);
       ctx.rotate(0.7);
       ctx.translate(-13, -13);
-      drawItemSprite(ctx, player.heldItemId, 26);
+      drawItemSprite(ctx, player.heldItemId, 26, heldSlot);
       ctx.restore();
     }
   }

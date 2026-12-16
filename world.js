@@ -187,28 +187,45 @@ function spawnAnimalGroupInChunk(world, cx, cy, chunkTiles) {
   const centerX = gx0 * TILE_SIZE + TILE_SIZE / 2;
   const centerY = gy0 * TILE_SIZE + TILE_SIZE / 2;
 
+  const findSafeAnimalSpot = (baseX, baseY, radius) => {
+    const probes = [
+      [0, 0], [28, 0], [-28, 0], [0, 28], [0, -28],
+      [26, 26], [-26, 26], [26, -26], [-26, -26],
+      [48, 0], [-48, 0], [0, 48], [0, -48]
+    ];
+    for (const [dx, dy] of probes) {
+      const px = baseX + dx;
+      const py = baseY + dy;
+      if (getTileAt(world, px, py) === 0) continue;
+      if (!isBlocked(world, px, py, radius + 4, true)) {
+        return { x: px, y: py };
+      }
+    }
+    return null;
+  };
+
   const herdId = 'herd_' + nextObjId++;
   if (groupType === 'sheep') {
     const sheepOffsets = seededRand(world.seed, cx, cy, 904) < 0.45
       ? [[-24, 0, 'male'], [22, 8, 'female'], [0, -24, 'female']]
       : [[-22, 0, 'male'], [22, 8, 'female']];
     for (const [ox, oy, gender] of sheepOffsets) {
-      const ax = centerX + ox; const ay = centerY + oy;
-      if (getTileAt(world, ax, ay) !== 0) world.animals.push(makeAnimal('sheep', ax, ay, herdId, gender));
+      const spot = findSafeAnimalSpot(centerX + ox, centerY + oy, 15);
+      if (spot) world.animals.push(makeAnimal('sheep', spot.x, spot.y, herdId, gender));
     }
   } else if (groupType === 'pig') {
     const pigOffsets = [[0, 0], [-28, -12], [28, 12]];
     for (let i = 0; i < pigOffsets.length; i++) {
       const [ox, oy] = pigOffsets[i];
-      const ax = centerX + ox; const ay = centerY + oy;
-      if (getTileAt(world, ax, ay) !== 0) world.animals.push(makeAnimal('pig', ax, ay, herdId, i === 0 ? 'male' : 'female'));
+      const spot = findSafeAnimalSpot(centerX + ox, centerY + oy, 15);
+      if (spot) world.animals.push(makeAnimal('pig', spot.x, spot.y, herdId, i === 0 ? 'male' : 'female'));
     }
   } else {
     const offsets = [[0, 0], [-34, -16], [36, -14], [0, 28]];
     for (let i = 0; i < offsets.length; i++) {
       const [ox, oy] = offsets[i];
-      const ax = centerX + ox; const ay = centerY + oy;
-      if (getTileAt(world, ax, ay) !== 0) world.animals.push(makeAnimal('cow', ax, ay, herdId, i === 0 ? 'male' : 'female'));
+      const spot = findSafeAnimalSpot(centerX + ox, centerY + oy, 18);
+      if (spot) world.animals.push(makeAnimal('cow', spot.x, spot.y, herdId, i === 0 ? 'male' : 'female'));
     }
   }
 }

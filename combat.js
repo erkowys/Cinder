@@ -31,9 +31,9 @@ export function findHammerActionAtPoint(wx, wy, maxRange = 145) {
   const cx = gx * TILE_SIZE + TILE_SIZE / 2;
   const cy = gy * TILE_SIZE + TILE_SIZE / 2;
 
-  // 1. Reparation prioritaire sur tout objet joueur endommage
+  // 1. Reparation prioritaire sur tout objet joueur endommage (jamais les structures naturelles)
   for (const obj of state.world.objects) {
-    if (!PLAYER_STRUCTURES.has(obj.type) || obj.gx !== gx || obj.gy !== gy) continue;
+    if (!PLAYER_STRUCTURES.has(obj.type) || obj.naturalStructure || obj.isTreasure || obj.gx !== gx || obj.gy !== gy) continue;
     if (obj.hp < obj.maxHp) {
       return {
         kind: 'repair',
@@ -46,9 +46,9 @@ export function findHammerActionAtPoint(wx, wy, maxRange = 145) {
     }
   }
 
-  // 2. Reparation sur toit endommage
+  // 2. Reparation sur toit joueur endommage (jamais toit naturel)
   const rf = state.world.roofs[key];
-  if (rf && typeof rf === 'object' && rf.hp < rf.maxHp) {
+  if (rf && typeof rf === 'object' && !rf.naturalStructure && rf.hp < rf.maxHp) {
     return {
       kind: 'repair',
       targetKind: 'roof',
@@ -59,9 +59,9 @@ export function findHammerActionAtPoint(wx, wy, maxRange = 145) {
     };
   }
 
-  // 3. Reparation sur sol endommage
+  // 3. Reparation sur sol joueur endommage (jamais sol naturel)
   const fl = state.world.floors[key];
-  if (fl && typeof fl === 'object' && fl.hp < fl.maxHp) {
+  if (fl && typeof fl === 'object' && !fl.naturalStructure && fl.hp < fl.maxHp) {
     return {
       kind: 'repair',
       targetKind: 'floor',
@@ -72,9 +72,9 @@ export function findHammerActionAtPoint(wx, wy, maxRange = 145) {
     };
   }
 
-  // 4. Fortification uniquement sur Murs en Pierre et Portes en Pierre (jamais sols/toits)
+  // 4. Fortification uniquement sur Murs en Pierre et Portes en Pierre construits par le joueur
   for (const obj of state.world.objects) {
-    if ((obj.type === 'stone_wall' || obj.type === 'stone_door') && !obj.fortified && obj.gx === gx && obj.gy === gy) {
+    if ((obj.type === 'stone_wall' || obj.type === 'stone_door') && !obj.naturalStructure && !obj.fortified && obj.gx === gx && obj.gy === gy) {
       return {
         kind: 'fortify',
         targetKind: 'object',

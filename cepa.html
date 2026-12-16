@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CEPA &mdash; Controleur IA &amp; Playtest CINDER v0.12.13</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%231c130d%27/%3E%3Cpath d=%27M16 4c3 5 8 8 8 14a8 8 0 1 1-16 0c0-3 1.5-6 3.5-8-.2 2.2 1 3.5 2.5 3.5C13.5 10 14.5 7 16 4z%27 fill=%27%23ff8c38%27/%3E%3Cpath d=%27M16 12c1.8 2.8 4 4.5 4 7.5a4 4 0 1 1-8 0c0-2.5 1.8-4.8 4-7.5z%27 fill=%27%23ffd166%27/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    body {
+      overflow: auto !important;
+      background: #100c09;
+      color: #f3e8d8;
+      font-family: "Trebuchet MS", sans-serif;
+      margin: 0;
+      padding: 24px 16px 48px;
+    }
+    .cepa-shell {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .cepa-topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: linear-gradient(180deg, #261b14 0%, #17100c 100%);
+      border: 2px solid #755338;
+      border-radius: 12px;
+      padding: 18px 22px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.75);
+    }
+    .cepa-title-group h1 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: 1px;
+      color: #ffd584;
+    }
+    .cepa-subtitle {
+      font-size: 12px;
+      color: #c2ae99;
+      margin-top: 4px;
+    }
+    .cepa-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .cepa-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 880px) {
+      .cepa-grid { grid-template-columns: 1fr; }
+    }
+    .cepa-card {
+      background: linear-gradient(180deg, #211711 0%, #150f0b 100%);
+      border: 1.5px solid #59402d;
+      border-radius: 11px;
+      padding: 16px 18px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+    }
+    .cepa-card h2 {
+      margin: 0 0 10px;
+      font-size: 14px;
+      letter-spacing: 0.8px;
+      color: #f5b958;
+      text-transform: uppercase;
+      border-bottom: 1px solid #3d2c20;
+      padding-bottom: 7px;
+    }
+    .cepa-kpi-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .cepa-kpi {
+      background: rgba(14, 10, 8, 0.78);
+      border: 1px solid #453224;
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .cepa-kpi-lbl {
+      font-size: 10px;
+      color: #a8937e;
+      text-transform: uppercase;
+    }
+    .cepa-kpi-val {
+      font-size: 14px;
+      font-weight: 900;
+      color: #ffe8c2;
+      margin-top: 2px;
+    }
+    #cepa-fps-canvas {
+      width: 100%;
+      height: 110px;
+      background: #0d0907;
+      border: 1px solid #453224;
+      border-radius: 8px;
+      display: block;
+    }
+    .cepa-storage-bar-bg {
+      width: 100%;
+      height: 12px;
+      background: #0d0907;
+      border: 1px solid #4f3929;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 8px 0;
+    }
+    .cepa-storage-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #3da35d 0%, #f5b942 80%, #e05648 100%);
+      transition: width 0.35s ease;
+    }
+    .cepa-kv-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 12px;
+    }
+    .cepa-kv-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 8px;
+      background: rgba(14, 10, 8, 0.65);
+      border-radius: 6px;
+      border: 1px solid #36271c;
+    }
+    .cepa-kv-item span:first-child { color: #b5a18c; }
+    .cepa-kv-item strong { color: #f5e9d8; text-align: right; }
+    .cepa-report-box {
+      width: 100%;
+      min-height: 185px;
+      background: #0d0907;
+      color: #e6f5d8;
+      border: 1.5px solid #59402d;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.45;
+      resize: vertical;
+      box-sizing: border-box;
+    }
+    .cepa-console-feed {
+      max-height: 130px;
+      overflow-y: auto;
+      background: #0d0907;
+      border: 1px solid #3d2c20;
+      border-radius: 7px;
+      padding: 8px 10px;
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      color: #a8e6cf;
+    }
+    .cepa-console-feed.has-err { color: #ff8b80; }
+  </style>
+</head>
+<body>
+  <div class="cepa-shell">
+    <div class="cepa-topbar">
+      <div class="cepa-title-group">
+        <h1>CEPA &mdash; Controleur d Erreurs &amp; Playtest Automatique (v0.12.13)</h1>
+        <div id="cepa-sync-badge" class="cepa-subtitle">IA interne de verification en direct &bull; 10 modules actifs</div>
+      </div>
+      <div class="cepa-actions">
+        <button id="btn-cepa-run" class="hud-btn">Lancer l analyse complete</button>
+        <button id="btn-cepa-copy" class="hud-btn secondary">Copier le rapport IA</button>
+        <a href="index.html" class="hud-btn secondary">Retour au jeu</a>
+      </div>
+    </div>
+
+    <div class="cepa-grid">
+      <!-- COLONNE GAUCHE : 6 SUITES + RAPPORT IA -->
+      <div style="display:flex; flex-direction:column; gap:16px;">
+        <div class="cepa-card">
+          <h2>1-6. Playtest Bot, Audit Donnees &amp; Verification Collisions</h2>
+          <div id="cepa-tests-list" class="settings-tests-list"></div>
+        </div>
+
+        <div class="cepa-card">
+          <h2>10. Generateur de Rapport IA (Pret a copier)</h2>
+          <textarea id="cepa-report-area" class="cepa-report-box" readonly></textarea>
+        </div>
+      </div>
+
+      <!-- COLONNE DROITE : FPS GRAPH + STORAGE + LIVE STATE + CONSOLE -->
+      <div style="display:flex; flex-direction:column; gap:16px;">
+        <div class="cepa-card">
+          <h2>7. Moniteur FPS &amp; Frame-Time Temps Reel</h2>
+          <div class="cepa-kpi-row">
+            <div class="cepa-kpi">
+              <div class="cepa-kpi-lbl">FPS Actuel</div>
+              <div id="cepa-fps-val" class="cepa-kpi-val">60 FPS</div>
+            </div>
+            <div class="cepa-kpi">
+              <div class="cepa-kpi-lbl">Frame-Time</div>
+              <div id="cepa-ms-val" class="cepa-kpi-val">16.6 ms</div>
+            </div>
+            <div class="cepa-kpi">
+              <div class="cepa-kpi-lbl">Bugs Detectes</div>
+              <div id="cepa-bugs-val" class="cepa-kpi-val">0</div>
+            </div>
+          </div>
+          <canvas id="cepa-fps-canvas" width="420" height="110"></canvas>
+        </div>
+
+        <div class="cepa-card">
+          <h2>8. Moniteur Memoire &amp; Quota localStorage</h2>
+          <div id="cepa-storage-summary" style="font-size:12px; color:#d9c7b2;">Calcul de l espace utilise...</div>
+          <div class="cepa-storage-bar-bg">
+            <div id="cepa-storage-fill" class="cepa-storage-bar-fill"></div>
+          </div>
+          <div id="cepa-storage-keys" class="cepa-kv-list"></div>
+        </div>
+
+        <div class="cepa-card">
+          <h2>9. Live State Inspector &amp; Capteur Console</h2>
+          <div id="cepa-live-state" class="cepa-kv-list" style="margin-bottom:10px;"></div>
+          <div id="cepa-console-box" class="cepa-console-feed">Aucune erreur console detectee.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { state } from './state.js';
+    import {
+      runCepaDiagnostics, syncCepaFromStorage, analyzeBrowserStorageUsage,
+      captureLiveGameSnapshot, getCepaReportText
+    } from './cepa.js';
+
+    const listEl = document.getElementById('cepa-tests-list');
+    const badgeEl = document.getElementById('cepa-sync-badge');
+    const reportEl = document.getElementById('cepa-report-area');
+    const bugsValEl = document.getElementById('cepa-bugs-val');
+    const copyBtn = document.getElementById('btn-cepa-copy');
+
+    function refreshStoragePanel() {
+      const st = analyzeBrowserStorageUsage();
+      document.getElementById('cepa-storage-summary').textContent =
+        `Utilise : ${st.totalKb} Ko / ~5 120 Ko (${st.usagePct}%) • ${st.survivalsCount} survie(s) indexee(s)`;
+      document.getElementById('cepa-storage-fill').style.width = `${Math.max(2, st.usagePct)}%`;
+      const keysEl = document.getElementById('cepa-storage-keys');
+      keysEl.innerHTML = '';
+      for (const item of st.entries.slice(0, 5)) {
+        const row = document.createElement('div');
+        row.className = 'cepa-kv-item';
+        row.innerHTML = `<span>${item.key}</span><strong>${item.kb} Ko</strong>`;
+        keysEl.appendChild(row);
+      }
+    }
+
+    function refreshLiveStatePanel(snapOverride = null) {
+      const snap = snapOverride || captureLiveGameSnapshot();
+      const liveEl = document.getElementById('cepa-live-state');
+      const rows = [
+        ['Mode / Survie', `${snap.mode} — ${snap.survivalName}`],
+        ['Jour & Cycle', `Jour ${snap.dayCount} (${snap.timePhase} • ${snap.timeOfDay})`],
+        ['Position & Vitaux', `${snap.playerPos} | ${snap.vitals}`],
+        ['Objet tenu', snap.heldItem],
+        ['Entites actives', snap.entitiesCount]
+      ];
+      liveEl.innerHTML = rows.map(([k, v]) => `<div class="cepa-kv-item"><span>${k}</span><strong>${v}</strong></div>`).join('');
+
+      const consoleBox = document.getElementById('cepa-console-box');
+      if (state.consoleErrors && state.consoleErrors.length > 0) {
+        consoleBox.classList.add('has-err');
+        consoleBox.textContent = state.consoleErrors.map(e => `[${e.source}] ${e.msg}`).join('\n');
+      } else {
+        consoleBox.classList.remove('has-err');
+        consoleBox.textContent = '0 erreur console / runtime capturee.';
+      }
+    }
+
+    async function launchFullCepa() {
+      const res = await runCepaDiagnostics(listEl, badgeEl, (results, bugs) => {
+        bugsValEl.textContent = String(bugs.length);
+        bugsValEl.style.color = bugs.length > 0 ? '#ff6b6b' : '#72e69b';
+      });
+      reportEl.value = res.reportText;
+      refreshStoragePanel();
+      refreshLiveStatePanel();
+    }
+
+    document.getElementById('btn-cepa-run').onclick = launchFullCepa;
+    copyBtn.onclick = async () => {
+      const txt = reportEl.value || getCepaReportText();
+      try {
+        await navigator.clipboard.writeText(txt);
+        copyBtn.textContent = 'Copie dans le presse-papiers !';
+        setTimeout(() => { copyBtn.textContent = 'Copier le rapport IA'; }, 2200);
+      } catch {
+        reportEl.select();
+        document.execCommand('copy');
+      }
+    };
+
+    window.addEventListener('storage', e => {
+      if (e.key === 'cinder_cepa_state_v1') {
+        const synced = syncCepaFromStorage(listEl, badgeEl, reportEl);
+        if (synced) {
+          bugsValEl.textContent = String((synced.bugs || []).length);
+          if (synced.liveSnapshot) refreshLiveStatePanel(synced.liveSnapshot);
+          refreshStoragePanel();
+        }
+      }
+    });
+
+    // Graphique FPS & Frame-Time en temps reel
+    const fpsCv = document.getElementById('cepa-fps-canvas');
+    const fCtx = fpsCv.getContext('2d');
+    const fpsHistory = Array(80).fill(60);
+    let lastTs = performance.now();
+    let frameAcc = 0;
+    let lastFpsStamp = performance.now();
+
+    function tickFpsGraph(now) {
+      const dtMs = Math.max(1, now - lastTs);
+      lastTs = now;
+      frameAcc++;
+      if (now - lastFpsStamp >= 350) {
+        const fps = Math.min(144, Math.round((frameAcc * 1000) / (now - lastFpsStamp)));
+        fpsHistory.push(fps);
+        if (fpsHistory.length > 80) fpsHistory.shift();
+        document.getElementById('cepa-fps-val').textContent = `${fps} FPS`;
+        document.getElementById('cepa-ms-val').textContent = `${dtMs.toFixed(1)} ms`;
+        frameAcc = 0;
+        lastFpsStamp = now;
+      }
+
+      fCtx.clearRect(0, 0, fpsCv.width, fpsCv.height);
+      fCtx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+      fCtx.lineWidth = 1;
+      fCtx.beginPath();
+      fCtx.moveTo(0, 55); fCtx.lineTo(fpsCv.width, 55);
+      fCtx.stroke();
+
+      fCtx.strokeStyle = '#72e69b';
+      fCtx.lineWidth = 2;
+      fCtx.beginPath();
+      for (let i = 0; i < fpsHistory.length; i++) {
+        const x = (i / (fpsHistory.length - 1)) * fpsCv.width;
+        const y = fpsCv.height - Math.min(1, fpsHistory[i] / 75) * (fpsCv.height - 14) - 6;
+        if (i === 0) fCtx.moveTo(x, y);
+        else fCtx.lineTo(x, y);
+      }
+      fCtx.stroke();
+      requestAnimationFrame(tickFpsGraph);
+    }
+    requestAnimationFrame(tickFpsGraph);
+
+    launchFullCepa();
+  </script>
+</body>
+</html>

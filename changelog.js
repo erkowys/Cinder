@@ -1,6 +1,16 @@
 // ==================== HISTORIQUE DES MISES A JOUR (EXTERNALISE DE index.html) ====================
 export const CHANGELOG = [
   {
+    versionHtml: 'v0.12.13 &mdash; CEPA Bug Analyzer, Canteen Codex Fusion &amp; Logic Fixes',
+    itemsHtml: [
+      "Nouveau systeme CEPA (cepa.js + cepa.html + onglet CEPA dans Parametres) : playtest bot autonome, graphique FPS temps reel, moniteur memoire localStorage, audit universel des donnees, scanner de collisions/spawns, capteur console et generateur de rapport IA pret a copier.",
+      "Marteau &amp; constructions naturelles : interdiction de reparer ou fortifier les structures naturelles (cabanons abandonnes) ; remontee de la barre de cout de reparation (#cost-prompt) au-dessus de la barre rapide agrandie.",
+      "Spawn des animaux corrige : verification des collisions avec les arbres, rochers et structures lors de l apparition des troupeaux de vaches, moutons et cochons (plus degagement automatique sur les sauvegardes existantes).",
+      "Gourde Purificatrice en main en temps reel : affichage dynamique de ses deux doses (pure, salee ou vide) directement dans la main du joueur.",
+      "Bestiaire &amp; Etabli ameliores : fusion des variantes de la Gourde en Cuir et de la Grande Gourde en Cuir en 1 fiche chacune avec leurs 3 sprites d etats cote a cote, et ajout d un mini pop-up d apercu au survol des recettes dans l etabli."
+    ]
+  },
+  {
     versionHtml: 'v0.12.12 &mdash; Mouse Controls Restore, World Loading Screen &amp; Live Synced Diagnostics',
     itemsHtml: [
       "Restauration complete des controles souris dans input.js : Clic Gauche (attaquer / recolter / tirer), Clic Droit (boire / manger / poser etabli & murs / dormir + blocage du menu contextuel navigateur) et Molette (changement de slot barre rapide).",

@@ -2,7 +2,7 @@ import {
   GAME_VERSION, TILE_SIZE, COOK_TIME_PER_ITEM, PURIFY_TIME_PER_ITEM
 } from './data.js';
 import {
-  createWorld, createBasePlateWorld, makeObject, markObjectGridDirty, migrateLegacyTilesToChunks, ensureChunksAround, syncNextObjId, getBiomeNameAt
+  createWorld, createBasePlateWorld, makeObject, markObjectGridDirty, migrateLegacyTilesToChunks, ensureChunksAround, syncNextObjId, getBiomeNameAt, isBlocked, getTileAt
 } from './world.js';
 import {
   SURVIVALS_DB_KEY, SURVIVALS_INDEX_KEY, SURVIVAL_ITEM_PREFIX, LEGACY_V06_KEY, BASEPLATE_ID, BASE_ZOOM,
@@ -453,6 +453,24 @@ export function launchSurvivalRecord(rec) {
     if (Array.isArray(c.items)) ensureDurabilityOnSlots(c.items);
   }
   ensureChunksAround(state.world, state.player.x, state.player.y, 2);
+
+  // Degager tout animal deja coince dans un arbre/rocher sur une sauvegarde existante
+  for (const a of state.world.animals) {
+    if (isBlocked(state.world, a.x, a.y, a.radius || 16, true)) {
+      for (let r = 24; r <= 120; r += 24) {
+        let freed = false;
+        for (let step = 0; step < 8; step++) {
+          const ang = (step * Math.PI) / 4;
+          const nx = a.x + Math.cos(ang) * r;
+          const ny = a.y + Math.sin(ang) * r;
+          if (getTileAt(state.world, nx, ny) !== 0 && !isBlocked(state.world, nx, ny, a.radius || 16, true)) {
+            a.x = nx; a.y = ny; freed = true; break;
+          }
+        }
+        if (freed) break;
+      }
+    }
+  }
 
   state.camera = { x: state.player.x, y: state.player.y, zoom: BASE_ZOOM };
   state.dayCount = rec.dayCount || 1;

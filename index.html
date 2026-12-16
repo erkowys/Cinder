@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>CINDER v0.12.12 - Survie 2D</title>
+  <title>CINDER v0.12.13 - Survie 2D</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%231c130d%27/%3E%3Cpath d=%27M16 4c3 5 8 8 8 14a8 8 0 1 1-16 0c0-3 1.5-6 3.5-8-.2 2.2 1 3.5 2.5 3.5C13.5 10 14.5 7 16 4z%27 fill=%27%23ff8c38%27/%3E%3Cpath d=%27M16 12c1.8 2.8 4 4.5 4 7.5a4 4 0 1 1-8 0c0-2.5 1.8-4.8 4-7.5z%27 fill=%27%23ffd166%27/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -27,7 +27,7 @@
         <button id="btn-settings" class="menu-btn">PARAMETRES</button>
         <button id="btn-changelog" class="menu-btn">UPDATE LOG</button>
       </div>
-      <div class="menu-version">v0.12.12 &mdash; Mouse Controls Restore, World Loading Screen &amp; Live Synced Diagnostics</div>
+      <div class="menu-version">v0.12.13 &mdash; CEPA Bug Analyzer, Canteen Codex Fusion &amp; Logic Fixes</div>
     </div>
   </div>
 
@@ -53,10 +53,14 @@
   <div id="settings-modal" class="modal-overlay hidden">
     <div class="modal-box">
       <div class="panel-header">
-        <span>PARAMETRES</span>
+        <span>PARAMETRES &amp; CEPA</span>
         <button class="close-btn" data-close="settings-modal">X</button>
       </div>
-      <div class="modal-body settings-list">
+      <div class="settings-tabs-bar">
+        <button type="button" class="settings-tab-btn active" data-stab="general">General</button>
+        <button type="button" class="settings-tab-btn" data-stab="cepa">CEPA &mdash; Diagnostic IA</button>
+      </div>
+      <div id="settings-tab-general" class="modal-body settings-list">
         <div class="setting-row">
           <div>
             <strong>Effets sonores</strong>
@@ -106,18 +110,24 @@
           </div>
           <button id="setting-auto-export-btn" class="hud-btn secondary">COUPE</button>
         </div>
+      </div>
+      <div id="settings-tab-cepa" class="modal-body settings-list hidden">
         <div class="settings-diag-panel">
           <div class="settings-diag-head">
             <div>
-              <strong>Diagnostic &amp; Tests Auto (v0.12.12)</strong>
-              <span>Verification reelle des nouveautes au lancement du jeu</span>
+              <strong>CEPA &mdash; Controleur d Erreurs &amp; Playtest Automatique</strong>
+              <span>IA interne de detection de bugs en direct (v0.12.13)</span>
             </div>
             <div class="settings-diag-actions">
               <button id="setting-rerun-tests-btn" class="hud-btn secondary">Relancer</button>
-              <a href="test-cinder.html" target="_blank" rel="noopener" class="hud-btn">test-cinder.html</a>
+              <a href="cepa.html" target="_blank" rel="noopener" class="hud-btn">Ouvrir CEPA</a>
             </div>
           </div>
           <div id="settings-tests-list" class="settings-tests-list"></div>
+          <div class="cepa-mini-report-bar">
+            <button id="setting-copy-cepa-btn" class="hud-btn">Copier le rapport IA CEPA</button>
+            <span id="setting-cepa-summary" class="cepa-mini-summary">Analyse prete.</span>
+          </div>
         </div>
       </div>
     </div>

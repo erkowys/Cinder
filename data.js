@@ -1,4 +1,4 @@
-export const GAME_VERSION = '0.12.12';
+export const GAME_VERSION = '0.12.13';
 export const TILE_SIZE = 48;
 export const CHUNK_SIZE = 16;
 
@@ -387,15 +387,15 @@ export const CODEX_BASE_INFO = {
   leather_leggings: "Jambieres souples en cuir renforce aux genoux, concues pour proteger les jambes sans entraver la vitesse de course ni l agilite en foret.",
   treasure_map: "Vieux parchemin jauni trouve dans les cabanons abandonnes de l archipel. Il represente les contours d une zone precise et porte une croix rouge marquant l emplacement d un coffre au tresor enfoui.",
   torch: "Baton de bois enduit de resine et coiffe d une flamme vive. Elle perce l obscurite intense de la nuit et permet aussi d enflammer directement les creatures hostiles si vous frappez avec.",
-  canteen_empty: "Gourde souple cousue en cuir etanche, actuellement vide. Elle permet de puiser de l eau directement au bord d un lac ou de l ocean afin de ne pas dependre constamment des baies.",
+  canteen_empty: "Gourde souple cousue en cuir etanche (1 dose). Vide, elle permet de puiser de l eau de mer saumatre (+45 Soif, -12 Faim) au rivage ; une fois purifiee en eau douce, elle offre +55 Soif sans aucun malus.",
   canteen_salt: "Gourde en cuir remplie d eau de mer saumatre. Son gout acre empeche de la consommer directement sans compromettre votre hydratation.",
   canteen_full: "Gourde en cuir remplie d eau douce et purifiee. Une seule gorgee redonne une grande bouffee d hydratation et permet d explorer loin des cotes en toute serenite.",
-  big_canteen_0: "Grande gourde de voyage assemblee au Combineur a partir de deux gourdes en cuir. Sa double contenance permet d emporter deux doses completes dans un seul emplacement de sac.",
+  big_canteen_0: "Grande gourde en cuir assemblee au Combineur (capacite 2 doses). Passe de l etat vide (0/2) a 1 ou 2 doses d eau salee au rivage, puis a 1 ou 2 doses d eau douce pure (+55 Soif par gorgee) apres passage au Purificateur.",
   big_canteen_salt_1: "Grande gourde contenant actuellement une dose d eau salee a traiter. Sa capacite permet encore de puiser une seconde dose avant de passer au Purificateur.",
   big_canteen_salt_2: "Grande gourde remplie a ras bord de deux doses d eau salee. Trop lourde en sel pour etre bue ainsi, elle attend son passage dans un Purificateur.",
   big_canteen_1: "Grande gourde contenant une dose d eau douce prete a boire. Sa capacite double vous laisse la possibilite de la recharger a tout moment.",
   big_canteen_2: "Grande gourde pleine de deux doses d eau douce pure. Elle assure une autonomie hydrique remarquable pour traverser plusieurs biomes sans halte.",
-  purifying_canteen: "Chef-d oeuvre d ingenieurie de survie assemble au Combineur avec une Grande Gourde et du charbon actif. Elle filtre automatiquement l eau salee que vous puisez directement dans votre sac.",
+  purifying_canteen: "Chef-d oeuvre d ingenieurie de survie assemble au Combineur avec une Grande Gourde et du charbon actif (2 doses). Elle filtre automatiquement chaque dose d eau salee en eau douce pure pendant vos deplacements.",
   workbench: "Table de charpentier solide equipee d outils de taille et d assemblage. Elle debloque la majorite des recettes avancees : armes de pierre, armures en cuir, murs, fenetres et stations de camp.",
   combiner: "Atelier d assemblage de precision en pierre, dedie a la fusion d objets deja existants. Il permet d ameliorer vos outils en pierre avec du Bois de Bouleau et de concevoir les gourdes avancees.",
   furnace: "Foyer ferme en pierre maconnee concu specifiquement pour la cuisson des viandes en temps reel. Alimente en bois ou en charbon, il transforme vos prises de chasse en rations nourrissantes et soignantes.",
@@ -476,15 +476,15 @@ export const CODEX_BONUS_INFO = {
   leather_leggings: "Associees au Casque et au Plastron, elles portent votre reduction totale des degats a 32 %, une protection legere mais precieuse en attendant des armures plus lourdes.",
   treasure_map: "Tant que vous gardez une carte dans votre sac, sa croix rouge apparait egalement en repere sur votre minimap et sur la grande carte. Une fois le coffre deterre et entierement vide, le parchemin se dechire definitivement.",
   torch: "Vous pouvez desormais l equiper dans le slot Main Gauche de votre Equipement : elle vous eclaire alors en permanence tout en vous laissant la main droite libre pour manier votre epee, votre hache ou votre arc.",
-  canteen_empty: "L eau puisee dans l ocean est salee et ne peut pas etre bue telle quelle sans risque : il faudra la faire bouillir dans un Purificateur d eau pour la rendre potable.",
+  canteen_empty: "Remplissez-la au bord de l eau puis purifiez-la dans un Purificateur d eau alimente en combustible : une fois videe, elle reste reutilisable a l infini et sert aussi a assembler la Grande Gourde.",
   canteen_salt: "Deposez-la dans un Purificateur d eau alimente en bois ou en charbon : en quelques secondes, la vapeur condensee vous rendra une gourde d eau douce cristalline.",
   canteen_full: "Une fois bue, la gourde redevient vide et reste reutilisable a l infini : pensez a la remplir et la purifier a nouveau des votre retour au camp.",
-  big_canteen_0: "Elle peut contenir un melange de doses salees et d eau douce, et constitue l etape intermediaire indispensable avant de fabriquer la Gourde Purifiante.",
+  big_canteen_0: "Remplissez-la completement (2/2) avant de la purifier pour rentabiliser votre combustible. Elle est aussi le composant central pour forger la Gourde Purificatrice au Combineur.",
   big_canteen_salt_1: "Remplissez-la completement au rivage avant de la purifier afin de rentabiliser au maximum chaque morceau de combustible.",
   big_canteen_salt_2: "Deux cycles rapides au Purificateur suffisent a la transformer en une reserve double d eau douce parfaite pour les longues expeditions.",
   big_canteen_1: "Gardez-la a portee de main lors des sessions de coupe ou de minage intensives : la soif descend plus vite que la faim sous le soleil.",
   big_canteen_2: "C est la reserve standard des survivants aguerris avant de debloquer le filtre autonome au charbon de la Gourde Purifiante.",
-  purifying_canteen: "Tant que vous marchez, son filtre interne convertit progressivement chaque dose salee en eau douce potable sans jamais avoir besoin d un feu ni d un Purificateur fixe.",
+  purifying_canteen: "Son filtre interne convertit progressivement chaque dose salee en eau douce potable (+55 Soif) sans avoir besoin de feu, tout en affichant en temps reel l etat de ses deux doses.",
   workbench: "Il suffit de vous tenir a proximite de l Etabli pour acceder a ses plans d artisanat. En installer un a l interieur d un abri eclaire vous permet de fabriquer tranquillement pendant la nuit.",
   combiner: "Contrairement a l Etabli qui cree des objets a partir de matieres premieres, le Combineur transforme et renforce votre equipement pour lui donner une seconde vie bien plus performante.",
   furnace: "Sa cuisson continue de tourner en arriere-plan meme lorsque vous quittez l interface ou partez explorer les environs. Sa flamme diffuse aussi une douce lumiere chaude qui repousse les tenebres la nuit.",

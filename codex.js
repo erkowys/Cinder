@@ -51,15 +51,59 @@ export function hasBestiaryStation() {
   return false;
 }
 
+const CANTEEN_GROUP_MAP = {
+  canteen_empty: 'canteen_empty',
+  canteen_salt: 'canteen_empty',
+  canteen_full: 'canteen_empty',
+  big_canteen_0: 'big_canteen_0',
+  big_canteen_salt_1: 'big_canteen_0',
+  big_canteen_salt_2: 'big_canteen_0',
+  big_canteen_1: 'big_canteen_0',
+  big_canteen_2: 'big_canteen_0'
+};
+
+const HIDDEN_FUSED_VARIANTS = new Set([
+  'canteen_salt', 'canteen_full',
+  'big_canteen_salt_1', 'big_canteen_salt_2', 'big_canteen_1', 'big_canteen_2'
+]);
+
+const FUSED_CODEX_META = {
+  canteen_empty: {
+    name: 'Gourde en Cuir',
+    stats: '1 dose • +45 Soif (salee) / +55 Soif (douce)',
+    sprites: ['canteen_empty', 'canteen_salt', 'canteen_full'],
+    labels: ['Vide', 'Eau salee', 'Eau douce']
+  },
+  big_canteen_0: {
+    name: 'Grande Gourde en Cuir',
+    stats: '2 doses • +45 Soif (salee) / +55 Soif (douce)',
+    sprites: ['big_canteen_0', 'big_canteen_salt_2', 'big_canteen_2'],
+    labels: ['Vide (0/2)', 'Salee (2/2)', 'Douce (2/2)']
+  },
+  purifying_canteen: {
+    name: 'Gourde Purificatrice',
+    stats: '2 doses auto-filtrees • +55 Soif (douce)',
+    sprites: [
+      { id: 'purifying_canteen', fresh: 2, salt: 0 },
+      { id: 'purifying_canteen', fresh: 1, salt: 1 },
+      { id: 'purifying_canteen', fresh: 0, salt: 0 }
+    ],
+    labels: ['2 Doses Pures', '1 Pure / 1 Salee', 'Vide (0/2)']
+  }
+};
+
 export function discoverCodexEntry(entryId) {
-  if (state.mode !== 'playing' || !entryId || state.discoveredSet.has(entryId)) return;
-  state.discoveredSet.add(entryId);
+  if (state.mode !== 'playing' || !entryId) return;
+  const canonicalId = CANTEEN_GROUP_MAP[entryId] || entryId;
+  if (state.discoveredSet.has(canonicalId)) return;
+  state.discoveredSet.add(canonicalId);
 
   if (hasBestiaryStation() && state.bestiaryNotifsEnabled) {
-    const entity = CODEX_ENTITIES.find(e => e.id === entryId);
-    const item = ITEMS[entryId];
-    const label = entity ? entity.name : (item ? item.name : entryId);
-    const sprite = entity ? entity.sprite : entryId;
+    const entity = CODEX_ENTITIES.find(e => e.id === canonicalId);
+    const fused = FUSED_CODEX_META[canonicalId];
+    const item = ITEMS[canonicalId];
+    const label = entity ? entity.name : (fused ? fused.name : (item ? item.name : canonicalId));
+    const sprite = entity ? entity.sprite : canonicalId;
     showGameToast('Nouvel element dans le Bestiaire', label, sprite, false);
   }
 }
@@ -333,15 +377,22 @@ export function getBestiaryEntriesForTab(tab) {
   } else {
     for (const item of Object.values(ITEMS)) {
       if (item.type !== 'resource' && item.type !== 'food') {
+        if (HIDDEN_FUSED_VARIANTS.has(item.id)) continue;
+        const fused = FUSED_CODEX_META[item.id];
         let st = 'Objet / Construction';
         let cat = 'Equipement';
-        if (item.type === 'tool') { st = `Puissance ${item.power}${item.maxDurability ? ` • Durabilite ${item.maxDurability}` : ''}`; cat = 'Outil / Arme'; }
+        if (fused) { st = fused.stats; cat = 'Hydratation'; }
+        else if (item.type === 'tool') { st = `Puissance ${item.power}${item.maxDurability ? ` • Durabilite ${item.maxDurability}` : ''}`; cat = 'Outil / Arme'; }
         else if (item.type === 'armor') { st = `Protection -${Math.round((item.defense || 0) * 100)}% • Durabilite ${item.maxDurability}`; cat = 'Armure'; }
         else if (item.hp) { st = `${item.hp} PV`; cat = 'Construction'; }
         else if (item.thirst) { st = `+${item.thirst} Soif`; cat = 'Hydratation'; }
         else if (item.type === 'placeable') { st = 'Equipement de camp'; cat = 'Station'; }
         entries.push({
-          id: item.id, name: item.name, sprite: item.id,
+          id: item.id,
+          name: fused ? fused.name : item.name,
+          sprite: item.id,
+          variantSprites: fused ? fused.sprites : null,
+          variantLabels: fused ? fused.labels : null,
           category: cat,
           stats: st,
           baseInfo: CODEX_BASE_INFO[item.id] || item.info || 'Objet fabricable pour votre survie.',
@@ -359,8 +410,20 @@ export function renderBestiaryUI() {
     btn.classList.toggle('active', btn.dataset.btab === state.bestiaryTab);
   });
 
-  const totalDiscoverables = CODEX_ENTITIES.length + Object.keys(ITEMS).length;
-  dom.bestiaryTitle.textContent = `BESTIAIRE & CODEX (${state.discoveredSet.size}/${totalDiscoverables})`;
+  const isEntryDiscovered = id => {
+    if (state.discoveredSet.has(id)) return true;
+    for (const [k, canon] of Object.entries(CANTEEN_GROUP_MAP)) {
+      if (canon === id && state.discoveredSet.has(k)) return true;
+    }
+    return false;
+  };
+  const visibleItemsCount = Object.keys(ITEMS).filter(id => !HIDDEN_FUSED_VARIANTS.has(id)).length;
+  const totalDiscoverables = CODEX_ENTITIES.length + visibleItemsCount;
+  const discoveredVisibleCount = [
+    ...CODEX_ENTITIES.map(e => e.id),
+    ...Object.keys(ITEMS).filter(id => !HIDDEN_FUSED_VARIANTS.has(id))
+  ].filter(isEntryDiscovered).length;
+  dom.bestiaryTitle.textContent = `BESTIAIRE & CODEX (${discoveredVisibleCount}/${totalDiscoverables})`;
   dom.bestiaryContent.innerHTML = '';
 
   if (state.bestiaryTab === 'achievements') {
@@ -419,7 +482,7 @@ export function renderBestiaryUI() {
   // Affichage 2 panneaux style Grounded (Liste a gauche + Fiche detaillee a droite)
   const entries = getBestiaryEntriesForTab(state.bestiaryTab);
   if (!entries.some(e => e.id === state.selectedBestiaryId)) {
-    const firstFound = entries.find(e => state.discoveredSet.has(e.id));
+    const firstFound = entries.find(e => isEntryDiscovered(e.id));
     state.selectedBestiaryId = (firstFound || entries[0])?.id || null;
   }
 
@@ -435,22 +498,44 @@ export function renderBestiaryUI() {
   function renderDetail(ent) {
     rightCol.innerHTML = '';
     if (!ent) return;
-    const found = state.discoveredSet.has(ent.id);
+    const found = isEntryDiscovered(ent.id);
 
     const hero = document.createElement('div');
     hero.className = 'codex-detail-hero';
 
-    const pedestal = document.createElement('div');
-    pedestal.className = 'codex-big-pedestal';
-    if (found) {
-      const cv = document.createElement('canvas');
-      cv.width = 96; cv.height = 96;
-      drawItemSprite(cv.getContext('2d'), ent.sprite, 96);
-      pedestal.appendChild(cv);
+    if (found && Array.isArray(ent.variantSprites) && ent.variantSprites.length > 0) {
+      const multiRow = document.createElement('div');
+      multiRow.className = 'codex-multi-pedestal-row';
+      ent.variantSprites.forEach((spDef, sIdx) => {
+        const card = document.createElement('div');
+        card.className = 'codex-variant-pedestal';
+        const cv = document.createElement('canvas');
+        cv.width = 66; cv.height = 66;
+        const spId = typeof spDef === 'string' ? spDef : spDef.id;
+        const spData = typeof spDef === 'object' ? spDef : null;
+        drawItemSprite(cv.getContext('2d'), spId, 66, spData);
+        card.appendChild(cv);
+        if (ent.variantLabels && ent.variantLabels[sIdx]) {
+          const lbl = document.createElement('span');
+          lbl.textContent = ent.variantLabels[sIdx];
+          card.appendChild(lbl);
+        }
+        multiRow.appendChild(card);
+      });
+      hero.appendChild(multiRow);
     } else {
-      pedestal.textContent = '?';
+      const pedestal = document.createElement('div');
+      pedestal.className = 'codex-big-pedestal';
+      if (found) {
+        const cv = document.createElement('canvas');
+        cv.width = 96; cv.height = 96;
+        drawItemSprite(cv.getContext('2d'), ent.sprite, 96);
+        pedestal.appendChild(cv);
+      } else {
+        pedestal.textContent = '?';
+      }
+      hero.appendChild(pedestal);
     }
-    hero.appendChild(pedestal);
 
     // Statistiques (PV, durabilite...) affichees proprement juste en dessous du sprite
     if (found && ent.stats) {
@@ -503,7 +588,7 @@ export function renderBestiaryUI() {
   }
 
   for (const ent of entries) {
-    const found = state.discoveredSet.has(ent.id);
+    const found = isEntryDiscovered(ent.id);
     const row = document.createElement('div');
     row.className = 'codex-list-item ' + (found ? 'discovered' : 'locked') + (ent.id === state.selectedBestiaryId ? ' active' : '');
 

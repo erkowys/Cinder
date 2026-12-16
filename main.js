@@ -42,7 +42,7 @@ import {
 import { findNearestOpenHole } from './holes.js';
 import { closeTreasureMapModal, closeWorldMapModal } from './treasure.js';
 import { renderChangelog } from './changelog.js';
-import { runAllDiagnostics, renderDiagnosticsInto } from './tests.js';
+import { runCepaDiagnostics, renderCepaDiagnosticsInto, getCepaReportText } from './cepa.js';
 import { pollGamepad, bindInputEvents } from './input.js';
 
 function resize() {
@@ -120,7 +120,7 @@ callbacks.refreshInventoryUI = refreshInventoryUI;
 callbacks.updateDynamicKeyLabels = updateDynamicKeyLabels;
 callbacks.updateSettingsUI = updateSettingsUI;
 callbacks.togglePause = togglePause;
-callbacks.onConsoleErrorCaptured = () => { if (dom.settingsTestsList) renderDiagnosticsInto(dom.settingsTestsList); };
+callbacks.onConsoleErrorCaptured = () => { if (dom.settingsTestsList) renderCepaDiagnosticsInto(dom.settingsTestsList, document.getElementById('setting-cepa-summary')); };
 
 function update(dt, now) {
   if (state.mode === 'menu') {
@@ -1286,10 +1286,32 @@ ensureTouchModuleLoaded();
 const quotaExportBtn = document.getElementById('storage-quota-export-btn');
 if (quotaExportBtn) quotaExportBtn.onclick = exportCurrentSurvivalFromGame;
 
-const rerunTestsBtn = document.getElementById('setting-rerun-tests-btn');
-if (rerunTestsBtn) rerunTestsBtn.onclick = () => runAllDiagnostics();
+document.querySelectorAll('.settings-tab-btn').forEach(btn => {
+  btn.onclick = () => {
+    const tab = btn.dataset.stab;
+    document.querySelectorAll('.settings-tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+    document.getElementById('settings-tab-general')?.classList.toggle('hidden', tab !== 'general');
+    document.getElementById('settings-tab-cepa')?.classList.toggle('hidden', tab !== 'cepa');
+  };
+});
 
-runAllDiagnostics();
+const rerunTestsBtn = document.getElementById('setting-rerun-tests-btn');
+if (rerunTestsBtn) rerunTestsBtn.onclick = () => runCepaDiagnostics();
+
+const copyCepaBtn = document.getElementById('setting-copy-cepa-btn');
+if (copyCepaBtn) {
+  copyCepaBtn.onclick = async () => {
+    const txt = getCepaReportText();
+    if (!txt) return;
+    try {
+      await navigator.clipboard.writeText(txt);
+      copyCepaBtn.textContent = 'Rapport copie !';
+      setTimeout(() => { copyCepaBtn.textContent = 'Copier le rapport IA CEPA'; }, 2000);
+    } catch {}
+  };
+}
+
+runCepaDiagnostics();
 
 let lastTime = performance.now();
 let fpsFrames = 0;

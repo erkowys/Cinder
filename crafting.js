@@ -34,7 +34,7 @@ export function openInventory(station = 'hand') {
 }
 
 export function closeInventory() {
-  state.invOpen = false; state.pickedSlotIndex = null; hideTooltip();
+  state.invOpen = false; state.pickedSlotIndex = null; hideTooltip(); hideCraftHoverPopup();
   dom.invOverlay.classList.add('hidden');
   refreshInventoryUI();
 }
@@ -204,7 +204,12 @@ export function refreshInventoryUI() {
       tile.appendChild(qty);
     }
 
+    tile.addEventListener('mouseenter', e => showCraftHoverPopup(e, r, haveCanteenGlobal, haveBigCanteenGlobal));
+    tile.addEventListener('mousemove', e => positionCraftHoverPopup(e));
+    tile.addEventListener('mouseleave', () => hideCraftHoverPopup());
+
     tile.onclick = () => {
+      hideCraftHoverPopup();
       if (state.selectedRecipeKey === rKey && canCraft) {
         executeCraft(r);
       } else {
@@ -212,7 +217,7 @@ export function refreshInventoryUI() {
         refreshInventoryUI();
       }
     };
-    tile.ondblclick = () => executeCraft(r);
+    tile.ondblclick = () => { hideCraftHoverPopup(); executeCraft(r); };
     grid.appendChild(tile);
   }
   dom.craftList.appendChild(grid);
@@ -285,4 +290,90 @@ export function toggleSmartInventory() {
     const nearBench = findNearestWorkbench(state.world, state.player.x, state.player.y, 86);
     openInventory(nearBench ? 'workbench' : 'hand');
   }
+}
+
+// ==================== MINI POP-UP AU SURVOL DANS L'ETABLI / CRAFT ====================
+let craftHoverPopupEl = null;
+
+function ensureCraftHoverPopup() {
+  if (craftHoverPopupEl) return craftHoverPopupEl;
+  craftHoverPopupEl = document.createElement('div');
+  craftHoverPopupEl.id = 'craft-hover-popup';
+  craftHoverPopupEl.className = 'craft-hover-popup hidden';
+  document.body.appendChild(craftHoverPopupEl);
+  return craftHoverPopupEl;
+}
+
+function positionCraftHoverPopup(e) {
+  if (!craftHoverPopupEl || craftHoverPopupEl.classList.contains('hidden')) return;
+  const pad = 14;
+  const rect = craftHoverPopupEl.getBoundingClientRect();
+  let left = e.clientX + 16;
+  let top = e.clientY + 16;
+  if (left + rect.width > window.innerWidth - pad) left = Math.max(pad, e.clientX - rect.width - 14);
+  if (top + rect.height > window.innerHeight - pad) top = Math.max(pad, e.clientY - rect.height - 14);
+  craftHoverPopupEl.style.left = `${left}px`;
+  craftHoverPopupEl.style.top = `${top}px`;
+}
+
+function showCraftHoverPopup(e, r, haveCanteenGlobal, haveBigCanteenGlobal) {
+  const popup = ensureCraftHoverPopup();
+  const outItem = ITEMS[r.output];
+  if (!outItem) return;
+
+  popup.innerHTML = '';
+  const topRow = document.createElement('div');
+  topRow.className = 'chp-head';
+
+  const cv = document.createElement('canvas');
+  cv.width = 30; cv.height = 30;
+  drawItemSprite(cv.getContext('2d'), r.output, 30);
+  topRow.appendChild(cv);
+
+  const titleWrap = document.createElement('div');
+  const title = document.createElement('div');
+  title.className = 'chp-title';
+  title.textContent = r.amount > 1 ? `${r.displayTitle || outItem.name} x${r.amount}` : (r.displayTitle || outItem.name);
+  titleWrap.appendChild(title);
+
+  const desc = document.createElement('div');
+  desc.className = 'chp-desc';
+  desc.textContent = r.desc || outItem.info || '';
+  titleWrap.appendChild(desc);
+  topRow.appendChild(titleWrap);
+  popup.appendChild(topRow);
+
+  const ingWrap = document.createElement('div');
+  ingWrap.className = 'chp-ings';
+
+  if (r.anyCanteen) {
+    const ok = haveCanteenGlobal >= 1;
+    const chip = document.createElement('span');
+    chip.className = 'chp-ing ' + (ok ? 'ok' : 'missing');
+    chip.textContent = `Gourde (${Math.min(1, haveCanteenGlobal)}/1)`;
+    ingWrap.appendChild(chip);
+  }
+  if (r.anyBigCanteen) {
+    const ok = haveBigCanteenGlobal >= 1;
+    const chip = document.createElement('span');
+    chip.className = 'chp-ing ' + (ok ? 'ok' : 'missing');
+    chip.textContent = `Grande Gourde (${Math.min(1, haveBigCanteenGlobal)}/1)`;
+    ingWrap.appendChild(chip);
+  }
+  for (const [k, need] of Object.entries(r.cost)) {
+    const have = countItem(k);
+    const ok = have >= need;
+    const chip = document.createElement('span');
+    chip.className = 'chp-ing ' + (ok ? 'ok' : 'missing');
+    chip.textContent = `${ITEMS[k]?.name || k} (${have}/${need})`;
+    ingWrap.appendChild(chip);
+  }
+  popup.appendChild(ingWrap);
+
+  popup.classList.remove('hidden');
+  positionCraftHoverPopup(e);
+}
+
+export function hideCraftHoverPopup() {
+  if (craftHoverPopupEl) craftHoverPopupEl.classList.add('hidden');
 }
