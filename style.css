@@ -1519,7 +1519,7 @@ body {
 /* ==================== TUTORIEL, COMMANDES & EXPORT (v0.10.3) ==================== */
 #tutorial-box {
   position: fixed;
-  top: 194px;
+  top: 229px;
   right: 14px;
   width: 244px;
   background: linear-gradient(180deg, rgba(32, 23, 17, 0.94) 0%, rgba(19, 14, 10, 0.94) 100%);
@@ -2358,6 +2358,9 @@ html, body, #gameCanvas {
   #minimap-wrap {
     transform: scale(0.78);
     transform-origin: top right;
+  }
+  #tutorial-box {
+    top: 186px;
   }
   #hud-top {
     transform: scale(0.84);

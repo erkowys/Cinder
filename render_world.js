@@ -20,6 +20,8 @@ function makeOffscreen(w, h, drawFn) {
 function getTileCache() {
   if (TILE_CACHE) return TILE_CACHE;
   const S = TILE_SIZE;
+  // v0.12.14 : les taches de texture restent a l'interieur de la tuile (14 px de marge) pour ne plus etre coupees net sur les bords -> fini le quadrillage visible, surtout la nuit.
+  const EDGE = 14;
   const prng = (seed) => {
     let s = seed >>> 0;
     return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
@@ -35,7 +37,7 @@ function getTileCache() {
         ? (isForest ? 'rgba(30, 58, 22, 0.24)' : 'rgba(65, 118, 48, 0.22)')
         : (isForest ? 'rgba(84, 134, 62, 0.16)' : 'rgba(116, 176, 78, 0.18)');
       c.beginPath();
-      c.ellipse(rnd() * S, rnd() * S, 5 + rnd() * 9, 4 + rnd() * 7, rnd() * Math.PI, 0, Math.PI * 2);
+      c.ellipse(EDGE + rnd() * (S - 2 * EDGE), EDGE + rnd() * (S - 2 * EDGE), 5 + rnd() * 9, 4 + rnd() * 7, rnd() * Math.PI, 0, Math.PI * 2);
       c.fill();
     }
     // Fins brins d'herbe organiques
@@ -69,7 +71,7 @@ function getTileCache() {
     for (let i = 0; i < 8; i++) {
       c.fillStyle = rnd() < 0.5 ? 'rgba(182, 148, 92, 0.22)' : 'rgba(242, 224, 175, 0.22)';
       c.beginPath();
-      c.ellipse(rnd() * S, rnd() * S, 6 + rnd() * 10, 3 + rnd() * 5, 0.2, 0, Math.PI * 2);
+      c.ellipse(EDGE + 3 + rnd() * (S - 2 * EDGE - 6), EDGE + rnd() * (S - 2 * EDGE), 6 + rnd() * 10, 3 + rnd() * 5, 0.2, 0, Math.PI * 2);
       c.fill();
     }
     // Grains de sable fins
@@ -86,7 +88,7 @@ function getTileCache() {
     for (let i = 0; i < 12; i++) {
       c.fillStyle = rnd() < 0.52 ? 'rgba(154, 214, 102, 0.24)' : 'rgba(72, 138, 52, 0.22)';
       c.beginPath();
-      c.ellipse(rnd() * S, rnd() * S, 6 + rnd() * 9, 4 + rnd() * 7, rnd() * Math.PI, 0, Math.PI * 2);
+      c.ellipse(EDGE + rnd() * (S - 2 * EDGE), EDGE + rnd() * (S - 2 * EDGE), 6 + rnd() * 9, 4 + rnd() * 7, rnd() * Math.PI, 0, Math.PI * 2);
       c.fill();
     }
     c.lineWidth = 1.1;

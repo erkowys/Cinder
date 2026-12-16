@@ -1,6 +1,13 @@
 // ==================== HISTORIQUE DES MISES A JOUR (EXTERNALISE DE index.html) ====================
 export const CHANGELOG = [
   {
+    versionHtml: 'v0.12.14 &mdash; Textures sans coutures &amp; Tutoriel sous la minimap',
+    itemsHtml: [
+      "Sol plus propre : les taches de texture de l herbe, du sable et du bouleau ne sont plus coupees net sur les bords des tuiles. Le quadrillage carre visible a l ecran, surtout la nuit, disparait.",
+      "Interface : le cadre Objectif du tutoriel ne cache plus les coordonnees (X, Y) sous la minimap sur les ecrans de plus de 820 px."
+    ]
+  },
+  {
     versionHtml: 'v0.12.13.1 &mdash; Hotfix SyntaxError in cepa.js',
     itemsHtml: [
       "Correctif SyntaxError (Invalid or unexpected token) dans cepa.js : remplacement d un saut de ligne brut dans lines.join() par l echappement \\n."
