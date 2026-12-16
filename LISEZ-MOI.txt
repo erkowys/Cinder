@@ -1,0 +1,3 @@
+CINDER v0.12.15 - fichiers modifies (cumule avec v0.12.14).
+Remplacez les fichiers du meme nom a la racine du depot erkowys/Cinder (GitHub > Add file > Upload files > Commit).
+Fichiers : cepa.html, changelog.js, data.js, index.html, render_lighting.js, render_world.js, style.css

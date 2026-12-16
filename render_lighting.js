@@ -97,6 +97,11 @@ export function renderAmbientGlowsAndLife(ctx, rCtx) {
     const r = 138 + Math.sin(now * 0.02) * 8;
     drawWarmGlow(ctx, player.x, player.y, r, `rgba(255, 168, 64, ${warmBoost * 0.48})`);
   }
+  // v0.12.15 : petite braise chaude autour du joueur la nuit (la lumiere de base n'etait que verte, celle de l'herbe)
+  if (!isMenu && darkness > 0.25 && enclosedAlpha < 0.9) {
+    const holding = player.heldItemId === 'torch' || player.heldItemId === 'bone_torch' || player.armor?.offhand?.id === 'torch' || player.armor?.offhand?.id === 'bone_torch';
+    if (!holding) drawWarmGlow(ctx, player.x, player.y, 92 + Math.sin(now * 0.004) * 4, `rgba(255, 164, 82, ${0.17 * darkness})`);
+  }
   if (isNightTime && enclosedAlpha < 0.5 && activeLightSources.length > 0) {
     for (const obj of visibleObjects) {
       if (obj.type !== 'wood_glass_wall' && obj.type !== 'stone_glass_wall') continue;

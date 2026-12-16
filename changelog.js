@@ -1,6 +1,14 @@
 // ==================== HISTORIQUE DES MISES A JOUR (EXTERNALISE DE index.html) ====================
 export const CHANGELOG = [
   {
+    versionHtml: 'v0.12.15 &mdash; Graphismes HD : transitions douces, sol vivant &amp; lueur chaude',
+    itemsHtml: [
+      "Transitions de terrain douces : fondu progressif entre l herbe, la foret et les bouleaux (fini les bords carres entre biomes).",
+      "Sol plus vivant : grandes taches de lumiere et d ombre douces qui cassent la repetition des tuiles, et taches de texture par tuile plus discretes.",
+      "Nuit : petite braise chaude autour du joueur (la lumiere de base n etait que verte). La Torche garde son halo habituel."
+    ]
+  },
+  {
     versionHtml: 'v0.12.14 &mdash; Textures sans coutures &amp; Tutoriel sous la minimap',
     itemsHtml: [
       "Sol plus propre : les taches de texture de l herbe, du sable et du bouleau ne sont plus coupees net sur les bords des tuiles. Le quadrillage carre visible a l ecran, surtout la nuit, disparait.",

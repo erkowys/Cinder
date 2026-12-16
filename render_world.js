@@ -10,6 +10,59 @@ function tileHash(x, y) {
   return ((n ^ (n >>> 16)) >>> 0);
 }
 
+
+// v0.12.15 : transitions douces entre herbe, foret et bouleaux (fini les bords carres)
+const LAND_RGB = { 2: [83, 142, 66], 3: [60, 110, 48], 4: [109, 181, 80] };
+function isLandGrassLike(t) { return t === 2 || t === 3 || t === 4; }
+function blendEdge(ctx, px, py, side, rgb, len, a) {
+  let g, rx = px, ry = py, rw = TILE_SIZE, rh = TILE_SIZE;
+  if (side === 0) { g = ctx.createLinearGradient(0, py, 0, py + len); rh = len; }
+  else if (side === 1) { g = ctx.createLinearGradient(0, py + TILE_SIZE, 0, py + TILE_SIZE - len); ry = py + TILE_SIZE - len; rh = len; }
+  else if (side === 2) { g = ctx.createLinearGradient(px, 0, px + len, 0); rw = len; }
+  else { g = ctx.createLinearGradient(px + TILE_SIZE, 0, px + TILE_SIZE - len, 0); rx = px + TILE_SIZE - len; rw = len; }
+  g.addColorStop(0, `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${a})`);
+  g.addColorStop(1, `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0)`);
+  ctx.fillStyle = g;
+  ctx.fillRect(rx, ry, rw, rh);
+}
+function blendLandEdges(ctx, world, x, y, px, py, t) {
+  const n = [
+    getTileAtGrid(world, x, y - 1), getTileAtGrid(world, x, y + 1),
+    getTileAtGrid(world, x - 1, y), getTileAtGrid(world, x + 1, y)
+  ];
+  for (let side = 0; side < 4; side++) {
+    const nt = n[side];
+    if (nt !== t && isLandGrassLike(nt)) blendEdge(ctx, px, py, side, LAND_RGB[nt], 22, 0.5);
+  }
+}
+
+// Grandes taches douces (plus claires / plus sombres) qui cassent la repetition des 4 tuiles de sol
+function drawGroundPatches(ctx, world, startX, endX, startY, endY) {
+  const CELL = 5;
+  const c0x = Math.floor(startX / CELL) - 1, c1x = Math.floor(endX / CELL) + 1;
+  const c0y = Math.floor(startY / CELL) - 1, c1y = Math.floor(endY / CELL) + 1;
+  for (let cy = c0y; cy <= c1y; cy++) {
+    for (let cx = c0x; cx <= c1x; cx++) {
+      const h1 = tileHash(cx * 7 + 13, cy * 11 + 5);
+      const h2 = tileHash(cx * 3 + 101, cy * 5 + 77);
+      const gx = cx * CELL + ((h1 % 100) / 100) * CELL;
+      const gy = cy * CELL + (((h1 >>> 8) % 100) / 100) * CELL;
+      const rad = 1.7 + ((h2 % 100) / 100) * 1.5;
+      const ok = (ax, ay) => isLandGrassLike(getTileAtGrid(world, Math.floor(ax), Math.floor(ay)));
+      const rr = rad * 0.75;
+      if (!ok(gx, gy) || !ok(gx + rr, gy) || !ok(gx - rr, gy) || !ok(gx, gy + rr) || !ok(gx, gy - rr)) continue;
+      if (world.floors[`${Math.floor(gx)},${Math.floor(gy)}`]) continue;
+      const wx = gx * TILE_SIZE, wy = gy * TILE_SIZE, wr = rad * TILE_SIZE;
+      const light = ((h2 >>> 8) & 1) === 0;
+      const g = ctx.createRadialGradient(wx, wy, wr * 0.1, wx, wy, wr);
+      g.addColorStop(0, light ? 'rgba(168, 214, 96, 0.13)' : 'rgba(22, 62, 30, 0.14)');
+      g.addColorStop(1, light ? 'rgba(168, 214, 96, 0)' : 'rgba(22, 62, 30, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(wx, wy, wr, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+}
+
 function makeOffscreen(w, h, drawFn) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
@@ -34,8 +87,8 @@ function getTileCache() {
     // Nuances douces de mousse / herbe
     for (let i = 0; i < 12; i++) {
       c.fillStyle = rnd() < 0.5
-        ? (isForest ? 'rgba(30, 58, 22, 0.24)' : 'rgba(65, 118, 48, 0.22)')
-        : (isForest ? 'rgba(84, 134, 62, 0.16)' : 'rgba(116, 176, 78, 0.18)');
+        ? (isForest ? 'rgba(30, 58, 22, 0.13)' : 'rgba(65, 118, 48, 0.12)')
+        : (isForest ? 'rgba(84, 134, 62, 0.09)' : 'rgba(116, 176, 78, 0.10)');
       c.beginPath();
       c.ellipse(EDGE + rnd() * (S - 2 * EDGE), EDGE + rnd() * (S - 2 * EDGE), 5 + rnd() * 9, 4 + rnd() * 7, rnd() * Math.PI, 0, Math.PI * 2);
       c.fill();
@@ -86,7 +139,7 @@ function getTileCache() {
     c.fillStyle = '#6db550';
     c.fillRect(0, 0, S, S);
     for (let i = 0; i < 12; i++) {
-      c.fillStyle = rnd() < 0.52 ? 'rgba(154, 214, 102, 0.24)' : 'rgba(72, 138, 52, 0.22)';
+      c.fillStyle = rnd() < 0.52 ? 'rgba(154, 214, 102, 0.13)' : 'rgba(72, 138, 52, 0.12)';
       c.beginPath();
       c.ellipse(EDGE + rnd() * (S - 2 * EDGE), EDGE + rnd() * (S - 2 * EDGE), 6 + rnd() * 9, 4 + rnd() * 7, rnd() * Math.PI, 0, Math.PI * 2);
       c.fill();
@@ -227,11 +280,6 @@ export function renderWorldGroundAndObjects(ctx, rCtx) {
       } else if (t === 4) {
         if (graphicsUltra) {
           ctx.drawImage(tileCache.birch[hIdx & 3], px, py);
-          ctx.fillStyle = 'rgba(83, 142, 66, 0.24)';
-          if (getTileAtGrid(world, x, y - 1) === 2) ctx.fillRect(px, py, TILE_SIZE, 6);
-          if (getTileAtGrid(world, x, y + 1) === 2) ctx.fillRect(px, py + TILE_SIZE - 6, TILE_SIZE, 6);
-          if (getTileAtGrid(world, x - 1, y) === 2) ctx.fillRect(px, py, 6, TILE_SIZE);
-          if (getTileAtGrid(world, x + 1, y) === 2) ctx.fillRect(px + TILE_SIZE - 6, py, 6, TILE_SIZE);
         } else {
           ctx.fillStyle = ((x + y) & 1) === 0 ? '#74b552' : '#6bab4b';
           ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
@@ -239,17 +287,13 @@ export function renderWorldGroundAndObjects(ctx, rCtx) {
       } else {
         if (graphicsUltra) {
           ctx.drawImage(tileCache.forest[hIdx & 3], px, py);
-          ctx.fillStyle = 'rgba(83, 142, 66, 0.24)';
-          if (getTileAtGrid(world, x, y - 1) === 2) ctx.fillRect(px, py, TILE_SIZE, 6);
-          if (getTileAtGrid(world, x, y + 1) === 2) ctx.fillRect(px, py + TILE_SIZE - 6, TILE_SIZE, 6);
-          if (getTileAtGrid(world, x - 1, y) === 2) ctx.fillRect(px, py, 6, TILE_SIZE);
-          if (getTileAtGrid(world, x + 1, y) === 2) ctx.fillRect(px + TILE_SIZE - 6, py, 6, TILE_SIZE);
         } else {
           ctx.fillStyle = ((x + y) & 1) === 0 ? '#447937' : '#3e7031';
           ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
         }
       }
 
+      if (graphicsUltra && (t === 2 || t === 3 || t === 4)) blendLandEdges(ctx, world, x, y, px, py, t);
       const key = `${x},${y}`;
       const fl = world.floors[key];
       if (fl) {
@@ -284,6 +328,8 @@ export function renderWorldGroundAndObjects(ctx, rCtx) {
       }
     }
   }
+
+  if (graphicsUltra) drawGroundPatches(ctx, world, startX, endX, startY, endY);
 
   // 2. Traces de pas dans le sable
   for (const fp of world.footprints) {
