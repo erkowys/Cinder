@@ -30,7 +30,7 @@ export function addItemToArray(arr, id, amount) {
     if (!arr[i]) {
       const add = Math.min(remaining, maxStack);
       const entry = { id, count: add };
-      if (item.maxDurability) entry.durability = item.maxDurability;
+      normalizeItemDurability(entry);
       arr[i] = entry; remaining -= add;
     }
   }
@@ -164,7 +164,7 @@ export function renderSlotContent(slotEl, data, iconSize = 36) {
   }
 
   if (item.maxDurability) {
-    if (data.durability === undefined) data.durability = item.maxDurability;
+    normalizeItemDurability(data);
     const ratio = Math.max(0, Math.min(1, data.durability / item.maxDurability));
     const dWrap = document.createElement('div');
     dWrap.className = 'slot-dur-bar';
@@ -331,15 +331,24 @@ export function buildSlotElement(index, isHudHotbar = false) {
   return slot;
 }
 
+export function normalizeItemDurability(slotObj) {
+  if (!slotObj || !ITEMS[slotObj.id]) return slotObj;
+  const maxD = ITEMS[slotObj.id].maxDurability;
+  if (!maxD) {
+    if (slotObj.durability !== undefined) delete slotObj.durability;
+    return slotObj;
+  }
+  if (typeof slotObj.durability !== 'number' || Number.isNaN(slotObj.durability)) {
+    slotObj.durability = maxD;
+  } else {
+    slotObj.durability = Math.max(0, Math.min(maxD, Math.round(slotObj.durability)));
+  }
+  return slotObj;
+}
+
 export function ensureDurabilityOnSlots(arr) {
   if (!Array.isArray(arr)) return;
-  for (const s of arr) {
-    if (!s || !ITEMS[s.id]) continue;
-    const maxD = ITEMS[s.id].maxDurability;
-    if (maxD && (typeof s.durability !== 'number' || Number.isNaN(s.durability))) {
-      s.durability = maxD;
-    }
-  }
+  for (const s of arr) normalizeItemDurability(s);
 }
 
 export function ensurePlayerArmor() {
@@ -349,10 +358,7 @@ export function ensurePlayerArmor() {
   }
   if (state.player.armor.offhand === undefined) state.player.armor.offhand = null;
   for (const k of ['helmet', 'chestplate', 'leggings']) {
-    const piece = state.player.armor[k];
-    if (piece && ITEMS[piece.id]?.maxDurability && typeof piece.durability !== 'number') {
-      piece.durability = ITEMS[piece.id].maxDurability;
-    }
+    normalizeItemDurability(state.player.armor[k]);
   }
 }
 
@@ -380,7 +386,7 @@ export function updateArmorHud() {
 export function damageHeldTool(amount = 1) {
   const slot = state.player.slots[state.player.selectedSlot];
   if (!slot || !ITEMS[slot.id]?.maxDurability) return;
-  if (typeof slot.durability !== 'number') slot.durability = ITEMS[slot.id].maxDurability;
+  normalizeItemDurability(slot);
   slot.durability -= amount;
   if (slot.durability <= 0) {
     const brokenName = ITEMS[slot.id].name;
@@ -401,7 +407,8 @@ export function applyPlayerDamage(rawDmg) {
   for (const k of ['helmet', 'chestplate', 'leggings']) {
     const piece = state.player.armor[k];
     if (!piece || !ITEMS[piece.id]?.maxDurability) continue;
-    piece.durability = (piece.durability ?? ITEMS[piece.id].maxDurability) - 1;
+    normalizeItemDurability(piece);
+    piece.durability -= 1;
     if (piece.durability <= 0) {
       addFloatingText(state.player.x, state.player.y - 34, `${ITEMS[piece.id].name} casse !`, '#ff5e57');
       state.player.armor[k] = null;

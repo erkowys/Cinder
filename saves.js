@@ -5,13 +5,179 @@ import {
   createWorld, createBasePlateWorld, migrateLegacyTilesToChunks, ensureChunksAround, syncNextObjId, getBiomeNameAt
 } from './world.js';
 import {
-  SURVIVALS_DB_KEY, LEGACY_V06_KEY, BASEPLATE_ID, BASE_ZOOM,
+  SURVIVALS_DB_KEY, SURVIVALS_INDEX_KEY, SURVIVAL_ITEM_PREFIX, LEGACY_V06_KEY, BASEPLATE_ID, BASE_ZOOM,
   dom, state, callbacks, closeAllModals, addFloatingText
 } from './state.js';
 import { showGameToast } from './toasts.js';
 import { saveGlobalAchievements, saveBestiarySettings } from './codex.js';
 import { KEYBIND_ACTIONS, getPresetKeybinds, saveKeybinds } from './keybinds.js';
 import { ensureDurabilityOnSlots, ensurePlayerArmor } from './inventory.js';
+
+let quotaToastCooldownAt = 0;
+
+function survivalStorageKey(id) {
+  return SURVIVAL_ITEM_PREFIX + id;
+}
+
+function buildMetaFromRecord(rec) {
+  return {
+    id: rec.id,
+    name: rec.name || 'Survie',
+    isBasePlate: Boolean(rec.isBasePlate),
+    version: rec.version || GAME_VERSION,
+    updatedAt: rec.updatedAt || Date.now(),
+    dayCount: rec.dayCount || 1,
+    profileName: rec.world?.profileName || (rec.isBasePlate ? 'Base Plate' : 'Survie'),
+    isDead: Boolean(rec.isDead)
+  };
+}
+
+export function notifyStorageQuotaError(reason = 'QuotaExceededError', showUi = true) {
+  state.storageQuotaError = { reason, at: Date.now() };
+  if (!showUi) return;
+  if (dom.storageQuotaMsg) {
+    dom.storageQuotaMsg.textContent = 'Limite de stockage du navigateur atteinte : sauvegarde auto bloquee ! Exportez votre partie en .json.';
+  }
+  if (dom.storageQuotaBanner) dom.storageQuotaBanner.classList.remove('hidden');
+  const now = Date.now();
+  if (now - quotaToastCooldownAt > 15000) {
+    quotaToastCooldownAt = now;
+    showGameToast('SAUVEGARDE BLOQUEE', 'Stockage navigateur plein — Exportez en .json !', 'chest', true);
+  }
+}
+
+export function clearStorageQuotaError() {
+  state.storageQuotaError = null;
+  if (dom.storageQuotaBanner) dom.storageQuotaBanner.classList.add('hidden');
+}
+
+export function writeStorageSafe(key, serializedValue, showUi = true, customStorage = null) {
+  const store = customStorage || localStorage;
+  try {
+    store.setItem(key, serializedValue);
+    if (!customStorage && state.storageQuotaError) clearStorageQuotaError();
+    return { ok: true };
+  } catch (err) {
+    const isQuota = err && (
+      err.name === 'QuotaExceededError' ||
+      err.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+      err.code === 22 ||
+      err.code === 1014
+    );
+    const reason = isQuota ? 'QuotaExceededError' : (err?.message || 'StorageWriteError');
+    if (!customStorage) notifyStorageQuotaError(reason, showUi);
+    return { ok: false, reason, isQuota };
+  }
+}
+
+function readIndexRaw() {
+  try {
+    const raw = localStorage.getItem(SURVIVALS_INDEX_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.items)) return parsed;
+    }
+  } catch {}
+  return null;
+}
+
+function writeIndex(indexObj, showUi = true) {
+  return writeStorageSafe(SURVIVALS_INDEX_KEY, JSON.stringify(indexObj), showUi);
+}
+
+export function readSingleSurvivalRecord(id) {
+  try {
+    const raw = localStorage.getItem(survivalStorageKey(id));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return (parsed && parsed.world && parsed.player) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeSingleSurvivalRecord(rec, showUi = true) {
+  const res = writeStorageSafe(survivalStorageKey(rec.id), JSON.stringify(rec), showUi);
+  if (!res.ok) return res;
+
+  const idxObj = readIndexRaw() || { basePlateVersion: GAME_VERSION, items: [] };
+  const meta = buildMetaFromRecord(rec);
+  const pos = idxObj.items.findIndex(m => m.id === rec.id);
+  if (pos !== -1) idxObj.items[pos] = meta;
+  else if (rec.isBasePlate) idxObj.items.unshift(meta);
+  else idxObj.items.push(meta);
+  if (rec.isBasePlate) idxObj.basePlateVersion = GAME_VERSION;
+  return writeIndex(idxObj, showUi);
+}
+
+export function deleteSingleSurvivalRecord(id) {
+  try { localStorage.removeItem(survivalStorageKey(id)); } catch {}
+  const idxObj = readIndexRaw();
+  if (idxObj) {
+    idxObj.items = idxObj.items.filter(m => m.id !== id);
+    writeIndex(idxObj, false);
+  }
+}
+
+function migrateLegacyStorageIfNeeded() {
+  let idxObj = readIndexRaw();
+  if (!idxObj) {
+    idxObj = { basePlateVersion: null, items: [] };
+    try {
+      const legacyDbRaw = localStorage.getItem(SURVIVALS_DB_KEY);
+      if (legacyDbRaw) {
+        const parsed = JSON.parse(legacyDbRaw);
+        if (parsed && Array.isArray(parsed.survivals)) {
+          idxObj.basePlateVersion = parsed.basePlateVersion || null;
+          for (const rec of parsed.survivals) {
+            if (!rec || !rec.id || !rec.world || !rec.player) continue;
+            const wRes = writeStorageSafe(survivalStorageKey(rec.id), JSON.stringify(rec), false);
+            if (wRes.ok) idxObj.items.push(buildMetaFromRecord(rec));
+          }
+        }
+        if (idxObj.items.length > 0) {
+          localStorage.removeItem(SURVIVALS_DB_KEY);
+        }
+      }
+    } catch {}
+  }
+
+  try {
+    const legacyRaw = localStorage.getItem(LEGACY_V06_KEY);
+    if (legacyRaw) {
+      const leg = JSON.parse(legacyRaw);
+      if (leg && leg.world && leg.player) {
+        const migRec = {
+          id: 'surv_migrated_v06_' + Date.now(),
+          name: 'Survie importee (v0.6)',
+          isBasePlate: false, version: GAME_VERSION, updatedAt: Date.now(),
+          dayCount: leg.dayCount || 1, timeOfDay: leg.timeOfDay ?? 0.08, isDead: Boolean(leg.isDead),
+          player: leg.player, world: leg.world
+        };
+        const wRes = writeStorageSafe(survivalStorageKey(migRec.id), JSON.stringify(migRec), false);
+        if (wRes.ok) idxObj.items.push(buildMetaFromRecord(migRec));
+      }
+      localStorage.removeItem(LEGACY_V06_KEY);
+    }
+  } catch {}
+
+  const bpIdx = idxObj.items.findIndex(m => m.id === BASEPLATE_ID);
+  if (idxObj.basePlateVersion !== GAME_VERSION || bpIdx === -1 || !readSingleSurvivalRecord(BASEPLATE_ID)) {
+    const freshBP = createBasePlateRecord();
+    writeStorageSafe(survivalStorageKey(BASEPLATE_ID), JSON.stringify(freshBP), false);
+    if (bpIdx !== -1) idxObj.items.splice(bpIdx, 1);
+    idxObj.items.unshift(buildMetaFromRecord(freshBP));
+    idxObj.basePlateVersion = GAME_VERSION;
+    writeIndex(idxObj, false);
+  } else if (bpIdx > 0) {
+    const [bpMeta] = idxObj.items.splice(bpIdx, 1);
+    idxObj.items.unshift(bpMeta);
+    writeIndex(idxObj, false);
+  } else {
+    writeIndex(idxObj, false);
+  }
+  return idxObj;
+}
 
 export function formatExportStatusText() {
   if (!state.lastExportAt) return { text: 'Dernier export : Jamais exportee', warn: true };
@@ -29,11 +195,42 @@ export function updatePauseExportStatus() {
   dom.pauseExportStatusEl.classList.toggle('warn', st.warn);
 }
 
+export function buildCurrentSurvivalRecord() {
+  if (!state.world || !state.player || !state.currentSurvivalId) return null;
+  return {
+    id: state.currentSurvivalId,
+    name: state.currentSurvivalName,
+    isBasePlate: state.isCurrentBasePlate,
+    version: GAME_VERSION,
+    updatedAt: Date.now(),
+    dayCount: state.dayCount,
+    timeOfDay: state.timeOfDay,
+    isDead: state.isDead,
+    discovered: [...state.discoveredSet],
+    seenMaterials: [...state.seenMaterials],
+    unlockedRecipes: [...state.unlockedRecipes],
+    tutorialStep: state.tutorialStep,
+    tutorialDismissed: state.tutorialDismissed,
+    uiMemory: state.uiMemory,
+    player: {
+      x: state.player.x, y: state.player.y, hp: state.player.hp, hunger: state.player.hunger, thirst: state.player.thirst, oxygen: state.player.oxygen,
+      slots: state.player.slots, armor: state.player.armor || { helmet: null, chestplate: null, leggings: null, offhand: null }, selectedSlot: state.player.selectedSlot,
+      spawnX: state.player.spawnX, spawnY: state.player.spawnY, spawnBedId: state.player.spawnBedId
+    },
+    world: {
+      seed: state.world.seed, profileIndex: state.world.profileIndex ?? 0, profileName: state.world.profileName,
+      isBasePlate: state.isCurrentBasePlate, spawnX: state.world.spawnX, spawnY: state.world.spawnY,
+      chunks: state.world.chunks, floors: state.world.floors, roofs: state.world.roofs,
+      holes: state.world.holes || {}, treasures: state.world.treasures || [], waypoints: state.world.waypoints || [], saplings: state.world.saplings || [], droppedItems: state.world.droppedItems || [],
+      objects: state.world.objects, animals: state.world.animals, corpses: state.world.corpses, mobs: state.world.mobs
+    }
+  };
+}
+
 export function exportCurrentSurvivalFromGame() {
   if (!state.currentSurvivalId) return;
   saveCurrentSurvival(false);
-  const db = readSurvivalsDB();
-  const rec = db.survivals.find(s => s.id === state.currentSurvivalId);
+  const rec = buildCurrentSurvivalRecord() || readSingleSurvivalRecord(state.currentSurvivalId);
   if (!rec) return;
   exportSurvivalRecord(rec);
   state.lastExportAt = Date.now();
@@ -45,12 +242,18 @@ export function exportCurrentSurvivalFromGame() {
 
 export function exportFullBackup() {
   if (state.mode === 'playing') saveCurrentSurvival(false);
-  const db = readSurvivalsDB();
+  const idxObj = readSurvivalsIndex();
+  const userSurvivals = [];
+  for (const meta of idxObj.items) {
+    if (meta.isBasePlate) continue;
+    const rec = readSingleSurvivalRecord(meta.id);
+    if (rec) userSurvivals.push(rec);
+  }
   const payload = {
     cinderFullBackup: true,
     version: GAME_VERSION,
     exportedAt: Date.now(),
-    survivals: db.survivals.filter(s => !s.isBasePlate),
+    survivals: userSurvivals,
     achievements: [...state.unlockedAchievements],
     settings: {
       notifs: state.bestiaryNotifsEnabled,
@@ -146,80 +349,29 @@ export function createNewSurvivalRecord(name) {
   };
 }
 
-export function readSurvivalsDB() {
-  let db = { basePlateVersion: null, survivals: [] };
-  try {
-    const raw = localStorage.getItem(SURVIVALS_DB_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && Array.isArray(parsed.survivals)) db = parsed;
-    }
-  } catch {}
-
-  try {
-    const legacyRaw = localStorage.getItem(LEGACY_V06_KEY);
-    if (legacyRaw) {
-      const leg = JSON.parse(legacyRaw);
-      if (leg && leg.world && leg.player) {
-        db.survivals.push({
-          id: 'surv_migrated_v06_' + Date.now(),
-          name: 'Survie importee (v0.6)',
-          isBasePlate: false, version: GAME_VERSION, updatedAt: Date.now(),
-          dayCount: leg.dayCount || 1, timeOfDay: leg.timeOfDay ?? 0.08, isDead: Boolean(leg.isDead),
-          player: leg.player, world: leg.world
-        });
-      }
-      localStorage.removeItem(LEGACY_V06_KEY);
-    }
-  } catch {}
-
-  const bpIdx = db.survivals.findIndex(s => s.id === BASEPLATE_ID);
-  if (db.basePlateVersion !== GAME_VERSION || bpIdx === -1) {
-    const freshBP = createBasePlateRecord();
-    if (bpIdx !== -1) db.survivals.splice(bpIdx, 1);
-    db.survivals.unshift(freshBP);
-    db.basePlateVersion = GAME_VERSION;
-    writeSurvivalsDB(db);
-  } else if (bpIdx > 0) {
-    const [bp] = db.survivals.splice(bpIdx, 1);
-    db.survivals.unshift(bp);
-    writeSurvivalsDB(db);
-  }
-  return db;
+export function readSurvivalsIndex() {
+  return migrateLegacyStorageIfNeeded();
 }
 
-export function writeSurvivalsDB(db) {
-  try { localStorage.setItem(SURVIVALS_DB_KEY, JSON.stringify(db)); } catch {}
+export function readSurvivalsDB() {
+  const idxObj = migrateLegacyStorageIfNeeded();
+  const survivals = [];
+  for (const meta of idxObj.items) {
+    const rec = readSingleSurvivalRecord(meta.id);
+    if (rec) survivals.push(rec);
+  }
+  return { basePlateVersion: idxObj.basePlateVersion, survivals };
 }
 
 export function saveCurrentSurvival(showFeedback = false) {
-  if (state.mode !== 'playing' || !state.world || !state.player || !state.currentSurvivalId) return;
-  const db = readSurvivalsDB();
-  const idx = db.survivals.findIndex(s => s.id === state.currentSurvivalId);
-  const record = {
-    id: state.currentSurvivalId, name: state.currentSurvivalName, isBasePlate: state.isCurrentBasePlate,
-    version: GAME_VERSION, updatedAt: Date.now(), dayCount: state.dayCount, timeOfDay: state.timeOfDay, isDead: state.isDead,
-    discovered: [...state.discoveredSet],
-    seenMaterials: [...state.seenMaterials],
-    unlockedRecipes: [...state.unlockedRecipes],
-    tutorialStep: state.tutorialStep, tutorialDismissed: state.tutorialDismissed, uiMemory: state.uiMemory,
-    player: {
-      x: state.player.x, y: state.player.y, hp: state.player.hp, hunger: state.player.hunger, thirst: state.player.thirst, oxygen: state.player.oxygen,
-      slots: state.player.slots, armor: state.player.armor || { helmet: null, chestplate: null, leggings: null, offhand: null }, selectedSlot: state.player.selectedSlot,
-      spawnX: state.player.spawnX, spawnY: state.player.spawnY, spawnBedId: state.player.spawnBedId
-    },
-    world: {
-      seed: state.world.seed, profileIndex: state.world.profileIndex ?? 0, profileName: state.world.profileName,
-      isBasePlate: state.isCurrentBasePlate, spawnX: state.world.spawnX, spawnY: state.world.spawnY,
-      chunks: state.world.chunks, floors: state.world.floors, roofs: state.world.roofs,
-      holes: state.world.holes || {}, treasures: state.world.treasures || [], waypoints: state.world.waypoints || [], saplings: state.world.saplings || [], droppedItems: state.world.droppedItems || [],
-      objects: state.world.objects, animals: state.world.animals, corpses: state.world.corpses, mobs: state.world.mobs
-    }
-  };
-  if (idx !== -1) db.survivals[idx] = record;
-  else db.survivals.push(record);
-  writeSurvivalsDB(db);
-  if (showFeedback) addFloatingText(state.player.x, state.player.y - 28, 'Survie sauvegardee', '#72e69b');
+  if (state.mode !== 'playing' || !state.world || !state.player || !state.currentSurvivalId) return { ok: false };
+  const record = buildCurrentSurvivalRecord();
+  if (!record) return { ok: false };
+  const res = writeSingleSurvivalRecord(record, true);
+  if (res.ok && showFeedback) {
+    addFloatingText(state.player.x, state.player.y - 28, 'Survie sauvegardee', '#72e69b');
+  }
+  return res;
 }
 
 export function launchSurvivalRecord(rec) {
@@ -229,7 +381,6 @@ export function launchSurvivalRecord(rec) {
 
   const migratedWorld = migrateLegacyTilesToChunks(rec.world);
 
-  // Mise a niveau des fours et coffres existants
   for (const obj of (migratedWorld.objects || [])) {
     if (obj.type === 'furnace') {
       if (obj.input === undefined) obj.input = null;
@@ -352,21 +503,21 @@ export function launchSurvivalRecord(rec) {
 }
 
 export function renderSurvivalsModal() {
-  const db = readSurvivalsDB();
+  const idxObj = readSurvivalsIndex();
   dom.survivalsListEl.innerHTML = '';
 
-  for (const rec of db.survivals) {
+  for (const meta of idxObj.items) {
     const card = document.createElement('div');
-    card.className = 'survival-card' + (rec.isBasePlate ? ' baseplate' : '');
+    card.className = 'survival-card' + (meta.isBasePlate ? ' baseplate' : '');
 
     const info = document.createElement('div');
     info.className = 'survival-info';
-    const badge = rec.isBasePlate
+    const badge = meta.isBasePlate
       ? `<span class="survival-badge">AUTO v${GAME_VERSION}</span>`
-      : `<span class="survival-badge" style="background:#382a20;border-color:#6b4e38;color:#d4c3b2;">v${rec.version || GAME_VERSION}</span>`;
+      : `<span class="survival-badge" style="background:#382a20;border-color:#6b4e38;color:#d4c3b2;">v${meta.version || GAME_VERSION}</span>`;
     info.innerHTML = `
-      <div class="survival-title-row"><strong>${rec.name}</strong>${badge}</div>
-      <div class="survival-meta">Jour ${rec.dayCount || 1} &bull; ${rec.world?.profileName || 'Survie'}</div>
+      <div class="survival-title-row"><strong>${meta.name}</strong>${badge}</div>
+      <div class="survival-meta">Jour ${meta.dayCount || 1} &bull; ${meta.profileName || 'Survie'}</div>
     `;
     card.appendChild(info);
 
@@ -375,34 +526,35 @@ export function renderSurvivalsModal() {
 
     const playBtn = document.createElement('button');
     playBtn.className = 'hud-btn'; playBtn.textContent = 'JOUER';
-    playBtn.onclick = () => launchSurvivalRecord(rec);
+    playBtn.onclick = () => {
+      const fullRec = readSingleSurvivalRecord(meta.id) || (meta.isBasePlate ? createBasePlateRecord() : null);
+      if (fullRec) launchSurvivalRecord(fullRec);
+      else showGameToast('Erreur de lecture', 'Donnees de survie introuvables', 'chest', true);
+    };
     actions.appendChild(playBtn);
 
-    if (rec.isBasePlate) {
+    if (meta.isBasePlate) {
       const resetBtn = document.createElement('button');
       resetBtn.className = 'hud-btn secondary'; resetBtn.textContent = 'REINITIALISER';
       resetBtn.onclick = () => {
         const fresh = createBasePlateRecord();
-        const curDb = readSurvivalsDB();
-        const idx = curDb.survivals.findIndex(s => s.id === BASEPLATE_ID);
-        if (idx !== -1) curDb.survivals[idx] = fresh;
-        else curDb.survivals.unshift(fresh);
-        writeSurvivalsDB(curDb);
+        writeSingleSurvivalRecord(fresh, true);
         renderSurvivalsModal();
       };
       actions.appendChild(resetBtn);
     } else {
       const expBtn = document.createElement('button');
       expBtn.className = 'hud-btn secondary'; expBtn.textContent = 'EXPORTER';
-      expBtn.onclick = () => exportSurvivalRecord(rec);
+      expBtn.onclick = () => {
+        const fullRec = readSingleSurvivalRecord(meta.id);
+        if (fullRec) exportSurvivalRecord(fullRec);
+      };
       actions.appendChild(expBtn);
 
       const delBtn = document.createElement('button');
       delBtn.className = 'hud-btn danger'; delBtn.textContent = 'X';
       delBtn.onclick = () => {
-        const curDb = readSurvivalsDB();
-        curDb.survivals = curDb.survivals.filter(s => s.id !== rec.id);
-        writeSurvivalsDB(curDb);
+        deleteSingleSurvivalRecord(meta.id);
         renderSurvivalsModal();
       };
       actions.appendChild(delBtn);
@@ -424,13 +576,12 @@ export function exportSurvivalRecord(rec) {
 }
 
 export function createAndLaunchNewSurvival() {
-  const db = readSurvivalsDB();
-  const userCount = db.survivals.filter(s => !s.isBasePlate).length;
+  const idxObj = readSurvivalsIndex();
+  const userCount = idxObj.items.filter(m => !m.isBasePlate).length;
   const name = dom.newSurvivalNameInput.value.trim() || `Survie #${userCount + 1}`;
   dom.newSurvivalNameInput.value = '';
   const rec = createNewSurvivalRecord(name);
-  db.survivals.push(rec);
-  writeSurvivalsDB(db);
+  writeSingleSurvivalRecord(rec, true);
   launchSurvivalRecord(rec);
 }
 
@@ -443,7 +594,6 @@ export function handleImportFile(file) {
       if (!data) return;
 
       if (data.cinderFullBackup && Array.isArray(data.survivals)) {
-        const db = readSurvivalsDB();
         let importedCount = 0;
         for (const s of data.survivals) {
           if (!s || !s.world || !s.player) continue;
@@ -451,10 +601,9 @@ export function handleImportFile(file) {
           s.isBasePlate = false;
           s.version = GAME_VERSION;
           s.name = (s.name || 'Survie importee').slice(0, 26);
-          db.survivals.push(s);
-          importedCount++;
+          const res = writeSingleSurvivalRecord(s, true);
+          if (res.ok) importedCount++;
         }
-        writeSurvivalsDB(db);
 
         if (Array.isArray(data.achievements)) {
           for (const a of data.achievements) state.unlockedAchievements.add(a);
@@ -487,9 +636,7 @@ export function handleImportFile(file) {
       data.id = 'surv_imp_' + Date.now();
       data.isBasePlate = false; data.version = GAME_VERSION;
       data.name = (data.name || 'Survie importee').slice(0, 26);
-      const db = readSurvivalsDB();
-      db.survivals.push(data);
-      writeSurvivalsDB(db);
+      writeSingleSurvivalRecord(data, true);
       renderSurvivalsModal();
       showGameToast('Survie importee', data.name, 'chest', false);
     } catch {}
@@ -526,12 +673,9 @@ export function returnToMenu() {
 
 export function resetCurrentSurvival() {
   if (state.isDead && state.deathLockTimer > 0) return;
-  const db = readSurvivalsDB();
   const fresh = state.isCurrentBasePlate ? createBasePlateRecord() : createNewSurvivalRecord(state.currentSurvivalName || 'Survie');
   if (!state.isCurrentBasePlate) fresh.id = state.currentSurvivalId;
-  const idx = db.survivals.findIndex(s => s.id === fresh.id);
-  if (idx !== -1) db.survivals[idx] = fresh; else db.survivals.push(fresh);
-  writeSurvivalsDB(db);
+  writeSingleSurvivalRecord(fresh, true);
   launchSurvivalRecord(fresh);
 }
 
@@ -559,4 +703,51 @@ export function respawnInWorld() {
   callbacks.refreshInventoryUI();
   addFloatingText(state.player.x, state.player.y - 26, 'Reapparu ! Retrouvez votre cadavre', '#f5c378');
   saveCurrentSurvival();
+}
+
+// ==================== FONCTION DE TEST REELLE POUR DIAGNOSTIC (v0.12.10) ====================
+export function runIsolatedSaveQuotaTest() {
+  const testId = '__cinder_diag_surv__';
+  const testKey = survivalStorageKey(testId);
+  try {
+    const sample = {
+      id: testId,
+      name: 'Test Diag',
+      version: GAME_VERSION,
+      dayCount: 3,
+      player: { x: 100, y: 120, hp: 90 },
+      world: { seed: 4242, holes: { '2,3': { variant: 'deep', looted: true, filled: true } } }
+    };
+    const wRes = writeStorageSafe(testKey, JSON.stringify(sample), false);
+    if (!wRes.ok) return { ok: false, error: 'Echec ecriture cle separee: ' + wRes.reason };
+
+    const loaded = readSingleSurvivalRecord(testId);
+    if (!loaded || loaded.world?.holes?.['2,3']?.variant !== 'deep') {
+      return { ok: false, error: 'Lecture cle separee corrompue' };
+    }
+
+    const fakeFullStorage = {
+      setItem() {
+        const e = new Error('QuotaExceededError');
+        e.name = 'QuotaExceededError';
+        throw e;
+      }
+    };
+    const qRes = writeStorageSafe(testKey, JSON.stringify(sample), false, fakeFullStorage);
+    if (qRes.ok || !qRes.isQuota) {
+      return { ok: false, error: 'Detection QuotaExceededError non declenchee' };
+    }
+
+    const backupJson = JSON.stringify(sample);
+    const parsedBack = JSON.parse(backupJson);
+    if (parsedBack.id !== testId) {
+      return { ok: false, error: 'Export JSON de secours invalide' };
+    }
+
+    return { ok: true, detail: 'Cle separee + detection quota + JSON secours OK' };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  } finally {
+    try { localStorage.removeItem(testKey); } catch {}
+  }
 }

@@ -1,4 +1,4 @@
-export const GAME_VERSION = '0.12.9.4';
+export const GAME_VERSION = '0.12.10';
 export const TILE_SIZE = 48;
 export const CHUNK_SIZE = 16;
 
@@ -62,9 +62,9 @@ export const ITEMS = {
   hammer: { id: 'hammer', name: 'Marteau', type: 'tool', toolType: 'hammer', sortGroup: 1, tier: 3, power: 18, cooldown: 0.36, maxDurability: 160, maxStack: 1, slashColor: 'rgba(215, 200, 175, 0.8)', color: '#5c6670', info: 'Fortifie Murs/Portes en Pierre et repare vos constructions. 160 durabilite.' },
 
   // Armures en Cuir (3 pieces : Casque, Plastron, Jambieres)
-  leather_helmet: { id: 'leather_helmet', name: 'Casque Cuir', type: 'armor', armorSlot: 'helmet', defense: 0.10, maxDurability: 100, sortGroup: 1, maxStack: 1, color: '#8c5228', info: 'Armure en cuir : reduit les degats recus de 10% (100 durabilite).' },
-  leather_chestplate: { id: 'leather_chestplate', name: 'Plastron Cuir', type: 'armor', armorSlot: 'chestplate', defense: 0.20, maxDurability: 150, sortGroup: 1, maxStack: 1, color: '#7d4620', info: 'Armure en cuir : reduit les degats recus de 20% (150 durabilite).' },
-  leather_leggings: { id: 'leather_leggings', name: 'Jambieres Cuir', type: 'armor', armorSlot: 'leggings', defense: 0.15, maxDurability: 125, sortGroup: 1, maxStack: 1, color: '#6e3c1a', info: 'Armure en cuir : reduit les degats recus de 15% (125 durabilite).' },
+  leather_helmet: { id: 'leather_helmet', name: 'Casque Cuir', type: 'armor', armorSlot: 'helmet', defense: 0.07, maxDurability: 100, sortGroup: 1, maxStack: 1, color: '#8c5228', info: 'Armure en cuir : reduit les degats recus de 7% (100 durabilite).' },
+  leather_chestplate: { id: 'leather_chestplate', name: 'Plastron Cuir', type: 'armor', armorSlot: 'chestplate', defense: 0.15, maxDurability: 150, sortGroup: 1, maxStack: 1, color: '#7d4620', info: 'Armure en cuir : reduit les degats recus de 15% (150 durabilite).' },
+  leather_leggings: { id: 'leather_leggings', name: 'Jambieres Cuir', type: 'armor', armorSlot: 'leggings', defense: 0.10, maxDurability: 125, sortGroup: 1, maxStack: 1, color: '#6e3c1a', info: 'Armure en cuir : reduit les degats recus de 10% (125 durabilite).' },
 
   // Carte au Tresor
   treasure_map: { id: 'treasure_map', name: 'Carte au Tresor', type: 'map', sortGroup: 2, maxStack: 1, color: '#d8be8b', info: 'Parchemin marque d une croix rouge indiquant un tresor enfoui.' },
@@ -124,9 +124,9 @@ export const RECIPES = [
   { output: 'stone_pick', amount: 1, station: 'workbench', category: 'tools', cost: { wood: 2, stone: 3 }, desc: 'Brise la pierre et le charbon avec grosse puissance' },
   { output: 'stone_sword', amount: 1, station: 'workbench', category: 'tools', cost: { wood: 2, stone: 3 }, desc: 'Gros degats au corps a corps' },
   { output: 'stone_shovel', amount: 1, station: 'workbench', category: 'tools', cost: { wood: 2, stone: 2 }, desc: 'Pelle solide (4 coups par trou, 150 durabilite)' },
-  { output: 'leather_helmet', amount: 1, station: 'workbench', category: 'tools', cost: { leather: 4 }, desc: 'Casque en cuir : -10% degats recus (100 durabilite)' },
-  { output: 'leather_chestplate', amount: 1, station: 'workbench', category: 'tools', cost: { leather: 7 }, desc: 'Plastron en cuir : -20% degats recus (150 durabilite)' },
-  { output: 'leather_leggings', amount: 1, station: 'workbench', category: 'tools', cost: { leather: 5 }, desc: 'Jambieres en cuir : -15% degats recus (125 durabilite)' },
+  { output: 'leather_helmet', amount: 1, station: 'workbench', category: 'tools', cost: { leather: 4 }, desc: 'Casque en cuir : -7% degats recus (100 durabilite)' },
+  { output: 'leather_chestplate', amount: 1, station: 'workbench', category: 'tools', cost: { leather: 7 }, desc: 'Plastron en cuir : -15% degats recus (150 durabilite)' },
+  { output: 'leather_leggings', amount: 1, station: 'workbench', category: 'tools', cost: { leather: 5 }, desc: 'Jambieres en cuir : -10% degats recus (125 durabilite)' },
   { output: 'bow', amount: 1, station: 'workbench', category: 'tools', cost: { flint: 5, stone: 3, wood: 4 }, desc: 'Arc de chasse puissant (tire des fleches a distance)' },
   { output: 'arrow', amount: 4, station: 'workbench', category: 'tools', cost: { wood: 2, stone: 1 }, desc: 'Lot de 4 fleches pour l Arc' },
   { output: 'hammer', amount: 1, station: 'workbench', category: 'tools', cost: { flint: 4, stone: 6, coal: 3, wood: 4, leather: 3 }, desc: 'Fortifie Murs et Portes en Pierre avec du Bois (+110 / +95 PV)' },
@@ -473,7 +473,7 @@ export const CODEX_BONUS_INFO = {
   hammer: "Sur un Mur en Pierre ou une Porte en Pierre, le Marteau fixe des poutres en bois clouees qui augmentent fortement leur resistance maximale. C est la cle pour rendre une forteresse quasi imprenable.",
   leather_helmet: "Equipe dans l onglet Equipement, il apparait directement sur votre tete en jeu et se cumule avec le Plastron et les Jambieres. Surveillez sa durabilite au fil des nuits pour ne pas entrer au combat tete nue.",
   leather_chestplate: "Si votre stock de cuir est limite au depart, fabriquez le Plastron en priorite : son rapport protection/cout surpasse largement celui des autres pieces.",
-  leather_leggings: "Associees au Casque et au Plastron, elles portent votre reduction totale des degats a 45 %, transformant radicalement votre capacite a survivre a une embuscade nocturne.",
+  leather_leggings: "Associees au Casque et au Plastron, elles portent votre reduction totale des degats a 32 %, une protection legere mais precieuse en attendant des armures plus lourdes.",
   treasure_map: "Tant que vous gardez une carte dans votre sac, sa croix rouge apparait egalement en repere sur votre minimap et sur la grande carte. Une fois le coffre deterre et entierement vide, le parchemin se dechire definitivement.",
   torch: "Vous pouvez desormais l equiper dans le slot Main Gauche de votre Equipement : elle vous eclaire alors en permanence tout en vous laissant la main droite libre pour manier votre epee, votre hache ou votre arc.",
   canteen_empty: "L eau puisee dans l ocean est salee et ne peut pas etre bue telle quelle sans risque : il faudra la faire bouillir dans un Purificateur d eau pour la rendre potable.",
@@ -543,3 +543,21 @@ export const ACHIEVEMENTS = [
   { id: 'cook_meat', name: 'Chef Cuistot', desc: 'Cuire une viande dans un Four.', icon: 'beef_cooked', branch: 'hunt', x: 690, y: 500, parent: 'hunt_cow' },
   { id: 'leather_canteen', name: 'Nomade Hydrate', desc: 'Creer une Gourde en Cuir au Combineur.', icon: 'big_canteen_2', branch: 'hunt', x: 690, y: 585, parent: 'hunt_cow', challenge: true }
 ];
+
+// ==================== CONFIGURATION CENTRALISEE DES COFFRES AU TRESOR ====================
+export const TREASURE_CHEST_CONFIG = {
+  specialCandidates: ['stone_sword_birch', 'stone_pick_birch'],
+  specialDurabilityMinRatio: 0.60,
+  specialDurabilityMaxRatio: 0.85,
+  minBundles: 4,
+  maxBundles: 5,
+  lootPool: [
+    { id: 'birch_wood', min: 4, max: 6 },
+    { id: 'coal', min: 3, max: 5 },
+    { id: 'leather', min: 3, max: 4 },
+    { id: 'arrow', min: 6, max: 8 },
+    { id: 'pork_cooked', min: 1, max: 2 },
+    { id: 'flint', min: 3, max: 5 },
+    { id: 'bone', min: 2, max: 3 }
+  ]
+};

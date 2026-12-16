@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CINDER v0.12.10 &mdash; Diagnostic &amp; Tests</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    body {
+      overflow: auto !important;
+      background: #120d0a;
+      color: #f3e8d8;
+      font-family: "Trebuchet MS", sans-serif;
+      display: flex;
+      justify-content: center;
+      padding: 32px 16px;
+    }
+    .standalone-diag-card {
+      width: min(760px, 100%);
+      background: linear-gradient(180deg, #241a13 0%, #17110d 100%);
+      border: 2px solid #6b4d35;
+      border-radius: 12px;
+      padding: 22px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.75);
+    }
+    .standalone-diag-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 1px solid #473324;
+      padding-bottom: 14px;
+      margin-bottom: 16px;
+    }
+    .standalone-diag-header h1 {
+      margin: 0;
+      font-size: 20px;
+      color: #ffd485;
+    }
+    .standalone-diag-sub {
+      font-size: 12px;
+      color: #bda893;
+      margin-top: 4px;
+    }
+    .standalone-diag-btns {
+      display: flex;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="standalone-diag-card">
+    <div class="standalone-diag-header">
+      <div>
+        <h1>CINDER v0.12.10 &mdash; Suite de Tests Reelle</h1>
+        <div class="standalone-diag-sub">Execute directement les modules du jeu en environnement isole (sans toucher a vos survies).</div>
+      </div>
+      <div class="standalone-diag-btns">
+        <button id="btn-run-standalone" class="hud-btn">Relancer</button>
+        <a href="index.html" class="hud-btn secondary">Retour au jeu</a>
+      </div>
+    </div>
+    <div id="standalone-tests-list" class="settings-tests-list"></div>
+  </div>
+
+  <script type="module">
+    import { runAllDiagnostics } from './tests.js';
+    const listEl = document.getElementById('standalone-tests-list');
+    document.getElementById('btn-run-standalone').onclick = () => runAllDiagnostics(listEl);
+    runAllDiagnostics(listEl);
+  </script>
+</body>
+</html>

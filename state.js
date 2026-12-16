@@ -1,6 +1,8 @@
 import { ITEMS, AUTO_PURIFY_TIME } from './data.js';
 
 export const SURVIVALS_DB_KEY = 'cinder_survivals_db';
+export const SURVIVALS_INDEX_KEY = 'cinder_survivals_index';
+export const SURVIVAL_ITEM_PREFIX = 'cinder_survival_';
 export const LEGACY_V06_KEY = 'cinder_save_v06';
 export const BASEPLATE_ID = 'baseplate_default';
 export const ACHIEVEMENTS_DB_KEY = 'cinder_achievements_v1';
@@ -19,7 +21,7 @@ const canvasEl = document.getElementById('gameCanvas');
 
 export const dom = {
   canvas: canvasEl,
-  ctx: canvasEl.getContext('2d'),
+  ctx: canvasEl ? canvasEl.getContext('2d') : null,
   mainMenu: document.getElementById('main-menu'),
   logoCanvas: document.getElementById('logo-canvas'),
   gameUI: document.getElementById('game-ui'),
@@ -32,6 +34,10 @@ export const dom = {
 
   settingsModal: document.getElementById('settings-modal'),
   changelogModal: document.getElementById('changelog-modal'),
+  changelogListEl: document.getElementById('changelog-list'),
+  settingsTestsList: document.getElementById('settings-tests-list'),
+  storageQuotaBanner: document.getElementById('storage-quota-banner'),
+  storageQuotaMsg: document.getElementById('storage-quota-msg'),
   settingSoundBtn: document.getElementById('setting-sound-btn'),
   settingMinimapBtn: document.getElementById('setting-minimap-btn'),
   settingGraphicsBtn: document.getElementById('setting-graphics-btn'),
@@ -199,6 +205,7 @@ export const state = {
   autoExportOnMenu: false,
   lastExportAt: 0,
   playTimeSinceExport: 0,
+  storageQuotaError: null,
   tutorialStep: 0,
   tutorialDismissed: false,
   lastTutorialKey: '',

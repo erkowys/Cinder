@@ -23,7 +23,7 @@ import {
   renderControlsModal, openControlsModal, closeControlsModal
 } from './keybinds.js';
 import {
-  readSurvivalsDB, saveCurrentSurvival, renderSurvivalsModal, createAndLaunchNewSurvival,
+  readSurvivalsIndex, saveCurrentSurvival, renderSurvivalsModal, createAndLaunchNewSurvival,
   handleImportFile, updatePauseExportStatus, exportCurrentSurvivalFromGame, exportFullBackup,
   initMenuPreviewWorld, returnToMenu, resetCurrentSurvival, respawnInWorld
 } from './saves.js';
@@ -37,8 +37,12 @@ import {
 import { alertHerd, handleAnimalDeath, handleMobDeath, moveMobSmart, moveAnimalFlee, tickEntityRethink } from './ai.js';
 import {
   findHammerActionAtPoint, findStructureHpAtPoint, renderCostPrompt, hideCostPrompt,
-  performAttack, getBuildPreview, useSelectedItem, findNearestOpenHole, closeTreasureMapModal, closeWorldMapModal
+  performAttack, getBuildPreview, useSelectedItem
 } from './combat.js';
+import { findNearestOpenHole } from './holes.js';
+import { closeTreasureMapModal, closeWorldMapModal } from './treasure.js';
+import { renderChangelog } from './changelog.js';
+import { runAllDiagnostics } from './tests.js';
 import { pollGamepad, bindInputEvents } from './input.js';
 
 function resize() {
@@ -90,11 +94,21 @@ function updateSettingsUI() {
   updateMobileControlsVisibility();
 }
 
-const IS_MOBILE_UA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '')
+const HAS_TOUCH_DEVICE = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0)
+  || /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '')
   || (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(hover: hover)').matches);
-if (IS_MOBILE_UA) state.inputMode = 'touch';
+if (HAS_TOUCH_DEVICE) state.inputMode = 'touch';
+
+let touchModuleRequested = false;
+function ensureTouchModuleLoaded() {
+  if (touchModuleRequested) return;
+  if (!HAS_TOUCH_DEVICE && state.mobileControlsMode !== 'on') return;
+  touchModuleRequested = true;
+  import('./touch.js').then(m => m.initTouchControls()).catch(() => {});
+}
 
 function updateMobileControlsVisibility() {
+  ensureTouchModuleLoaded();
   if (!dom.mobileControls) return;
   const enabled = state.mobileControlsMode === 'on' || (state.mobileControlsMode === 'auto' && state.inputMode === 'touch');
   const uiBusy = state.mode !== 'playing' || state.paused || state.isDead || state.invOpen || Boolean(state.activeFurnace) || Boolean(state.activeSmelter) || Boolean(state.activePurifier) || Boolean(state.activeChest) || Boolean(state.activeCorpse) || state.bestiaryOpen;
@@ -1051,9 +1065,9 @@ if (dom.hudArmor) {
   const showArmorTooltip = e => {
     const pct = Math.round(getArmorDefense() * 100);
     const pieces = [];
-    if (state.player?.armor?.helmet) pieces.push('Casque (-10%)');
-    if (state.player?.armor?.chestplate) pieces.push('Plastron (-20%)');
-    if (state.player?.armor?.leggings) pieces.push('Jambieres (-15%)');
+    if (state.player?.armor?.helmet) pieces.push(`Casque (-${Math.round((ITEMS[state.player.armor.helmet.id]?.defense || 0) * 100)}%)`);
+    if (state.player?.armor?.chestplate) pieces.push(`Plastron (-${Math.round((ITEMS[state.player.armor.chestplate.id]?.defense || 0) * 100)}%)`);
+    if (state.player?.armor?.leggings) pieces.push(`Jambieres (-${Math.round((ITEMS[state.player.armor.leggings.id]?.defense || 0) * 100)}%)`);
     dom.tooltipEl.innerHTML = `<div class="tt-title">Protection d'Armure</div><div class="tt-stat">Reduction des degats : -${pct}%</div><div class="tt-note">${pieces.length ? pieces.join(' &bull; ') : 'Aucune piece equipee'}</div>`;
     dom.tooltipEl.classList.remove('hidden');
     dom.tooltipEl.style.left = `${e.clientX + 14}px`;
@@ -1259,12 +1273,22 @@ document.getElementById('restart-btn').onclick = resetCurrentSurvival;
 document.getElementById('menu-return-btn').onclick = returnToMenu;
 
 // ==================== INITIALISATION & BOUCLE ====================
+renderChangelog(dom.changelogListEl);
 loadGlobalCodexMeta();
 loadKeybinds();
-readSurvivalsDB();
+readSurvivalsIndex();
 initMenuPreviewWorld();
 updateSettingsUI();
 updateDynamicKeyLabels();
+ensureTouchModuleLoaded();
+
+const quotaExportBtn = document.getElementById('storage-quota-export-btn');
+if (quotaExportBtn) quotaExportBtn.onclick = exportCurrentSurvivalFromGame;
+
+const rerunTestsBtn = document.getElementById('setting-rerun-tests-btn');
+if (rerunTestsBtn) rerunTestsBtn.onclick = () => runAllDiagnostics();
+
+runAllDiagnostics();
 
 let lastTime = performance.now();
 let fpsFrames = 0;
