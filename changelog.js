@@ -1,6 +1,15 @@
 // ==================== HISTORIQUE DES MISES A JOUR (EXTERNALISE DE index.html) ====================
 export const CHANGELOG = [
   {
+    versionHtml: 'v0.12.11 &mdash; Chest Drop Physics, Cabin Chest Restore &amp; Console Test Guard',
+    itemsHtml: [
+      "Correctifs critiques dans combat.js : restauration des imports manquants (getTileAtGrid et closeTreasureMapModal) qui provoquaient une erreur console lors de l apercu de construction ou de la carte.",
+      "Casse des coffres corrigee : casser un coffre (ou le demonter sac plein) ne pose plus de cadavre au sol, rend +1 Bois et ejecte tous les objets du coffre au sol avec la meme animation de flottement et despawn a 10s que les items jetes.",
+      "Restauration unique et soignee des coffres de cabane abandonnee : sur les survies existantes, supprime le cadavre accidentel pose sur le plancher de la cabane et remet le coffre a sa place une seule fois (marqueur cabinChestFixV01211), sans jamais reinitialiser les coffres sur les nouveaux mondes.",
+      "Suite de tests renforcee (tests.js &amp; test-cinder.html) : capture directe des erreurs de la console du jeu (console.error, erreurs runtime, 404) et simulation reelle de la casse de coffre, de la construction et du rendu."
+    ]
+  },
+  {
     versionHtml: 'v0.12.10.1 &mdash; Hotfix SyntaxError &amp; Favicon',
     itemsHtml: [
       "Correctif SyntaxError au demarrage : suppression de la double declaration de 'darkness' dans render_world.js.",

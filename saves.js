@@ -2,7 +2,7 @@ import {
   GAME_VERSION, TILE_SIZE, COOK_TIME_PER_ITEM, PURIFY_TIME_PER_ITEM
 } from './data.js';
 import {
-  createWorld, createBasePlateWorld, migrateLegacyTilesToChunks, ensureChunksAround, syncNextObjId, getBiomeNameAt
+  createWorld, createBasePlateWorld, makeObject, markObjectGridDirty, migrateLegacyTilesToChunks, ensureChunksAround, syncNextObjId, getBiomeNameAt
 } from './world.js';
 import {
   SURVIVALS_DB_KEY, SURVIVALS_INDEX_KEY, SURVIVAL_ITEM_PREFIX, LEGACY_V06_KEY, BASEPLATE_ID, BASE_ZOOM,
@@ -209,6 +209,7 @@ export function buildCurrentSurvivalRecord() {
     discovered: [...state.discoveredSet],
     seenMaterials: [...state.seenMaterials],
     unlockedRecipes: [...state.unlockedRecipes],
+    cabinChestFixV01211: Boolean(state.cabinChestFixV01211),
     tutorialStep: state.tutorialStep,
     tutorialDismissed: state.tutorialDismissed,
     uiMemory: state.uiMemory,
@@ -306,6 +307,7 @@ export function createBasePlateRecord() {
     id: BASEPLATE_ID,
     name: `Base Plate — Test (v${GAME_VERSION})`,
     isBasePlate: true,
+    cabinChestFixV01211: true,
     version: GAME_VERSION,
     updatedAt: Date.now(),
     dayCount: 1,
@@ -334,6 +336,7 @@ export function createNewSurvivalRecord(name) {
     id: 'surv_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
     name: name || 'Ma Survie',
     isBasePlate: false,
+    cabinChestFixV01211: true,
     version: GAME_VERSION,
     updatedAt: Date.now(),
     dayCount: 1, timeOfDay: 0.08, isDead: false, tutorialStep: 0, tutorialDismissed: false,
@@ -423,6 +426,8 @@ export function launchSurvivalRecord(rec) {
     projectiles: [], footprints: [], particles: [], slashes: [], floatingTexts: []
   };
   syncNextObjId(state.world.objects, state.world.corpses, state.world.animals, state.world.mobs);
+  const ranCabinFix = migrateLegacyCabinChestsOnce(state.world, rec);
+  state.cabinChestFixV01211 = true;
 
   state.player = {
     x: rec.player.x, y: rec.player.y, speed: 175, radius: 14, angle: 0,
@@ -500,6 +505,7 @@ export function launchSurvivalRecord(rec) {
   }
   callbacks.refreshInventoryUI();
   callbacks.updateDynamicKeyLabels();
+  if (ranCabinFix) saveCurrentSurvival(false);
 }
 
 export function renderSurvivalsModal() {
@@ -750,4 +756,85 @@ export function runIsolatedSaveQuotaTest() {
   } finally {
     try { localStorage.removeItem(testKey); } catch {}
   }
+}
+
+// ==================== RESTAURATION UNIQUE DES COFFRES DE CABANE (SURVIES EXISTANTES) ====================
+// Ne s'execute QU'UNE SEULE FOIS sur les sauvegardes creees avant v0.12.11 (jamais sur les nouveaux mondes,
+// et jamais une deuxieme fois grace au marqueur cabinChestFixV01211).
+export function migrateLegacyCabinChestsOnce(world, rec) {
+  if (!world || !rec || rec.isBasePlate || rec.cabinChestFixV01211) return false;
+  rec.cabinChestFixV01211 = true;
+
+  const floors = world.floors || {};
+  const naturalFloorKeys = new Set();
+  for (const [k, f] of Object.entries(floors)) {
+    if (f && typeof f === 'object' && f.naturalStructure && f.type === 'wood_floor') {
+      naturalFloorKeys.add(k);
+    }
+  }
+  if (naturalFloorKeys.size === 0) return true;
+
+  // Detecter chaque cabanon 5x5 (centre originGx, originGy -> coffre en originGx - 1, originGy - 1)
+  const detectedCenters = new Set();
+  for (const k of naturalFloorKeys) {
+    const [gx, gy] = k.split(',').map(Number);
+    // Tester si (gx, gy) est le coin haut-gauche (minX, minY) d'un cabanon 5x5
+    const originGx = gx + 2;
+    const originGy = gy + 2;
+    const centerKey = `${originGx},${originGy}`;
+    if (detectedCenters.has(centerKey)) continue;
+
+    let count = 0;
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        if (naturalFloorKeys.has(`${originGx + dx},${originGy + dy}`)) count++;
+      }
+    }
+    if (count < 20) continue;
+    detectedCenters.add(centerKey);
+
+    const chestGx = originGx - 1;
+    const chestGy = originGy - 1;
+    const chestX = chestGx * TILE_SIZE + TILE_SIZE / 2;
+    const chestY = chestGy * TILE_SIZE + TILE_SIZE / 2;
+
+    // Si un coffre existe deja a cet emplacement exact, on n'y touche pas
+    const alreadyHasChest = (world.objects || []).some(o => o.type === 'chest' && o.gx === chestGx && o.gy === chestGy);
+    if (alreadyHasChest) continue;
+
+    // Recuperer le contenu d'un eventuel cadavre accidentel pose sur la case du coffre
+    let recoveredItems = null;
+    if (Array.isArray(world.corpses)) {
+      const cIdx = world.corpses.findIndex(c => !c.isAncient && Math.hypot(c.x - chestX, c.y - chestY) < 44);
+      if (cIdx !== -1) {
+        recoveredItems = world.corpses[cIdx].items || [];
+        world.corpses.splice(cIdx, 1);
+      }
+    }
+
+    const restoredChest = makeObject('chest', chestGx, chestGy, 0);
+    restoredChest.naturalStructure = true;
+    if (recoveredItems && recoveredItems.length > 0) {
+      for (let i = 0; i < Math.min(18, recoveredItems.length); i++) {
+        restoredChest.items[i] = recoveredItems[i] ? { ...recoveredItems[i] } : null;
+      }
+    } else {
+      // Sinon remettre le contenu standard du coffre de cabanon (+ carte au tresor si le tresor associe n'a pas encore ete trouve)
+      const unfoundTr = Array.isArray(world.treasures)
+        ? world.treasures.find(tr => !tr.found && Math.hypot(tr.gx - originGx, tr.gy - originGy) < 42)
+        : null;
+      let slotPtr = 0;
+      if (unfoundTr) {
+        restoredChest.items[slotPtr++] = { id: 'treasure_map', count: 1, tx: unfoundTr.gx, ty: unfoundTr.gy, treasureId: unfoundTr.id, found: false };
+      }
+      restoredChest.items[slotPtr++] = { id: 'wood', count: 6 };
+      restoredChest.items[slotPtr++] = { id: 'flint', count: 3 };
+      restoredChest.items[slotPtr++] = { id: 'berry', count: 4 };
+    }
+
+    world.objects.push(restoredChest);
+    markObjectGridDirty(world);
+  }
+
+  return true;
 }

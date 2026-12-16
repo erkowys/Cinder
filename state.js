@@ -206,6 +206,8 @@ export const state = {
   lastExportAt: 0,
   playTimeSinceExport: 0,
   storageQuotaError: null,
+  cabinChestFixV01211: true,
+  consoleErrors: [],
   tutorialStep: 0,
   tutorialDismissed: false,
   lastTutorialKey: '',
@@ -372,3 +374,40 @@ export function closeAllModals() {
   if (dom.mapOverlay) dom.mapOverlay.classList.add('hidden');
   if (dom.worldmapOverlay) dom.worldmapOverlay.classList.add('hidden');
 }
+
+// ==================== CAPTEUR GLOBAL D'ERREURS CONSOLE & RUNTIME ====================
+(function installGlobalConsoleErrorMonitor() {
+  if (typeof window === 'undefined' || window.__cinderErrorMonitorInstalled) return;
+  window.__cinderErrorMonitorInstalled = true;
+
+  const pushError = (source, msg) => {
+    const clean = String(msg || 'Erreur inconnue').slice(0, 260);
+    state.consoleErrors.push({ source, msg: clean, at: Date.now() });
+    if (state.consoleErrors.length > 30) state.consoleErrors.shift();
+    if (typeof callbacks.onConsoleErrorCaptured === 'function') {
+      try { callbacks.onConsoleErrorCaptured(); } catch {}
+    }
+  };
+
+  const origConsoleError = console.error.bind(console);
+  console.error = (...args) => {
+    origConsoleError(...args);
+    const formatted = args.map(a => (a instanceof Error ? `${a.name}: ${a.message}` : String(a))).join(' ');
+    pushError('console.error', formatted);
+  };
+
+  window.addEventListener('error', e => {
+    if (e && e.target && e.target !== window && (e.target.src || e.target.href)) {
+      pushError('resource-404', `Ressource introuvable: ${e.target.src || e.target.href}`);
+      return;
+    }
+    const loc = e?.filename ? ` (${e.filename.split('/').pop()}:${e.lineno || 0})` : '';
+    pushError('runtime', `${e?.message || 'Script error'}${loc}`);
+  }, true);
+
+  window.addEventListener('unhandledrejection', e => {
+    const reason = e?.reason;
+    const msg = reason instanceof Error ? `${reason.name}: ${reason.message}` : String(reason || 'Promise rejected');
+    pushError('promise', msg);
+  });
+})();

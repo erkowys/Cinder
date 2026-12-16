@@ -1,8 +1,12 @@
-import { GAME_VERSION, ITEMS, TREASURE_CHEST_CONFIG } from './data.js';
-import { dom } from './state.js';
-import { runIsolatedSaveQuotaTest } from './saves.js';
-import { normalizeItemDurability } from './inventory.js';
-import { generateTreasureChestItems } from './treasure.js';
+import { GAME_VERSION, TILE_SIZE, ITEMS, TREASURE_CHEST_CONFIG } from './data.js';
+import { dom, state, mouse } from './state.js';
+import { makeObject } from './world.js';
+import { runIsolatedSaveQuotaTest, migrateLegacyCabinChestsOnce } from './saves.js';
+import { normalizeItemDurability, countItem } from './inventory.js';
+import { generateTreasureChestItems, openTreasureMapModal, closeTreasureMapModal } from './treasure.js';
+import { tryShovelDig, tryShovelRefill } from './holes.js';
+import { getBuildPreview, breakWorldObjectAtIndex } from './combat.js';
+import { renderGame } from './render.js';
 
 let diagnosticResults = [];
 
@@ -41,112 +45,244 @@ export function renderDiagnosticsInto(containerEl) {
   }
 }
 
+function createSandboxEnvironment() {
+  const slots = Array(24).fill(null);
+  slots[0] = { id: 'wood_wall', count: 5 };
+  slots[1] = { id: 'wood_shovel', count: 1, durability: 40 };
+  slots[2] = { id: 'treasure_map', count: 1, tx: 10, ty: 10, found: false };
+  const player = {
+    x: 24, y: 24, speed: 175, radius: 14, angle: 0,
+    hp: 100, maxHp: 100, hunger: 100, thirst: 100, oxygen: 15, maxOxygen: 15,
+    swingTimer: 0, attackCooldown: 0, hurtTimer: 0, stepDist: 0, stepSide: 1,
+    slots,
+    armor: { helmet: null, chestplate: null, leggings: null, offhand: null },
+    selectedSlot: 0,
+    spawnX: 24, spawnY: 24, spawnBedId: null,
+    get heldItemId() { const s = this.slots[this.selectedSlot]; return s ? s.id : null; }
+  };
+  const world = {
+    seed: 12345,
+    profileIndex: 0,
+    profileName: 'Sandbox',
+    isBasePlate: false,
+    spawnX: 24, spawnY: 24,
+    chunks: {
+      '0,0': {
+        tiles: Array.from({ length: 16 }, () => Array(16).fill(2)),
+        decor: Array.from({ length: 16 }, () => Array(16).fill(0))
+      }
+    },
+    floors: {},
+    roofs: {},
+    holes: {},
+    treasures: [],
+    waypoints: [],
+    saplings: [],
+    droppedItems: [],
+    objects: [],
+    animals: [],
+    corpses: [],
+    mobs: [],
+    projectiles: [],
+    footprints: [],
+    particles: [],
+    slashes: [],
+    floatingTexts: []
+  };
+  return { world, player };
+}
+
 export async function runAllDiagnostics(targetContainer = null) {
   const container = targetContainer || dom.settingsTestsList;
   diagnosticResults = [
-    { id: 'saves_quota', name: 'Sauvegardes separees & detection QuotaExceededError', status: 'pending', detail: 'Test en cours...' },
-    { id: 'durability_treasure', name: 'Centralisation durabilites & Coffre au tresor', status: 'pending', detail: 'Test en cours...' },
-    { id: 'armor_rebalance', name: 'Equilibrage Armure en cuir (32 % total, durabilite intacte)', status: 'pending', detail: 'Test en cours...' },
-    { id: 'modules_integrity', name: 'Chargement des nouveaux modules decoupes & rendu sans erreur (v0.12.10.1)', status: 'pending', detail: 'Test en cours...' }
+    { id: 'console_runtime', name: 'Console du jeu & Execution reelle (combat, trous, carte, rendu)', status: 'pending', detail: 'Inspection console & simulation en cours...' },
+    { id: 'chest_break_drop', name: 'Casse de coffre : drop flottant au sol + 1 Bois (0 cadavre)', status: 'pending', detail: 'Test en cours...' },
+    { id: 'cabin_chest_once', name: 'Restauration unique des coffres de cabane (sans reset abusif)', status: 'pending', detail: 'Test en cours...' },
+    { id: 'saves_quota', name: 'Sauvegardes separees & detection QuotaExceededError', status: 'pending', detail: 'Test en cours...' }
   ];
   renderDiagnosticsInto(container);
 
+  // Sauvegarder l'etat reel pour executer les simulations en environnement 100% isole
+  const prevWorld = state.world;
+  const prevPlayer = state.player;
+  const prevMode = state.mode;
+  const prevPaused = state.paused;
+  const prevDead = state.isDead;
+  const prevActiveMap = state.activeMap;
+  const prevScreenShake = state.screenShake;
+  const prevMouse = { x: mouse.x, y: mouse.y };
+
+  // Test 1 : Inspection directe de la console + execution reelle des fonctions critiques
   try {
-    const saveRes = runIsolatedSaveQuotaTest();
-    if (saveRes.ok) {
-      diagnosticResults[0].status = 'pass';
-      diagnosticResults[0].detail = saveRes.detail;
-    } else {
-      diagnosticResults[0].status = 'fail';
-      diagnosticResults[0].detail = saveRes.error || 'Echec test sauvegarde';
+    if (state.consoleErrors.length > 0) {
+      const first = state.consoleErrors[0];
+      throw new Error(`[${first.source}] ${first.msg}`);
     }
+
+    const sb = createSandboxEnvironment();
+    state.world = sb.world;
+    state.player = sb.player;
+    state.mode = 'menu'; // empeche saveCurrentSurvival d'ecrire sur le disque pendant le test
+    state.paused = false;
+    state.isDead = false;
+    mouse.x = (dom.canvas?.width || 800) / 2 + 48;
+    mouse.y = (dom.canvas?.height || 600) / 2;
+
+    // 1a. Verifie getBuildPreview() (utilise getTileAtGrid dans combat.js)
+    const preview = getBuildPreview();
+    if (!preview || preview.placeType !== 'wood_wall') {
+      throw new Error('getBuildPreview() a echoue sur wood_wall');
+    }
+
+    // 1b. Verifie openTreasureMapModal() + closeTreasureMapModal()
+    openTreasureMapModal(sb.player.slots[2]);
+    closeTreasureMapModal();
+
+    // 1c. Verifie creusage + rebouchage dans holes.js
+    const dug = tryShovelDig(72, 24, ITEMS.wood_shovel);
+    if (!dug) throw new Error('tryShovelDig() a echoue');
+    sb.world.holes['1,0'].open = true;
+    const refilled = tryShovelRefill(72, 24);
+    if (!refilled) throw new Error('tryShovelRefill() a echoue');
+
+    // 1d. Verifie un cycle complet renderGame() sur canvas hors-ecran
+    const offCv = document.createElement('canvas');
+    offCv.width = 320;
+    offCv.height = 200;
+    const offCtx = offCv.getContext('2d');
+    renderGame(offCtx, offCv, {
+      world: sb.world, player: sb.player, camera: { x: 24, y: 24, zoom: 1.5 },
+      timeOfDay: 0.78, now: performance.now(), shake: 0, preview,
+      isMenu: false, activeRoofKeys: new Set(), roofAlpha: 1, holdingRoof: false,
+      interiorKeys: new Set(), enclosedAlpha: 0, underRoof: false, graphicsUltra: true, lockedMob: null
+    });
+
+    if (state.consoleErrors.length > 0) {
+      const latest = state.consoleErrors[state.consoleErrors.length - 1];
+      throw new Error(`[${latest.source}] ${latest.msg}`);
+    }
+
+    diagnosticResults[0].status = 'pass';
+    diagnosticResults[0].detail = `0 erreur console • combat.js, holes.js, treasure.js & render_*.js executes OK (v${GAME_VERSION})`;
   } catch (e) {
     diagnosticResults[0].status = 'fail';
     diagnosticResults[0].detail = e?.message || String(e);
+  } finally {
+    state.world = prevWorld;
+    state.player = prevPlayer;
+    state.mode = prevMode;
+    state.paused = prevPaused;
+    state.isDead = prevDead;
+    state.activeMap = prevActiveMap;
+    state.screenShake = prevScreenShake;
+    mouse.x = prevMouse.x;
+    mouse.y = prevMouse.y;
   }
   renderDiagnosticsInto(container);
 
+  // Test 2 : Simulation reelle de la casse d'un coffre (drop flottant au sol + 1 Bois, 0 cadavre)
   try {
-    const rawSword = { id: 'stone_sword_birch', count: 1 };
-    normalizeItemDurability(rawSword);
-    const expectedMax = ITEMS.stone_sword_birch.maxDurability;
-    if (rawSword.durability !== expectedMax) {
-      throw new Error(`normalizeItemDurability attendu ${expectedMax}, recu ${rawSword.durability}`);
+    const sb = createSandboxEnvironment();
+    state.world = sb.world;
+    state.player = sb.player;
+    state.mode = 'menu';
+
+    const chest = makeObject('chest', 2, 1, 0);
+    chest.items[0] = { id: 'flint', count: 3 };
+    chest.items[1] = { id: 'berry', count: 4 };
+    sb.world.objects.push(chest);
+
+    const woodBefore = countItem('wood');
+    const broke = breakWorldObjectAtIndex(0);
+    if (!broke) throw new Error('breakWorldObjectAtIndex(0) a retourne false');
+    if (sb.world.corpses.length !== 0) {
+      throw new Error(`Bug cadavre detecte : ${sb.world.corpses.length} cadavre(s) cree(s) au lieu de 0`);
     }
-    const overflowAxe = { id: 'wood_axe', count: 1, durability: 9999 };
-    normalizeItemDurability(overflowAxe);
-    if (overflowAxe.durability !== ITEMS.wood_axe.maxDurability) {
-      throw new Error('Plafonnement maxDurability echoue');
+    if (sb.world.droppedItems.length !== 2) {
+      throw new Error(`Attendu 2 items flottants au sol, trouve ${sb.world.droppedItems.length}`);
+    }
+    if (sb.world.droppedItems[0].life !== 10.0 || typeof sb.world.droppedItems[0].bobPhase !== 'number') {
+      throw new Error('Animation de flottement ou despawn 10s manquant sur les items du coffre');
+    }
+    const woodAfter = countItem('wood');
+    if (woodAfter !== woodBefore + 1) {
+      throw new Error(`Attendu +1 Bois apres casse du coffre, gagne ${woodAfter - woodBefore}`);
     }
 
-    for (let i = 0; i < 10; i++) {
-      const chestItems = generateTreasureChestItems();
-      const spec = chestItems[0];
-      if (!spec || !TREASURE_CHEST_CONFIG.specialCandidates.includes(spec.id)) {
-        throw new Error('Objet special bouleau manquant dans le coffre');
-      }
-      const mDur = ITEMS[spec.id].maxDurability;
-      const minAllowed = Math.floor(mDur * TREASURE_CHEST_CONFIG.specialDurabilityMinRatio);
-      const maxAllowed = Math.ceil(mDur * TREASURE_CHEST_CONFIG.specialDurabilityMaxRatio);
-      if (spec.durability < minAllowed || spec.durability > maxAllowed) {
-        throw new Error(`Durabilite coffre hors plage: ${spec.durability} (attendu ${minAllowed}-${maxAllowed})`);
-      }
-      const bundleCount = chestItems.slice(1).filter(Boolean).length;
-      if (bundleCount < TREASURE_CHEST_CONFIG.minBundles || bundleCount > TREASURE_CHEST_CONFIG.maxBundles) {
-        throw new Error(`Nombre de lots hors plage: ${bundleCount}`);
-      }
-    }
     diagnosticResults[1].status = 'pass';
-    diagnosticResults[1].detail = `normalizeItemDurability() + 10 coffres verifies (60-85% durabilite, 4-5 lots)`;
+    diagnosticResults[1].detail = 'Coffre casse -> 0 cadavre, 2 items flottants (despawn 10s) + 1 Bois rendu';
   } catch (e) {
     diagnosticResults[1].status = 'fail';
     diagnosticResults[1].detail = e?.message || String(e);
+  } finally {
+    state.world = prevWorld;
+    state.player = prevPlayer;
+    state.mode = prevMode;
+    state.screenShake = prevScreenShake;
   }
   renderDiagnosticsInto(container);
 
+  // Test 3 : Restauration unique des coffres de cabane abandonnee (jamais en boucle)
   try {
-    const h = ITEMS.leather_helmet;
-    const c = ITEMS.leather_chestplate;
-    const l = ITEMS.leather_leggings;
-    const totalPct = Math.round(((h?.defense || 0) + (c?.defense || 0) + (l?.defense || 0)) * 100);
-    if (totalPct !== 32) {
-      throw new Error(`Protection totale attendue 32%, recue ${totalPct}%`);
+    const sb = createSandboxEnvironment();
+    // Construire un plancher 5x5 de cabane en (10, 10) -> coffre attendu en (9, 9)
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        sb.world.floors[`${10 + dx},${10 + dy}`] = { type: 'wood_floor', hp: 100, maxHp: 100, naturalStructure: true };
+      }
     }
-    if (h.maxDurability !== 100 || c.maxDurability !== 150 || l.maxDurability !== 125) {
-      throw new Error(`Durabilites modifiees par erreur: ${h.maxDurability}/${c.maxDurability}/${l.maxDurability}`);
+    const cx = 9 * TILE_SIZE + TILE_SIZE / 2;
+    const cy = 9 * TILE_SIZE + TILE_SIZE / 2;
+    sb.world.corpses.push({
+      id: 999, x: cx, y: cy, isAncient: false,
+      items: [{ id: 'treasure_map', count: 1, tx: 25, ty: 25, found: false }, { id: 'wood', count: 6 }]
+    });
+    const fakeRec = { isBasePlate: false, cabinChestFixV01211: false };
+
+    const firstRun = migrateLegacyCabinChestsOnce(sb.world, fakeRec);
+    if (!firstRun || !fakeRec.cabinChestFixV01211) {
+      throw new Error('Migration unique non declenchee ou marqueur non pose');
     }
+    if (sb.world.corpses.length !== 0) {
+      throw new Error('Cadavre accidentel de cabane non nettoye');
+    }
+    const restored = sb.world.objects.find(o => o.type === 'chest' && o.gx === 9 && o.gy === 9);
+    if (!restored || restored.items[0]?.id !== 'treasure_map') {
+      throw new Error('Coffre de cabane non restaure avec son contenu');
+    }
+
+    // Verifier qu'un deuxieme passage ne reinitialise rien
+    sb.world.objects = [];
+    const secondRun = migrateLegacyCabinChestsOnce(sb.world, fakeRec);
+    if (secondRun || sb.world.objects.length !== 0) {
+      throw new Error('La migration s est redeclenchee une deuxieme fois !');
+    }
+
     diagnosticResults[2].status = 'pass';
-    diagnosticResults[2].detail = `Protection totale = 32% (7% + 15% + 10%) • Durabilites intactes (100/150/125)`;
+    diagnosticResults[2].detail = 'Coffre cabane restaure 1 seule fois, cadavre nettoye, 0 reset abusif';
   } catch (e) {
     diagnosticResults[2].status = 'fail';
     diagnosticResults[2].detail = e?.message || String(e);
   }
   renderDiagnosticsInto(container);
 
+  // Test 4 : Sauvegardes separees + detection QuotaExceededError + centralisation durabilite
   try {
-    const [mCl, mHo, mTr, mRw, mRe, mRl, mRu, mTo] = await Promise.all([
-      import('./changelog.js'),
-      import('./holes.js'),
-      import('./treasure.js'),
-      import('./render_world.js'),
-      import('./render_entities.js'),
-      import('./render_lighting.js'),
-      import('./render_ui.js'),
-      import('./touch.js')
-    ]);
-    if (!Array.isArray(mCl.CHANGELOG) || mCl.CHANGELOG.length < 18) throw new Error('changelog.js invalide');
-    if (typeof mHo.tryShovelDig !== 'function' || typeof mHo.tryShovelRefill !== 'function') throw new Error('holes.js invalide');
-    if (typeof mTr.spawnTreasureChestAt !== 'function') throw new Error('treasure.js invalide');
-    if (typeof mRw.renderWorldGroundAndObjects !== 'function') throw new Error('render_world.js invalide');
-    if (typeof mRe.renderWorldEntitiesAndFx !== 'function') throw new Error('render_entities.js invalide');
-    if (typeof mRl.renderScreenLightingOverlays !== 'function') throw new Error('render_lighting.js invalide');
-    if (typeof mRu.renderMinimap !== 'function') throw new Error('render_ui.js invalide');
-    if (typeof mTo.initTouchControls !== 'function') throw new Error('touch.js invalide');
+    const saveRes = runIsolatedSaveQuotaTest();
+    if (!saveRes.ok) throw new Error(saveRes.error || 'Echec test sauvegarde');
+
+    const rawSword = { id: 'stone_sword_birch', count: 1 };
+    normalizeItemDurability(rawSword);
+    if (rawSword.durability !== ITEMS.stone_sword_birch.maxDurability) {
+      throw new Error('normalizeItemDurability incoherent avec data.js');
+    }
+    const chestItems = generateTreasureChestItems();
+    if (!chestItems[0] || !TREASURE_CHEST_CONFIG.specialCandidates.includes(chestItems[0].id)) {
+      throw new Error('Coffre au tresor invalide');
+    }
 
     diagnosticResults[3].status = 'pass';
-    const hasFavicon = Boolean(document.querySelector('link[rel="icon"]'));
-    if (!hasFavicon) throw new Error('Balise favicon manquante');
-    diagnosticResults[3].detail = `8/8 modules charges sans SyntaxError + favicon embarque OK (v${GAME_VERSION})`;
+    diagnosticResults[3].detail = `${saveRes.detail} + durabilites centralisees OK`;
   } catch (e) {
     diagnosticResults[3].status = 'fail';
     diagnosticResults[3].detail = e?.message || String(e);

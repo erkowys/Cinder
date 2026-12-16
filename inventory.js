@@ -560,22 +560,29 @@ export function dropArmorToPlayerSlot(armorKey, toIndex) {
 }
 
 // ==================== SYSTEME DE DROP D'ITEMS (FLOTTANTS + DESPAWN 10s) ====================
-export function spawnDroppedItem(slotData) {
-  if (!slotData || !ITEMS[slotData.id] || !state.world || !state.player) return;
+export function spawnDroppedItemAt(slotData, originX, originY, fixedAngle = null, minDist = 14, maxDist = 30) {
+  if (!slotData || !ITEMS[slotData.id] || !state.world) return null;
   if (!Array.isArray(state.world.droppedItems)) state.world.droppedItems = [];
-  const ang = state.player.angle || 0;
-  const spread = (Math.random() - 0.5) * 0.45;
-  const dist = 28 + Math.random() * 10;
-  state.world.droppedItems.push({
-    id: 'drop_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
-    x: state.player.x + Math.cos(ang + spread) * dist,
-    y: state.player.y + Math.sin(ang + spread) * dist,
+  const ang = fixedAngle !== null ? fixedAngle : (Math.random() * Math.PI * 2);
+  const dist = minDist + Math.random() * Math.max(0, maxDist - minDist);
+  const dropEntry = {
+    id: 'drop_' + Date.now() + '_' + Math.floor(Math.random() * 100000),
+    x: originX + Math.cos(ang) * dist,
+    y: originY + Math.sin(ang) * dist,
     item: { ...slotData },
     life: 10.0,
     maxLife: 10.0,
     pickupDelay: 0.75,
     bobPhase: Math.random() * Math.PI * 2
-  });
+  };
+  state.world.droppedItems.push(dropEntry);
+  return dropEntry;
+}
+
+export function spawnDroppedItem(slotData) {
+  if (!slotData || !ITEMS[slotData.id] || !state.world || !state.player) return null;
+  const ang = (state.player.angle || 0) + (Math.random() - 0.5) * 0.45;
+  return spawnDroppedItemAt(slotData, state.player.x, state.player.y, ang, 28, 38);
 }
 
 export function dropInventorySlot(slotIndex) {

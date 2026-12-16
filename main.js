@@ -42,7 +42,7 @@ import {
 import { findNearestOpenHole } from './holes.js';
 import { closeTreasureMapModal, closeWorldMapModal } from './treasure.js';
 import { renderChangelog } from './changelog.js';
-import { runAllDiagnostics } from './tests.js';
+import { runAllDiagnostics, renderDiagnosticsInto } from './tests.js';
 import { pollGamepad, bindInputEvents } from './input.js';
 
 function resize() {
@@ -120,6 +120,7 @@ callbacks.refreshInventoryUI = refreshInventoryUI;
 callbacks.updateDynamicKeyLabels = updateDynamicKeyLabels;
 callbacks.updateSettingsUI = updateSettingsUI;
 callbacks.togglePause = togglePause;
+callbacks.onConsoleErrorCaptured = () => { if (dom.settingsTestsList) renderDiagnosticsInto(dom.settingsTestsList); };
 
 function update(dt, now) {
   if (state.mode === 'menu') {

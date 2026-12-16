@@ -1,18 +1,18 @@
 import { TILE_SIZE, ITEMS, PLAYER_STRUCTURES } from './data.js';
 import {
-  makeObject, createCorpse, isBlocked, isNearWater, markObjectGridDirty,
+  makeObject, getTileAtGrid, isBlocked, isNearWater, markObjectGridDirty,
   findNearestInteractable, findBedAtPoint, hasWallBetween
 } from './world.js';
 import { playSfx } from './audio.js';
 import { drawItemSprite } from './sprites.js';
 import { findNearestOpenHole, tryShovelDig, tryShovelRefill, tryCollectHoleLootAt } from './holes.js';
-import { openTreasureMapModal } from './treasure.js';
+import { openTreasureMapModal, closeTreasureMapModal } from './treasure.js';
 import {
   dom, state, mouse, screenToWorld, addFloatingText, addParticles, spawnArrow, closeAllModals
 } from './state.js';
 import { discoverCodexEntry, unlockAchievement, checkShelterAchievement, openBestiaryModal } from './codex.js';
 import { saveCurrentSurvival } from './saves.js';
-import { countItem, addItem, consumeItem, damageHeldTool } from './inventory.js';
+import { countItem, addItem, consumeItem, damageHeldTool, spawnDroppedItemAt } from './inventory.js';
 import { openInventory, refreshInventoryUI } from './crafting.js';
 import { openFurnaceModal, openSmelterModal, openPurifierModal, openChestModal, openCorpseModal } from './stations.js';
 import { alertHerd, handleAnimalDeath, handleMobDeath } from './ai.js';
@@ -376,52 +376,7 @@ export function performAttack() {
       addParticles(obj.x, obj.y, pColor, 7);
 
       if (obj.hp <= 0) {
-        state.screenShake = Math.max(state.screenShake, 0.5);
-        if (isStruct) {
-          // Restituer le contenu interne si coffre/four/fourneau/purificateur
-          const stored = [];
-          if (obj.type === 'chest' && Array.isArray(obj.items)) {
-            for (const s of obj.items) if (s) stored.push(s);
-          } else if (obj.type === 'furnace' || obj.type === 'smelter' || obj.type === 'water_purifier') {
-            for (const s of [obj.input, obj.fuel, obj.output]) if (s) stored.push(s);
-          }
-          if (stored.length > 0) state.world.corpses.push(createCorpse(obj.x, obj.y, stored, false));
-          if (obj.type === 'bed' && state.player.spawnBedId === obj.id) {
-            state.player.spawnBedId = null; state.player.spawnX = state.world.spawnX; state.player.spawnY = state.world.spawnY;
-          }
-          // Casser une structure a l'outil/main ne rend que 1 Bois ou 1 Pierre !
-          const matId = isStoneStruct ? 'stone' : 'wood';
-          addItem(matId, 1);
-          addFloatingText(obj.x, obj.y - 16, `+1 ${ITEMS[matId].name}`, '#ffeaa7');
-        } else {
-          discoverCodexEntry('entity_' + obj.type);
-          if (obj.type === 'big_tree' || obj.type === 'apple_big_tree' || obj.type === 'big_birch_tree') unlockAchievement('big_tree_cut');
-          addItem(obj.drop, obj.dropAmount);
-          addFloatingText(obj.x, obj.y - 16, `+${obj.dropAmount} ${ITEMS[obj.drop].name}`, '#ffeaa7');
-          if (obj.type === 'apple_big_tree') {
-            const appleCount = Math.random() < 0.20 ? 3 : 1;
-            addItem('apple', appleCount);
-            addFloatingText(obj.x, obj.y - 34, `+${appleCount} Pomme${appleCount > 1 ? 's' : ''}`, '#ff7675');
-          }
-          if (obj.type === 'rock' && Math.random() < 0.30) { addItem('flint', 1); addFloatingText(obj.x, obj.y - 34, '+1 Silex', '#a4b0be'); }
-          if (obj.type === 'coal_rock') { addItem('stone', 1); addFloatingText(obj.x, obj.y - 34, '+1 Pierre', '#95a5a6'); }
-
-          const REGROW_TYPES = new Set(['bush', 'tree', 'big_tree', 'apple_big_tree', 'birch_tree']);
-          if (REGROW_TYPES.has(obj.type) && Math.random() < 0.50) {
-            if (!Array.isArray(state.world.saplings)) state.world.saplings = [];
-            const growDuration = obj.type === 'bush' ? 90 : 300;
-            state.world.saplings.push({
-              gx: obj.gx, gy: obj.gy, x: obj.x, y: obj.y,
-              targetType: obj.type,
-              growTimer: growDuration,
-              maxGrow: growDuration
-            });
-            addFloatingText(obj.x, obj.y - 34, 'Jeune pousse laissee', '#8be072', true);
-          }
-        }
-        state.world.objects.splice(i, 1);
-        markObjectGridDirty(state.world);
-        state.zombieFlowField = null;
+        breakWorldObjectAtIndex(i);
       }
       return;
     }
@@ -494,7 +449,7 @@ export function dismantleUnderMouse() {
         if (added < s.count) leftover.push({ id: s.id, count: s.count - added });
       }
     }
-    if (leftover.length > 0) state.world.corpses.push(createCorpse(cx, cy, leftover));
+    for (const s of leftover) spawnDroppedItemAt(s, cx, cy);
 
     addItem(obj.drop, obj.dropAmount);
     if (obj.fortified) addItem('wood', 3);
@@ -911,4 +866,63 @@ export function toggleLockOn() {
     playSfx('denied');
     addFloatingText(state.player.x, state.player.y - 24, 'Aucune cible proche', '#cbb9a8', true);
   }
+}
+
+// ==================== DESTRUCTION D'OBJET / COFFRE (DROP FLOTTANT + 1 BOIS, 0 CADAVRE) ====================
+export function breakWorldObjectAtIndex(idx) {
+  if (!state.world || !Array.isArray(state.world.objects) || idx < 0 || idx >= state.world.objects.length) return false;
+  const obj = state.world.objects[idx];
+  const isStruct = PLAYER_STRUCTURES.has(obj.type) || obj.naturalStructure;
+  const isStoneStruct = obj.type.startsWith('stone') || obj.type === 'combiner' || obj.type === 'furnace' || obj.type === 'smelter' || obj.type === 'water_purifier';
+
+  state.screenShake = Math.max(state.screenShake, 0.5);
+  if (isStruct) {
+    // Dropper tous les objets internes en items flottants au sol (jamais de cadavre !)
+    const stored = [];
+    if (obj.type === 'chest' && Array.isArray(obj.items)) {
+      for (const s of obj.items) if (s) stored.push(s);
+    } else if (obj.type === 'furnace' || obj.type === 'smelter' || obj.type === 'water_purifier') {
+      for (const s of [obj.input, obj.fuel, obj.output]) if (s) stored.push(s);
+    }
+    for (const s of stored) {
+      spawnDroppedItemAt(s, obj.x, obj.y);
+    }
+    if (obj.type === 'bed' && state.player.spawnBedId === obj.id) {
+      state.player.spawnBedId = null;
+      state.player.spawnX = state.world.spawnX;
+      state.player.spawnY = state.world.spawnY;
+    }
+    const matId = isStoneStruct ? 'stone' : 'wood';
+    addItem(matId, 1);
+    addFloatingText(obj.x, obj.y - 16, `+1 ${ITEMS[matId].name}`, '#ffeaa7');
+  } else {
+    discoverCodexEntry('entity_' + obj.type);
+    if (obj.type === 'big_tree' || obj.type === 'apple_big_tree' || obj.type === 'big_birch_tree') unlockAchievement('big_tree_cut');
+    addItem(obj.drop, obj.dropAmount);
+    addFloatingText(obj.x, obj.y - 16, `+${obj.dropAmount} ${ITEMS[obj.drop].name}`, '#ffeaa7');
+    if (obj.type === 'apple_big_tree') {
+      const appleCount = Math.random() < 0.20 ? 3 : 1;
+      addItem('apple', appleCount);
+      addFloatingText(obj.x, obj.y - 34, `+${appleCount} Pomme${appleCount > 1 ? 's' : ''}`, '#ff7675');
+    }
+    if (obj.type === 'rock' && Math.random() < 0.30) { addItem('flint', 1); addFloatingText(obj.x, obj.y - 34, '+1 Silex', '#a4b0be'); }
+    if (obj.type === 'coal_rock') { addItem('stone', 1); addFloatingText(obj.x, obj.y - 34, '+1 Pierre', '#95a5a6'); }
+
+    const REGROW_TYPES = new Set(['bush', 'tree', 'big_tree', 'apple_big_tree', 'birch_tree']);
+    if (REGROW_TYPES.has(obj.type) && Math.random() < 0.50) {
+      if (!Array.isArray(state.world.saplings)) state.world.saplings = [];
+      const growDuration = obj.type === 'bush' ? 90 : 300;
+      state.world.saplings.push({
+        gx: obj.gx, gy: obj.gy, x: obj.x, y: obj.y,
+        targetType: obj.type,
+        growTimer: growDuration,
+        maxGrow: growDuration
+      });
+      addFloatingText(obj.x, obj.y - 34, 'Jeune pousse laissee', '#8be072', true);
+    }
+  }
+  state.world.objects.splice(idx, 1);
+  markObjectGridDirty(state.world);
+  state.zombieFlowField = null;
+  return true;
 }
