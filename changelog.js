@@ -1,6 +1,12 @@
 // ==================== HISTORIQUE DES MISES A JOUR (EXTERNALISE DE index.html) ====================
 export const CHANGELOG = [
   {
+    versionHtml: 'v0.12.13.1 &mdash; Hotfix SyntaxError in cepa.js',
+    itemsHtml: [
+      "Correctif SyntaxError (Invalid or unexpected token) dans cepa.js : remplacement d un saut de ligne brut dans lines.join() par l echappement \\n."
+    ]
+  },
+  {
     versionHtml: 'v0.12.13 &mdash; CEPA Bug Analyzer, Canteen Codex Fusion &amp; Logic Fixes',
     itemsHtml: [
       "Nouveau systeme CEPA (cepa.js + cepa.html + onglet CEPA dans Parametres) : playtest bot autonome, graphique FPS temps reel, moniteur memoire localStorage, audit universel des donnees, scanner de collisions/spawns, capteur console et generateur de rapport IA pret a copier.",

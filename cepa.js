@@ -108,8 +108,7 @@ export function generateCepaAiReportText() {
     lines.push(`${tag} ${r.name} -> ${r.detail}`);
   }
 
-  lastCepaReportText = lines.join('
-');
+  lastCepaReportText = lines.join('\n');
   return lastCepaReportText;
 }
 
