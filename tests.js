@@ -47,7 +47,7 @@ export async function runAllDiagnostics(targetContainer = null) {
     { id: 'saves_quota', name: 'Sauvegardes separees & detection QuotaExceededError', status: 'pending', detail: 'Test en cours...' },
     { id: 'durability_treasure', name: 'Centralisation durabilites & Coffre au tresor', status: 'pending', detail: 'Test en cours...' },
     { id: 'armor_rebalance', name: 'Equilibrage Armure en cuir (32 % total, durabilite intacte)', status: 'pending', detail: 'Test en cours...' },
-    { id: 'modules_integrity', name: 'Chargement des nouveaux modules decoupes (v0.12.10)', status: 'pending', detail: 'Test en cours...' }
+    { id: 'modules_integrity', name: 'Chargement des nouveaux modules decoupes & rendu sans erreur (v0.12.10.1)', status: 'pending', detail: 'Test en cours...' }
   ];
   renderDiagnosticsInto(container);
 
@@ -144,7 +144,9 @@ export async function runAllDiagnostics(targetContainer = null) {
     if (typeof mTo.initTouchControls !== 'function') throw new Error('touch.js invalide');
 
     diagnosticResults[3].status = 'pass';
-    diagnosticResults[3].detail = `8/8 nouveaux modules charges et verifies (v${GAME_VERSION})`;
+    const hasFavicon = Boolean(document.querySelector('link[rel="icon"]'));
+    if (!hasFavicon) throw new Error('Balise favicon manquante');
+    diagnosticResults[3].detail = `8/8 modules charges sans SyntaxError + favicon embarque OK (v${GAME_VERSION})`;
   } catch (e) {
     diagnosticResults[3].status = 'fail';
     diagnosticResults[3].detail = e?.message || String(e);

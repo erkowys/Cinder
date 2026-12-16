@@ -665,7 +665,6 @@ export function renderWorldRoofsAndClouds(ctx, rCtx) {
   if (!isMenu && preview && preview.layer === 'roof') drawPreview(ctx, preview);
 
   // 12. Ombres de nuages legeres le jour (uniquement dehors et jamais a l'interieur des maisons ni la nuit)
-  const darkness = isMenu ? 0.34 : computeDarkness(timeOfDay);
   const showClouds = !underRoof && roofAlpha > 0.92 && darkness < 0.22 && enclosedAlpha < 0.05;
   if (showClouds) {
     const cloudAlpha = (1 - darkness / 0.22) * 0.085;

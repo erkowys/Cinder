@@ -1,6 +1,13 @@
 // ==================== HISTORIQUE DES MISES A JOUR (EXTERNALISE DE index.html) ====================
 export const CHANGELOG = [
   {
+    versionHtml: 'v0.12.10.1 &mdash; Hotfix SyntaxError &amp; Favicon',
+    itemsHtml: [
+      "Correctif SyntaxError au demarrage : suppression de la double declaration de 'darkness' dans render_world.js.",
+      "Correctif erreur console 404 sur favicon.ico : ajout d une icone SVG embarquee dans index.html et test-cinder.html."
+    ]
+  },
+  {
     versionHtml: 'v0.12.10 &mdash; Modular Architecture, Safe Saves &amp; Survival Rebalance',
     itemsHtml: [
       'Sauvegardes securisees et decoupees : chaque survie est desormais stockee dans sa propre cle (cinder_survival_&lt;id&gt;) avec un index leger, sans reecrire toutes les parties toutes les 10s. Detection reelle des erreurs de quota (QuotaExceededError) avec bandeau d alerte visible et export immediat en .json.',
