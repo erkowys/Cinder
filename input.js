@@ -307,6 +307,50 @@ export function bindInputEvents() {
     mouse.y = e.clientY;
   });
 
+  if (dom.canvas) {
+    dom.canvas.addEventListener('mousedown', e => {
+      if (state.mode !== 'playing' || state.paused || state.isDead || state.invOpen || state.activeFurnace || state.activeSmelter || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen) return;
+      if (e.button === 0) mouse.down = true;
+      if (e.button === 2) {
+        mouse.rightDown = true;
+        const pv = getBuildPreview();
+        state.lastDragBuildKey = (pv && pv.valid) ? pv.key : '';
+        useSelectedItem(true);
+      }
+    });
+
+    dom.canvas.addEventListener('wheel', e => {
+      if (state.mode !== 'playing' || state.paused || state.invOpen || state.activeFurnace || state.activeSmelter || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen) return;
+      state.player.selectedSlot = (state.player.selectedSlot + (e.deltaY > 0 ? 1 : -1) + 6) % 6;
+      refreshInventoryUI();
+    });
+
+    dom.canvas.addEventListener('contextmenu', e => e.preventDefault());
+  }
+
+  window.addEventListener('mouseup', e => {
+    if (e.button === 0) mouse.down = false;
+    if (e.button === 2) { mouse.rightDown = false; state.lastDragBuildKey = ''; }
+  });
+
+  window.addEventListener('blur', () => {
+    mouse.down = false;
+    mouse.rightDown = false;
+    state.lastDragBuildKey = '';
+  });
+
+  window.addEventListener('gamepadconnected', e => {
+    state.inputMode = 'gamepad';
+    showGameToast('Manette connectee', (e.gamepad?.id || 'Controleur').slice(0, 36), 'stone_sword', false);
+  });
+
+  window.addEventListener('gamepaddisconnected', () => {
+    state.inputMode = 'keyboard';
+    state.gpMoveX = 0; state.gpMoveY = 0; state.gpAttackDown = false; state.gpLtBuildHeld = false;
+    if (dom.gamepadCursorEl) dom.gamepadCursorEl.classList.add('hidden');
+    showGameToast('Manette deconnectee', 'Retour au clavier / souris', 'workbench', false);
+  });
+
   if (dom.invDropBtn) {
     dom.invDropBtn.onclick = () => {
       if (state.pickedSlotIndex !== null && dropInventorySlot(state.pickedSlotIndex)) {

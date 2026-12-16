@@ -35,6 +35,10 @@ export const dom = {
   settingsModal: document.getElementById('settings-modal'),
   changelogModal: document.getElementById('changelog-modal'),
   changelogListEl: document.getElementById('changelog-list'),
+  loadingOverlay: document.getElementById('loading-overlay'),
+  loadingTitle: document.getElementById('loading-title'),
+  loadingBar: document.getElementById('loading-bar'),
+  loadingStep: document.getElementById('loading-step'),
   settingsTestsList: document.getElementById('settings-tests-list'),
   storageQuotaBanner: document.getElementById('storage-quota-banner'),
   storageQuotaMsg: document.getElementById('storage-quota-msg'),
@@ -283,9 +287,11 @@ export const callbacks = {
 };
 
 export function screenToWorld(sx, sy) {
+  const cw = dom.canvas ? dom.canvas.width : 800;
+  const ch = dom.canvas ? dom.canvas.height : 600;
   return {
-    x: (sx - dom.canvas.width / 2) / state.camera.zoom + state.camera.x,
-    y: (sy - dom.canvas.height / 2) / state.camera.zoom + state.camera.y
+    x: (sx - cw / 2) / state.camera.zoom + state.camera.x,
+    y: (sy - ch / 2) / state.camera.zoom + state.camera.y
   };
 }
 

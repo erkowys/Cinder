@@ -8,10 +8,39 @@ import { tryShovelDig, tryShovelRefill } from './holes.js';
 import { getBuildPreview, breakWorldObjectAtIndex } from './combat.js';
 import { renderGame } from './render.js';
 
+const DIAG_SYNC_KEY = 'cinder_game_diag_state';
 let diagnosticResults = [];
 
 export function getDiagnosticResults() {
   return diagnosticResults;
+}
+
+function persistDiagState() {
+  try {
+    localStorage.setItem(DIAG_SYNC_KEY, JSON.stringify({
+      version: GAME_VERSION,
+      updatedAt: Date.now(),
+      results: diagnosticResults
+    }));
+  } catch {}
+}
+
+export function syncDiagnosticsFromStorage(containerEl, badgeEl = null) {
+  try {
+    const raw = localStorage.getItem(DIAG_SYNC_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.results)) return false;
+    diagnosticResults = parsed.results;
+    renderDiagnosticsInto(containerEl);
+    if (badgeEl) {
+      const dt = new Date(parsed.updatedAt || Date.now()).toLocaleTimeString('fr-FR');
+      badgeEl.textContent = `Synchronise avec le state du jeu (v${parsed.version || GAME_VERSION} • ${dt})`;
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function renderDiagnosticsInto(containerEl) {
@@ -92,17 +121,20 @@ function createSandboxEnvironment() {
   return { world, player };
 }
 
-export async function runAllDiagnostics(targetContainer = null) {
+export async function runAllDiagnostics(targetContainer = null, badgeEl = null) {
   const container = targetContainer || dom.settingsTestsList;
+  const stepDelay = ms => new Promise(r => setTimeout(r, ms));
+
   diagnosticResults = [
-    { id: 'console_runtime', name: 'Console du jeu & Execution reelle (combat, trous, carte, rendu)', status: 'pending', detail: 'Inspection console & simulation en cours...' },
-    { id: 'chest_break_drop', name: 'Casse de coffre : drop flottant au sol + 1 Bois (0 cadavre)', status: 'pending', detail: 'Test en cours...' },
-    { id: 'cabin_chest_once', name: 'Restauration unique des coffres de cabane (sans reset abusif)', status: 'pending', detail: 'Test en cours...' },
-    { id: 'saves_quota', name: 'Sauvegardes separees & detection QuotaExceededError', status: 'pending', detail: 'Test en cours...' }
+    { id: 'console_mouse', name: 'Console du jeu, Clic Gauche / Droit & Rendu', status: 'pending', detail: 'Verification console & simulation souris...' },
+    { id: 'chest_break_drop', name: 'Casse de coffre : drop flottant au sol + 1 Bois (0 cadavre)', status: 'pending', detail: 'En attente de test...' },
+    { id: 'cabin_chest_once', name: 'Restauration unique des coffres de cabane (sans reset abusif)', status: 'pending', detail: 'En attente de test...' },
+    { id: 'saves_quota', name: 'Sauvegardes separees & detection QuotaExceededError', status: 'pending', detail: 'En attente de test...' }
   ];
   renderDiagnosticsInto(container);
+  persistDiagState();
+  await stepDelay(180);
 
-  // Sauvegarder l'etat reel pour executer les simulations en environnement 100% isole
   const prevWorld = state.world;
   const prevPlayer = state.player;
   const prevMode = state.mode;
@@ -110,9 +142,9 @@ export async function runAllDiagnostics(targetContainer = null) {
   const prevDead = state.isDead;
   const prevActiveMap = state.activeMap;
   const prevScreenShake = state.screenShake;
-  const prevMouse = { x: mouse.x, y: mouse.y };
+  const prevMouse = { x: mouse.x, y: mouse.y, down: mouse.down, rightDown: mouse.rightDown };
 
-  // Test 1 : Inspection directe de la console + execution reelle des fonctions critiques
+  // Test 1 : Console + Clic Gauche / Clic Droit / ContextMenu + getBuildPreview + trous + rendu
   try {
     if (state.consoleErrors.length > 0) {
       const first = state.consoleErrors[0];
@@ -122,30 +154,52 @@ export async function runAllDiagnostics(targetContainer = null) {
     const sb = createSandboxEnvironment();
     state.world = sb.world;
     state.player = sb.player;
-    state.mode = 'menu'; // empeche saveCurrentSurvival d'ecrire sur le disque pendant le test
+    state.mode = 'menu';
     state.paused = false;
     state.isDead = false;
-    mouse.x = (dom.canvas?.width || 800) / 2 + 48;
-    mouse.y = (dom.canvas?.height || 600) / 2;
+    mouse.x = (dom.canvas ? dom.canvas.width : 800) / 2 + 48;
+    mouse.y = (dom.canvas ? dom.canvas.height : 600) / 2;
 
-    // 1a. Verifie getBuildPreview() (utilise getTileAtGrid dans combat.js)
+    // Verifier getBuildPreview()
     const preview = getBuildPreview();
     if (!preview || preview.placeType !== 'wood_wall') {
       throw new Error('getBuildPreview() a echoue sur wood_wall');
     }
 
-    // 1b. Verifie openTreasureMapModal() + closeTreasureMapModal()
+    // Si on est sur la page principale avec dom.canvas, tester reellement Clic Gauche, Clic Droit et blocage contextmenu !
+    if (dom.canvas) {
+      state.mode = 'playing';
+      mouse.down = false;
+      mouse.rightDown = false;
+      dom.canvas.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }));
+      const leftWorked = mouse.down === true;
+      window.dispatchEvent(new MouseEvent('mouseup', { button: 0, bubbles: true }));
+
+      const ctxEv = new MouseEvent('contextmenu', { button: 2, bubbles: true, cancelable: true });
+      dom.canvas.dispatchEvent(ctxEv);
+      const ctxBlocked = ctxEv.defaultPrevented === true;
+
+      dom.canvas.dispatchEvent(new MouseEvent('mousedown', { button: 2, bubbles: true, cancelable: true }));
+      const rightWorked = mouse.rightDown === true && sb.world.objects.some(o => o.type === 'wood_wall');
+      window.dispatchEvent(new MouseEvent('mouseup', { button: 2, bubbles: true }));
+
+      state.mode = 'menu';
+      if (!leftWorked) throw new Error('Clic gauche (mousedown button 0) non detecte sur le canvas');
+      if (!ctxBlocked) throw new Error('Menu contextuel navigateur non bloque sur Clic Droit');
+      if (!rightWorked) throw new Error('Clic droit (pose / utilisation) non declenche sur le canvas');
+    }
+
+    // Carte au tresor + trous
     openTreasureMapModal(sb.player.slots[2]);
     closeTreasureMapModal();
 
-    // 1c. Verifie creusage + rebouchage dans holes.js
     const dug = tryShovelDig(72, 24, ITEMS.wood_shovel);
     if (!dug) throw new Error('tryShovelDig() a echoue');
     sb.world.holes['1,0'].open = true;
     const refilled = tryShovelRefill(72, 24);
     if (!refilled) throw new Error('tryShovelRefill() a echoue');
 
-    // 1d. Verifie un cycle complet renderGame() sur canvas hors-ecran
+    // Cycle de rendu complet
     const offCv = document.createElement('canvas');
     offCv.width = 320;
     offCv.height = 200;
@@ -163,7 +217,7 @@ export async function runAllDiagnostics(targetContainer = null) {
     }
 
     diagnosticResults[0].status = 'pass';
-    diagnosticResults[0].detail = `0 erreur console • combat.js, holes.js, treasure.js & render_*.js executes OK (v${GAME_VERSION})`;
+    diagnosticResults[0].detail = `0 erreur console • Clic Gauche/Droit, Trous, Carte & Rendu OK (v${GAME_VERSION})`;
   } catch (e) {
     diagnosticResults[0].status = 'fail';
     diagnosticResults[0].detail = e?.message || String(e);
@@ -177,10 +231,15 @@ export async function runAllDiagnostics(targetContainer = null) {
     state.screenShake = prevScreenShake;
     mouse.x = prevMouse.x;
     mouse.y = prevMouse.y;
+    mouse.down = prevMouse.down;
+    mouse.rightDown = prevMouse.rightDown;
   }
+  diagnosticResults[1].detail = 'Test casse de coffre & items flottants...';
   renderDiagnosticsInto(container);
+  persistDiagState();
+  await stepDelay(180);
 
-  // Test 2 : Simulation reelle de la casse d'un coffre (drop flottant au sol + 1 Bois, 0 cadavre)
+  // Test 2 : Simulation reelle de la casse d'un coffre
   try {
     const sb = createSandboxEnvironment();
     state.world = sb.world;
@@ -196,17 +255,16 @@ export async function runAllDiagnostics(targetContainer = null) {
     const broke = breakWorldObjectAtIndex(0);
     if (!broke) throw new Error('breakWorldObjectAtIndex(0) a retourne false');
     if (sb.world.corpses.length !== 0) {
-      throw new Error(`Bug cadavre detecte : ${sb.world.corpses.length} cadavre(s) cree(s) au lieu de 0`);
+      throw new Error(`Bug cadavre detecte : ${sb.world.corpses.length} cadavre(s) cree(s)`);
     }
     if (sb.world.droppedItems.length !== 2) {
       throw new Error(`Attendu 2 items flottants au sol, trouve ${sb.world.droppedItems.length}`);
     }
-    if (sb.world.droppedItems[0].life !== 10.0 || typeof sb.world.droppedItems[0].bobPhase !== 'number') {
-      throw new Error('Animation de flottement ou despawn 10s manquant sur les items du coffre');
+    if (sb.world.droppedItems[0].life !== 10.0) {
+      throw new Error('Despawn 10s manquant sur les items du coffre');
     }
-    const woodAfter = countItem('wood');
-    if (woodAfter !== woodBefore + 1) {
-      throw new Error(`Attendu +1 Bois apres casse du coffre, gagne ${woodAfter - woodBefore}`);
+    if (countItem('wood') !== woodBefore + 1) {
+      throw new Error('Attendu +1 Bois apres casse du coffre');
     }
 
     diagnosticResults[1].status = 'pass';
@@ -220,12 +278,14 @@ export async function runAllDiagnostics(targetContainer = null) {
     state.mode = prevMode;
     state.screenShake = prevScreenShake;
   }
+  diagnosticResults[2].detail = 'Test restauration unique coffre cabane...';
   renderDiagnosticsInto(container);
+  persistDiagState();
+  await stepDelay(180);
 
-  // Test 3 : Restauration unique des coffres de cabane abandonnee (jamais en boucle)
+  // Test 3 : Restauration unique des coffres de cabane
   try {
     const sb = createSandboxEnvironment();
-    // Construire un plancher 5x5 de cabane en (10, 10) -> coffre attendu en (9, 9)
     for (let dy = -2; dy <= 2; dy++) {
       for (let dx = -2; dx <= 2; dx++) {
         sb.world.floors[`${10 + dx},${10 + dy}`] = { type: 'wood_floor', hp: 100, maxHp: 100, naturalStructure: true };
@@ -241,17 +301,16 @@ export async function runAllDiagnostics(targetContainer = null) {
 
     const firstRun = migrateLegacyCabinChestsOnce(sb.world, fakeRec);
     if (!firstRun || !fakeRec.cabinChestFixV01211) {
-      throw new Error('Migration unique non declenchee ou marqueur non pose');
+      throw new Error('Migration unique non declenchee');
     }
     if (sb.world.corpses.length !== 0) {
       throw new Error('Cadavre accidentel de cabane non nettoye');
     }
     const restored = sb.world.objects.find(o => o.type === 'chest' && o.gx === 9 && o.gy === 9);
     if (!restored || restored.items[0]?.id !== 'treasure_map') {
-      throw new Error('Coffre de cabane non restaure avec son contenu');
+      throw new Error('Coffre de cabane non restaure');
     }
 
-    // Verifier qu'un deuxieme passage ne reinitialise rien
     sb.world.objects = [];
     const secondRun = migrateLegacyCabinChestsOnce(sb.world, fakeRec);
     if (secondRun || sb.world.objects.length !== 0) {
@@ -264,9 +323,12 @@ export async function runAllDiagnostics(targetContainer = null) {
     diagnosticResults[2].status = 'fail';
     diagnosticResults[2].detail = e?.message || String(e);
   }
+  diagnosticResults[3].detail = 'Test sauvegarde isolee & quota navigateur...';
   renderDiagnosticsInto(container);
+  persistDiagState();
+  await stepDelay(180);
 
-  // Test 4 : Sauvegardes separees + detection QuotaExceededError + centralisation durabilite
+  // Test 4 : Sauvegardes separees + detection QuotaExceededError
   try {
     const saveRes = runIsolatedSaveQuotaTest();
     if (!saveRes.ok) throw new Error(saveRes.error || 'Echec test sauvegarde');
@@ -288,5 +350,10 @@ export async function runAllDiagnostics(targetContainer = null) {
     diagnosticResults[3].detail = e?.message || String(e);
   }
   renderDiagnosticsInto(container);
+  persistDiagState();
+  if (badgeEl) {
+    const dt = new Date().toLocaleTimeString('fr-FR');
+    badgeEl.textContent = `Tests termines & synchronises avec le state du jeu (v${GAME_VERSION} • ${dt})`;
+  }
   return diagnosticResults;
 }

@@ -677,12 +677,41 @@ export function returnToMenu() {
   dom.mainMenu.classList.remove('hidden');
 }
 
-export function resetCurrentSurvival() {
-  if (state.isDead && state.deathLockTimer > 0) return;
-  const fresh = state.isCurrentBasePlate ? createBasePlateRecord() : createNewSurvivalRecord(state.currentSurvivalName || 'Survie');
-  if (!state.isCurrentBasePlate) fresh.id = state.currentSurvivalId;
-  writeSingleSurvivalRecord(fresh, true);
-  launchSurvivalRecord(fresh);
+let isResettingWorld = false;
+
+export async function resetCurrentSurvival() {
+  if ((state.isDead && state.deathLockTimer > 0) || isResettingWorld) return;
+  isResettingWorld = true;
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const setStep = (pct, stepTxt, titleTxt = 'REINITIALISATION DE LA SURVIE...') => {
+    if (dom.loadingOverlay) dom.loadingOverlay.classList.remove('hidden');
+    if (dom.loadingTitle) dom.loadingTitle.textContent = titleTxt;
+    if (dom.loadingBar) dom.loadingBar.style.width = `${pct}%`;
+    if (dom.loadingStep) dom.loadingStep.textContent = stepTxt;
+  };
+
+  try {
+    dom.gameoverScreen.classList.add('hidden');
+    dom.pauseOverlay.classList.add('hidden');
+    setStep(18, 'Nettoyage de l ancien monde...');
+    await wait(380);
+
+    setStep(48, 'Generation des biomes et ressources...');
+    await wait(420);
+    const fresh = state.isCurrentBasePlate ? createBasePlateRecord() : createNewSurvivalRecord(state.currentSurvivalName || 'Survie');
+    if (!state.isCurrentBasePlate) fresh.id = state.currentSurvivalId;
+
+    setStep(78, 'Placement des structures et de la faune...');
+    await wait(420);
+    writeSingleSurvivalRecord(fresh, true);
+
+    setStep(100, 'Lancement de la survie...');
+    await wait(320);
+    launchSurvivalRecord(fresh);
+  } finally {
+    if (dom.loadingOverlay) dom.loadingOverlay.classList.add('hidden');
+    isResettingWorld = false;
+  }
 }
 
 export function respawnInWorld() {

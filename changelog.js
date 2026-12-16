@@ -1,6 +1,14 @@
 // ==================== HISTORIQUE DES MISES A JOUR (EXTERNALISE DE index.html) ====================
 export const CHANGELOG = [
   {
+    versionHtml: 'v0.12.12 &mdash; Mouse Controls Restore, World Loading Screen &amp; Live Synced Diagnostics',
+    itemsHtml: [
+      "Restauration complete des controles souris dans input.js : Clic Gauche (attaquer / recolter / tirer), Clic Droit (boire / manger / poser etabli & murs / dormir + blocage du menu contextuel navigateur) et Molette (changement de slot barre rapide).",
+      "Ecran de chargement lors de la reinitialisation d une survie : progression visuelle etape par etape (~1.8s) avant le lancement du nouveau monde.",
+      "Tests diagnostiques synchronises et reels (tests.js &amp; test-cinder.html) : execution progressive avec spinner visible a chaque relance, verification reelle des clics souris gauche/droit, et synchronisation en direct entre Parametres et test-cinder.html."
+    ]
+  },
+  {
     versionHtml: 'v0.12.11 &mdash; Chest Drop Physics, Cabin Chest Restore &amp; Console Test Guard',
     itemsHtml: [
       "Correctifs critiques dans combat.js : restauration des imports manquants (getTileAtGrid et closeTreasureMapModal) qui provoquaient une erreur console lors de l apercu de construction ou de la carte.",
