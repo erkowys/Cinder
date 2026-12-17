@@ -241,6 +241,7 @@ export function performAttack() {
   const isDagger = held && held.toolType === 'dagger';
   const isClub = held && held.toolType === 'club';
   const isSpear = held && held.weaponKind === 'spear';
+  const isBucket = held && (held.id === 'bucket_empty' || held.id === 'bucket_water' || held.id === 'milk_bucket');
   const isTorch = !isSpear && held && (held.id === 'torch' || held.id === 'bone_torch');
   if (isSpear && state.player.armor) {
     state.player.armor.offhand = null;
@@ -298,11 +299,15 @@ export function performAttack() {
     }
   }
 
-  // 2. Animaux
+  // 2. Animaux (le seau ne blesse pas les animaux)
   for (let i = state.world.animals.length - 1; i >= 0; i--) {
     const animal = state.world.animals[i];
     if (Math.hypot(animal.x - hitX, animal.y - hitY) < animal.radius + 24) {
       if (hasWallBetween(state.world, state.player.x, state.player.y, animal.x, animal.y)) continue;
+      if (isBucket) {
+        addFloatingText(animal.x, animal.y - 22, 'Clic droit avec un seau vide pour traire', '#e2e8f0', true);
+        return;
+      }
 
       let dmg = 10;
       if (isClub) {
@@ -668,6 +673,28 @@ export function useSelectedItem(allowBedClick = false) {
       addFloatingText(state.player.x, state.player.y - 24, 'Eau transferee vers Gourde', '#4ea8de', true);
       return;
     }
+  }
+
+  if (allowBedClick && item && item.type === 'food') {
+    state.player.hunger = Math.min(state.player.maxHunger || 100, (state.player.hunger || 0) + (item.hunger || 0));
+    state.player.thirst = Math.min(state.player.maxThirst || 100, (state.player.thirst || 0) + (item.thirst || 0));
+    state.player.hp = Math.min(state.player.maxHp || 100, (state.player.hp || 0) + (item.heal || 0));
+    consumeItem(item.id, 1, state.player.selectedSlot);
+    playSfx('eat');
+    addFloatingText(state.player.x, state.player.y - 24, `+${item.hunger || 0} Faim` + (item.heal ? ` / +${item.heal} PV` : ''), '#72e69b', true);
+    return;
+  }
+
+  if (allowBedClick && item && item.type === 'drink') {
+    state.player.thirst = Math.min(state.player.maxThirst || 100, (state.player.thirst || 0) + (item.thirst || 0));
+    state.player.hunger = Math.min(state.player.maxHunger || 100, (state.player.hunger || 0) + (item.hunger || 0));
+    state.player.hp = Math.min(state.player.maxHp || 100, (state.player.hp || 0) + (item.heal || 0));
+    const nextId = item.nextItem || null;
+    consumeItem(item.id, 1, state.player.selectedSlot);
+    if (nextId) addItem(nextId, 1);
+    playSfx('drink');
+    addFloatingText(state.player.x, state.player.y - 24, `+${item.thirst || 0} Soif`, '#7dd3fc', true);
+    return;
   }
 
   if (item && item.toolType === 'hammer') {

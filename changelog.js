@@ -1,6 +1,15 @@
 // ==================== HISTORIQUE DES MISES A JOUR (EXTERNALISE DE index.html) ====================
 export const CHANGELOG = [
   {
+    versionHtml: 'v0.13.4 &mdash; Module v0.13_systems.js &amp; Corrections Combat/Drops/Nourriture',
+    itemsHtml: [
+      "Seau : ne blesse plus les animaux/vaches lors d une attaque au clic gauche (guide vers le clic droit pour traire).",
+      "Drops Poulet & Eyeman : viande, plume (40%) et oeuf (5%) sur le poulet ; fiche Codex & succes sur l Eyeman.",
+      "Consommables : clic droit fonctionnel pour manger (pain, gateau, oeufs, viandes) et boire (lait).",
+      "Architecture : logique v0.13 isolee dans v0.13_systems.js pour garder main.js propre et modulaire."
+    ]
+  },
+  {
     versionHtml: 'v0.13.3 &mdash; Eye of the Rift Update (Polish &amp; Cartographie)',
     itemsHtml: [
       "Titre du menu principal mis a jour en EYE OF THE RIFT UPDATE.",

@@ -15,10 +15,19 @@ export function handleAnimalDeath(animal, idx) {
   state.world.animals.splice(idx, 1);
   state.screenShake = Math.max(state.screenShake, 0.38);
   playSfx('animal');
-  discoverCodexEntry(animal.animalType === 'sheep' ? 'entity_sheep' : animal.animalType === 'pig' ? 'entity_pig' : 'entity_cow');
+  const codexId = animal.animalType === 'sheep' ? 'entity_sheep'
+    : animal.animalType === 'pig' ? 'entity_pig'
+    : animal.animalType === 'chicken' ? 'entity_chicken' : 'entity_cow';
+  discoverCodexEntry(codexId);
   if (animal.animalType === 'sheep') unlockAchievement('hunt_sheep');
   else if (animal.animalType === 'cow') unlockAchievement('hunt_cow');
-  if (animal.animalType === 'sheep') {
+  if (animal.animalType === 'chicken') {
+    addParticles(animal.x, animal.y, '#f8fafc', 12);
+    addItem('chicken_raw', 1);
+    addFloatingText(animal.x, animal.y - 22, '+1 Viande de Poulet Cru', '#fab1a0');
+    if (Math.random() < 0.40) { addItem('feather', 1); addFloatingText(animal.x, animal.y - 38, '+1 Plume', '#f8fafc'); }
+    if (Math.random() < 0.05) { addItem('egg_raw', 1); addFloatingText(animal.x, animal.y - 54, '+1 Oeuf', '#fde68a'); }
+  } else if (animal.animalType === 'sheep') {
     addParticles(animal.x, animal.y, '#f2ede4', 12);
     addItem('mutton_raw', 1);
     addFloatingText(animal.x, animal.y - 22, '+1 Mouton Cru', '#fab1a0');
@@ -39,8 +48,9 @@ export function handleAnimalDeath(animal, idx) {
 export function handleMobDeath(mob, idx) {
   state.world.mobs.splice(idx, 1);
   state.screenShake = Math.max(state.screenShake, 0.55);
-  discoverCodexEntry(mob.mobType === 'skeleton' ? 'entity_skeleton' : 'entity_zombie');
-  unlockAchievement(mob.mobType === 'skeleton' ? 'slay_skeleton' : 'slay_zombie');
+  discoverCodexEntry(mob.mobType === 'eyeman' ? 'entity_eyeman' : (mob.mobType === 'skeleton' ? 'entity_skeleton' : 'entity_zombie'));
+  if (mob.mobType === 'eyeman') unlockAchievement('slay_eyeman');
+  else unlockAchievement(mob.mobType === 'skeleton' ? 'slay_skeleton' : 'slay_zombie');
   if (mob.mobType === 'skeleton') {
     playSfx('bone');
     addParticles(mob.x, mob.y, '#e8e0d0', 14);
