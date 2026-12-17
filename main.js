@@ -23,7 +23,7 @@ import {
   renderControlsModal, openControlsModal, closeControlsModal
 } from './keybinds.js';
 import {
-  readSurvivalsIndex, saveCurrentSurvival, renderSurvivalsModal, createAndLaunchNewSurvival,
+  readSurvivalsIndex, readSingleSurvivalRecord, launchSurvivalRecord, saveCurrentSurvival, renderSurvivalsModal, createAndLaunchNewSurvival,
   handleImportFile, updatePauseExportStatus, exportCurrentSurvivalFromGame, exportFullBackup,
   initMenuPreviewWorld, returnToMenu, resetCurrentSurvival, respawnInWorld
 } from './saves.js';
@@ -43,6 +43,7 @@ import { findNearestOpenHole } from './holes.js';
 import { closeTreasureMapModal, closeWorldMapModal } from './treasure.js';
 import { renderChangelog } from './changelog.js';
 import { runCepaDiagnostics, renderCepaDiagnosticsInto, getCepaReportText } from './cepa.js';
+import { initClaudeMenuScene } from './menu_scene.js';
 import { pollGamepad, bindInputEvents } from './input.js';
 
 function resize() {
@@ -1296,7 +1297,36 @@ document.querySelectorAll('.settings-tab-btn').forEach(btn => {
 });
 
 const rerunTestsBtn = document.getElementById('setting-rerun-tests-btn');
-if (rerunTestsBtn) rerunTestsBtn.onclick = () => runCepaDiagnostics();
+if (rerunTestsBtn) rerunTestsBtn.onclick = () => initClaudeMenuScene();
+function updateContinueButton() {
+  const sub = document.getElementById('continue-sub');
+  const btn = document.getElementById('btn-continue');
+  if (!sub || !btn) return;
+  const idx = readSurvivalsIndex();
+  const userList = (idx?.items || []).filter(m => !m.isBasePlate).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  const target = userList[0] || (idx?.items || [])[0] || null;
+  if (target) {
+    sub.textContent = `${target.name} · Jour ${target.dayCount || 1} · ${target.profileName || 'Survie'}`;
+    btn.onclick = () => {
+      const full = readSingleSurvivalRecord(target.id);
+      if (full) launchSurvivalRecord(full);
+      else { renderSurvivalsModal(); dom.survivalsModal.classList.remove('hidden'); }
+    };
+  } else {
+    sub.textContent = 'Créer votre première partie';
+    btn.onclick = () => { renderSurvivalsModal(); dom.survivalsModal.classList.remove('hidden'); };
+  }
+}
+updateContinueButton();
+const newSurvMenuBtn = document.getElementById('btn-new-survival-menu');
+if (newSurvMenuBtn) {
+  newSurvMenuBtn.onclick = () => {
+    renderSurvivalsModal();
+    dom.survivalsModal.classList.remove('hidden');
+    if (dom.newSurvivalNameInput) dom.newSurvivalNameInput.focus();
+  };
+}
+runCepaDiagnostics();
 
 const copyCepaBtn = document.getElementById('setting-copy-cepa-btn');
 if (copyCepaBtn) {

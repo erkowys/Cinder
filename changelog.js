@@ -1,6 +1,13 @@
 // ==================== HISTORIQUE DES MISES A JOUR (EXTERNALISE DE index.html) ====================
 export const CHANGELOG = [
   {
+    versionHtml: 'v0.12.16 &mdash; Nouveau menu principal (design Claude)',
+    itemsHtml: [
+      "Integration exacte du menu principal de Claude : scene animee du feu de camp la nuit (etoiles, montagnes, sapins, braises et lucioles), logo SVG et boutons verticaux.",
+      "Bouton Continuer connecte a la derniere survie sauvegardee, bouton Nouvelle survie direct et navigation clavier (fleches haut/bas)."
+    ]
+  },
+  {
     versionHtml: 'v0.12.15 &mdash; Graphismes HD : transitions douces, sol vivant &amp; lueur chaude',
     itemsHtml: [
       "Transitions de terrain douces : fondu progressif entre l herbe, la foret et les bouleaux (fini les bords carres entre biomes).",
