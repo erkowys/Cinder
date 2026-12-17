@@ -1,7 +1,8 @@
 import { drawItemSprite } from './sprites.js';
-import { dom } from './state.js';
+import { dom, state } from './state.js';
 
 export function showGameToast(kicker, title, spriteId, variant = false) {
+  if (state.mode !== 'playing' || !dom.toastContainer) return;
   const toast = document.createElement('div');
   const cls = variant === 'craft' ? ' craft-toast' : (variant ? ' ach-toast' : '');
   toast.className = 'game-toast' + cls;

@@ -57,10 +57,11 @@ export function isRecipeUnlocked(r) {
   if (state.isCurrentBasePlate) return true;
   const rKey = getRecipeKey(r);
   if (SILENT_STARTER_RECIPES.has(rKey)) {
-    state.unlockedRecipes.add(rKey);
+    if (state.mode === 'playing') state.unlockedRecipes.add(rKey);
     return true;
   }
   if (state.unlockedRecipes.has(rKey)) return true;
+  if (state.mode !== 'playing') return false;
   const hasCanteen = !r.anyCanteen || CANTEEN_IDS_UNLOCK.some(id => state.seenMaterials.has(id));
   const hasBigCanteen = !r.anyBigCanteen || BIG_CANTEEN_IDS_UNLOCK.some(id => state.seenMaterials.has(id));
   const hasAllMats = Object.keys(r.cost).every(k => state.seenMaterials.has(k));
@@ -72,7 +73,7 @@ export function isRecipeUnlocked(r) {
 }
 
 export function checkRecipeUnlocksForItem(id) {
-  if (!id) return;
+  if (!id || state.mode !== 'playing') return;
   state.seenMaterials.add(id);
   if (state.isCurrentBasePlate) return;
   let shownCount = 0;

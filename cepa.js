@@ -76,11 +76,21 @@ export function captureLiveGameSnapshot() {
 export function analyzeBrowserStorageUsage() {
   const entries = [];
   let lsBytes = 0;
+  const idx = readSurvivalsIndex();
+  const validSurvivalIds = new Set((idx?.items || []).map(m => m.id));
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
       if (!k || !k.startsWith('cinder_')) continue;
-      const v = localStorage.getItem(k) || '';
+      if (k.startsWith('cinder_survival_')) {
+        const sid = k.slice('cinder_survival_'.length);
+        if (!validSurvivalIds.has(sid)) {
+          localStorage.removeItem(k);
+          continue;
+        }
+      }
+      const v = localStorage.getItem(k);
+      if (v === null) continue;
       const bytes = new Blob([k + v]).size;
       lsBytes += bytes;
       entries.push({ key: `localStorage:${k}`, bytes, kb: Number((bytes / 1024).toFixed(1)) });
@@ -95,7 +105,6 @@ export function analyzeBrowserStorageUsage() {
     });
   }
   entries.sort((a, b) => b.bytes - a.bytes);
-  const idx = readSurvivalsIndex();
   const totalBytes = lsBytes + idbStats.cachedBytes;
   return {
     totalBytes,

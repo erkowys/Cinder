@@ -14,7 +14,7 @@ import { KEYBIND_ACTIONS, getPresetKeybinds, saveKeybinds } from './keybinds.js'
 import { ensureDurabilityOnSlots, ensurePlayerArmor } from './inventory.js';
 import {
   getCachedSurvivalRecord, setCachedSurvivalRecord, removeCachedSurvivalRecord,
-  idbPutSurvival, idbDeleteSurvival, initAndHydrateSurvivalsFromIdb
+  idbPutSurvival, idbDeleteSurvival, initAndHydrateSurvivalsFromIdb, purgeOrphanedLocalStorageSurvivals
 } from './db.js';
 
 let quotaToastCooldownAt = 0;
@@ -132,6 +132,7 @@ export function writeSingleSurvivalRecord(rec, showUi = true) {
 }
 
 export function deleteSingleSurvivalRecord(id) {
+  if (!id) return;
   removeCachedSurvivalRecord(id);
   idbDeleteSurvival(id);
   try { localStorage.removeItem(survivalStorageKey(id)); } catch {}
@@ -139,13 +140,23 @@ export function deleteSingleSurvivalRecord(id) {
   if (idxObj) {
     idxObj.items = idxObj.items.filter(m => m.id !== id);
     writeIndex(idxObj, false);
+    const keepSet = new Set(idxObj.items.map(m => m.id));
+    purgeOrphanedLocalStorageSurvivals(SURVIVAL_ITEM_PREFIX, keepSet);
+  } else {
+    purgeOrphanedLocalStorageSurvivals(SURVIVAL_ITEM_PREFIX, null);
   }
 }
 
 export async function hydrateSurvivalsDatabase(onAfterSync = null) {
-  return initAndHydrateSurvivalsFromIdb(SURVIVAL_ITEM_PREFIX, () => {
+  const res = await initAndHydrateSurvivalsFromIdb(SURVIVAL_ITEM_PREFIX, () => {
     if (typeof onAfterSync === 'function') onAfterSync();
   });
+  const idxObj = readIndexRaw();
+  if (idxObj && Array.isArray(idxObj.items)) {
+    const keepSet = new Set(idxObj.items.map(m => m.id));
+    purgeOrphanedLocalStorageSurvivals(SURVIVAL_ITEM_PREFIX, keepSet);
+  }
+  return res;
 }
 
 function migrateLegacyStorageIfNeeded() {

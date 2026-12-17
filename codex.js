@@ -109,7 +109,7 @@ export function discoverCodexEntry(entryId) {
 }
 
 export function unlockAchievement(achId) {
-  if (state.unlockedAchievements.has(achId)) return;
+  if (state.mode !== 'playing' || state.unlockedAchievements.has(achId)) return;
   const ach = ACHIEVEMENTS.find(a => a.id === achId);
   if (!ach) return;
   state.unlockedAchievements.add(achId);

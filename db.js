@@ -162,10 +162,39 @@ export async function idbDeleteSurvival(id) {
   memoryCache.delete(id);
   const db = await openDatabase();
   if (!db) return;
+  return new Promise(resolve => {
+    try {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const req = tx.objectStore(STORE_NAME).delete(id);
+      req.onsuccess = () => resolve(true);
+      req.onerror = () => resolve(false);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+export function purgeOrphanedLocalStorageSurvivals(itemPrefix, keepIds = null) {
+  let removedCount = 0;
   try {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    tx.objectStore(STORE_NAME).delete(id);
+    const keysToRemove = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith(itemPrefix)) continue;
+      if (keepIds && keepIds.size > 0) {
+        const id = k.slice(itemPrefix.length);
+        if (keepIds.has(id)) continue;
+      }
+      keysToRemove.push(k);
+    }
+    for (const k of keysToRemove) {
+      localStorage.removeItem(k);
+      removedCount++;
+    }
   } catch {}
+  return removedCount;
 }
 
 export async function initAndHydrateSurvivalsFromIdb(itemPrefix, onHydratedCallback = null) {
@@ -216,9 +245,9 @@ export async function initAndHydrateSurvivalsFromIdb(itemPrefix, onHydratedCallb
             migratedCount++;
           }
           memoryCache.set(parsed.id, parsed);
-          // Liberer la place dans localStorage une fois copiee en IndexedDB
-          localStorage.removeItem(k);
         }
+        // Toujours retirer la sauvegarde complete de localStorage (les mondes vivent dans IndexedDB)
+        localStorage.removeItem(k);
       } catch {}
     }
   } catch {}
