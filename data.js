@@ -278,11 +278,6 @@ export const FURNACE_FUEL_VALUES = {
   wood_sword: COOK_TIME_PER_ITEM * 1
 };
 
-export const SMELTER_MAP = {
-  iron_ore: { out: 'iron_ingot', count: 1 },
-  sand: { out: 'glass', count: 1 }
-};
-
 export const FURNACE_COOK_MAP = {
   mutton_raw: 'mutton_cooked',
   beef_raw: 'beef_cooked',
@@ -301,7 +296,8 @@ export const SMELTER_FUEL_VALUES = {
 };
 
 export const SMELTER_MAP = {
-  sand: 'glass'
+  sand: 'glass',
+  iron_ore: 'iron_ingot'
 };
 
 export const CODEX_ENTITIES = [
