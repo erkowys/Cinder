@@ -953,11 +953,19 @@ export function drawItemSprite(ctx, itemId, size = 32, slotData = null) {
       break;
     }
     case 'watering_can': {
-      ctx.fillStyle = '#5c9bd5'; ctx.strokeStyle = '#1e3a56'; ctx.lineWidth = 1.8;
+      const charges = slotData && typeof slotData.waterCharges === 'number' ? slotData.waterCharges : 0;
+      const isFilled = charges > 0;
+      ctx.fillStyle = isFilled ? '#4ea8de' : '#6c7a89';
+      ctx.strokeStyle = isFilled ? '#153a54' : '#263038';
+      ctx.lineWidth = 1.8;
       roundRect(ctx, -8, -4, 14, 13, 3); ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(6, 2); ctx.lineTo(13, -6); ctx.lineTo(14, -4); ctx.lineTo(6, 5); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = '#90c2f0'; ctx.lineWidth = 2;
+      ctx.strokeStyle = isFilled ? '#bae6fd' : '#94a3b8'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(-3, -4, 6, Math.PI, 0); ctx.stroke();
+      if (isFilled) {
+        ctx.fillStyle = '#bae6fd';
+        ctx.fillRect(-5, -2.5, 8, 2.5);
+      }
       break;
     }
     case 'wood_hoe':

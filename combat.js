@@ -607,16 +607,18 @@ export function useSelectedItem(allowBedClick = false) {
       addFloatingText(state.player.x, state.player.y - 24, 'Arrosoir rempli', '#4ea8de', true);
       return;
     }
-    if ((slot?.waterCharges || 0) > 0) {
+    if ((slot?.waterCharges || 0) > 0 && state.world.tilledPlots) {
       const wm = screenToWorld(mouse.x, mouse.y);
       const gx = Math.floor(wm.x / TILE_SIZE); const gy = Math.floor(wm.y / TILE_SIZE);
-      const key = `${gx},${gy}`;
-      if (state.world.tilledPlots && state.world.tilledPlots[key]) {
-        state.world.tilledPlots[key].moisture = 1.0;
+      const pgx = Math.floor(state.player.x / TILE_SIZE); const pgy = Math.floor(state.player.y / TILE_SIZE);
+      const key = state.world.tilledPlots[`${gx},${gy}`] ? `${gx},${gy}` : (state.world.tilledPlots[`${pgx},${pgy}`] ? `${pgx},${pgy}` : null);
+      if (key) {
+        const plot = state.world.tilledPlots[key];
+        plot.moisture = 1.0;
         slot.waterCharges -= 1;
         playSfx('drink');
-        addParticles(gx * TILE_SIZE + 24, gy * TILE_SIZE + 24, '#4ea8de', 8);
-        addFloatingText(gx * TILE_SIZE + 24, gy * TILE_SIZE - 14, 'Champ arrose', '#7dd3fc', true);
+        addParticles(plot.gx * TILE_SIZE + 24, plot.gy * TILE_SIZE + 24, '#4ea8de', 8);
+        addFloatingText(plot.gx * TILE_SIZE + 24, plot.gy * TILE_SIZE - 14, `Champ arrose (${slot.waterCharges}/${item.maxWaterCharges || 8})`, '#7dd3fc', true);
         return;
       }
     }

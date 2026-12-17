@@ -139,6 +139,37 @@ export function renderMinimap(minimapCanvas, world, player) {
   mctx.textBaseline = 'middle';
   mctx.fillText('N', w / 2, 8);
 
+  // Mines (cercles sombres bordes d'or) sur la minimap
+  if (Array.isArray(world.mineEntrances)) {
+    for (const me of world.mineEntrances) {
+      const mgx = me.x / TILE_SIZE;
+      const mgy = me.y / TILE_SIZE;
+      const mx = w / 2 + (mgx - pgx) * cellSize;
+      const my = h / 2 + (mgy - pgy) * cellSize;
+      if (mx >= -6 && mx <= w + 6 && my >= -6 && my <= h + 6) {
+        mctx.fillStyle = '#090706';
+        mctx.strokeStyle = '#ffd27a';
+        mctx.lineWidth = 1.6;
+        mctx.beginPath(); mctx.arc(mx, my, 4.2, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
+      }
+    }
+  }
+
+  // Poulets (ronds bleus) sur la minimap
+  if (Array.isArray(world.animals)) {
+    mctx.fillStyle = '#38bdf8';
+    for (const a of world.animals) {
+      if (a.animalType !== 'chicken') continue;
+      const agx = a.x / TILE_SIZE;
+      const agy = a.y / TILE_SIZE;
+      const mx = w / 2 + (agx - pgx) * cellSize;
+      const my = h / 2 + (agy - pgy) * cellSize;
+      if (mx >= -4 && mx <= w + 4 && my >= -4 && my <= h + 4) {
+        mctx.beginPath(); mctx.arc(mx, my, 2.8, 0, Math.PI * 2); mctx.fill();
+      }
+    }
+  }
+
   // Croix rouge du tresor directement sur la minimap si le joueur a une Carte au Tresor !
   if (player && Array.isArray(player.slots)) {
     for (const s of player.slots) {

@@ -1,6 +1,16 @@
 // ==================== HISTORIQUE DES MISES A JOUR (EXTERNALISE DE index.html) ====================
 export const CHANGELOG = [
   {
+    versionHtml: 'v0.13.3 &mdash; Eye of the Rift Update (Polish &amp; Cartographie)',
+    itemsHtml: [
+      "Titre du menu principal mis a jour en EYE OF THE RIFT UPDATE.",
+      "Minimap : toutes les mines sont affichees et les poulets apparaissent avec des ronds bleus.",
+      "Base Plate Villa : poulets places juste a cote des champs, grotte/mine profonde placee exactement entre la cabane en bois et le biome bouleaux, et champs en carre simple avec plusieurs traits paralleles.",
+      "Lance : vraie animation d estoc droit vers l avant avec portee etendue (tenue a deux mains).",
+      "Arrosoir : sprites distincts vide/rempli + arrosage simplifie + descriptions Codex completes pour tous les nouveaux items et creatures v0.13."
+    ]
+  },
+  {
     versionHtml: 'v0.13.2 &mdash; Base Plate Villa, Plages Pures &amp; Fondu Naturel',
     itemsHtml: [
       "Generation de plages corrigee : plus de tuiles de sable isolees en pleine plaine/foret, uniquement au bord reel de l'eau avec fondu progressif dans render_world.js.",

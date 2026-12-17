@@ -17,23 +17,20 @@ export function renderWorldEntitiesAndFx(ctx, rCtx) {
       const py = plot.gy * TILE_SIZE;
       if (px + TILE_SIZE < camera.x - halfW || px > camera.x + halfW || py + TILE_SIZE < camera.y - halfH || py > camera.y + halfH) continue;
       const wet = Math.max(0, Math.min(1, plot.moisture || 0));
-      const baseCol = wet > 0.55 ? '#382110' : (wet > 0.2 ? '#5e3b20' : '#875a35');
-      const ridgeCol = wet > 0.55 ? '#4c2f19' : (wet > 0.2 ? '#734a28' : '#9c6c41');
-      const grooveCol = wet > 0.55 ? '#26150a' : (wet > 0.2 ? '#402714' : '#613f22');
-      // Base de terre labouree
+      const baseCol = wet > 0.55 ? '#3a2211' : (wet > 0.2 ? '#613d22' : '#875a35');
+      const lineCol = wet > 0.55 ? '#211208' : (wet > 0.2 ? '#3d2513' : '#5e3d21');
+      // Carre simple avec plusieurs traits paralleles separant les rangees du champ
       ctx.fillStyle = baseCol;
-      ctx.fillRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
-      // 4 sillons / rangees paralleles style Minecraft
-      for (let r = 0; r < 4; r++) {
-        const ry = py + 5 + r * 10;
-        ctx.fillStyle = grooveCol;
-        ctx.fillRect(px + 3, ry, TILE_SIZE - 6, 3);
-        ctx.fillStyle = ridgeCol;
-        ctx.fillRect(px + 3, ry + 3, TILE_SIZE - 6, 4);
+      ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+      ctx.strokeStyle = lineCol;
+      ctx.lineWidth = 2;
+      for (let r = 1; r <= 4; r++) {
+        const ly = py + Math.round((TILE_SIZE / 5) * r);
+        ctx.beginPath(); ctx.moveTo(px + 4, ly); ctx.lineTo(px + TILE_SIZE - 4, ly); ctx.stroke();
       }
-      ctx.strokeStyle = 'rgba(0,0,0,0.42)';
+      ctx.strokeStyle = 'rgba(0,0,0,0.45)';
       ctx.lineWidth = 1.5;
-      ctx.strokeRect(px + 1.5, py + 1.5, TILE_SIZE - 3, TILE_SIZE - 3);
+      ctx.strokeRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
       if (plot.crop === 'wheat') {
         const g = Math.max(0.15, Math.min(1, plot.growth || 0));
         const h = Math.round(7 + g * 24);
@@ -335,7 +332,9 @@ function drawPlayer(ctx, player, now, world) {
 
   ctx.translate(0, walkBob);
   ctx.rotate(player.angle);
-  const swing = player.swingTimer > 0 ? Math.sin(player.swingTimer * 30) * 0.95 : 0;
+  const holdingSpearAnim = player.heldItemId && ITEMS[player.heldItemId]?.weaponKind === 'spear';
+  const swing = (!holdingSpearAnim && player.swingTimer > 0) ? Math.sin(player.swingTimer * 30) * 0.95 : 0;
+  const spearThrust = (holdingSpearAnim && player.swingTimer > 0) ? Math.sin((player.swingTimer / 0.18) * Math.PI) * 20 : 0;
 
   // Petits pas visibles en mouvement (uniquement sur terre)
   if (player.isMoving && wDepth === 0) {
@@ -363,6 +362,7 @@ function drawPlayer(ctx, player, now, world) {
 
   ctx.save();
   ctx.rotate(swing);
+  if (holdingSpearAnim) ctx.translate(spearThrust, 0);
   ctx.fillStyle = '#f0be97';
   ctx.beginPath(); ctx.arc(12, 10, 4.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 

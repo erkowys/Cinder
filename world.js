@@ -755,14 +755,13 @@ export function createBasePlateWorld() {
       };
     }
   }
-  for (let wx = 9; wx <= 14; wx++) {
-    world.floors[`${wx},2`] = { type: 'wood_floor', hp: 100, maxHp: 100 };
-  }
-
-  // Cabanon + entree de mine profonde a cote du cabanon
+  // Cabanon + biome bouleaux + entree de mine profonde PLACEE EXACTEMENT ENTRE la cabane et le biome bouleaux
   buildAbandonedCabin(world, -14, -12, { gx: 16, gy: 10 });
-  const mineGx = -12;
-  const mineGy = -9;
+  for (const [bx, by] of [[-18, -4], [-20, -6], [-19, -2]]) {
+    world.objects.push(makeObject('birch_tree', bx, by));
+  }
+  const mineGx = -16;
+  const mineGy = -7;
   world.mineEntrances.push({
     id: 'bp_mine_deep',
     kind: 'deep',
@@ -783,12 +782,17 @@ export function createBasePlateWorld() {
     naturalStructure: true
   });
 
-  // Tous les animaux reunis ensemble a cote de la villa : poulets, vaches, moutons, cochons
+  // Tous les animaux reunis ensemble, avec les poulets juste a cote des champs (gx 10..13, gy -2..1)
   const roster = [
-    ['chicken', 540, 210], ['chicken', 572, 224], ['chicken', 555, 248],
-    ['cow', 620, 215], ['cow', 654, 232],
-    ['sheep', 545, 305], ['sheep', 578, 315],
-    ['pig', 625, 300], ['pig', 658, 312]
+    ['chicken', 11 * TILE_SIZE + 24, 3 * TILE_SIZE + 12],
+    ['chicken', 12 * TILE_SIZE + 12, 3 * TILE_SIZE + 28],
+    ['chicken', 13 * TILE_SIZE + 18, 3 * TILE_SIZE + 16],
+    ['cow', 11 * TILE_SIZE + 20, 5 * TILE_SIZE + 24],
+    ['cow', 13 * TILE_SIZE + 10, 5 * TILE_SIZE + 18],
+    ['sheep', 10 * TILE_SIZE + 24, 7 * TILE_SIZE + 10],
+    ['sheep', 12 * TILE_SIZE + 10, 7 * TILE_SIZE + 22],
+    ['pig', 14 * TILE_SIZE + 10, 7 * TILE_SIZE + 14],
+    ['pig', 15 * TILE_SIZE + 22, 6 * TILE_SIZE + 24]
   ];
   for (let i = 0; i < roster.length; i++) {
     const [kind, ax, ay] = roster[i];

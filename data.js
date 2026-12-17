@@ -1,4 +1,4 @@
-export const GAME_VERSION = '0.13.2';
+export const GAME_VERSION = '0.13.3';
 export const TILE_SIZE = 48;
 export const CHUNK_SIZE = 16;
 
@@ -448,6 +448,41 @@ export const CODEX_ENTITIES = [
 ];
 
 export const CODEX_BASE_INFO = {
+  wheat_seed: "Graine de ble obtenue dans 25% des trous creuses a la pelle. Se plante sur une parcelle labouree a la houe.",
+  wheat: "Cereale doree recoltee sur un champ de ble mur (clic droit). Trois epis permettent de moudre de la farine.",
+  flour: "Poudre fine obtenue a partir de 3 Ble. Indispensable pour preparer le Pain et le Gateau.",
+  bread: "Miche de pain doree offrant un apport nutritif moyen en faim et un soin eleve (34 PV), mais aucune hydratation.",
+  milk_bucket: "Seau rempli de lait frais recolte sur une vache via le mini-jeu de traite. Restaure faim/soif et sert au Gateau.",
+  cake: "Gateau moelleux prepare sans sucre ajoute avec farine, lait et oeuf. Restaure fortement faim et sante.",
+  watering_can: "Arrosoir en fer (8 charges). Se remplit pres de l eau ou via un seau. Clic droit sur une parcelle pour l arroser.",
+  bucket_empty: "Seau vide en fer. Permet de puiser de l eau ou de traire une vache (mini-jeu en 3 clics).",
+  bucket_water: "Seau rempli d eau. Clic droit pour transferer son eau dans un arrosoir ou une gourde.",
+  wood_hoe: "Houe en bois pour labourer la terre (clic droit sur l herbe) et preparer vos champs de ble.",
+  stone_hoe: "Houe en pierre plus rapide et durable que le bois. Debloquee des la premiere graine trouvee.",
+  flint_hoe: "Houe en silex taille tres vive. Debloquee des la premiere graine trouvee.",
+  iron_hoe: "Houe en fer forge offrant la meilleure resistance agricole.",
+  wood_spear: "Lance a deux mains en bois. Clic gauche : estoc a longue portee. Clic droit : lancer (reste plantee sur la cible).",
+  stone_spear: "Lance a deux mains en pierre. Efficace contre zombies, squelettes et chasse.",
+  flint_spear: "Lance a deux mains en silex, rapide au corps a corps et percutante au lancer.",
+  iron_spear: "Lance a deux mains en fer forge, longue allonge et degats eleves au lancer.",
+  chicken_raw: "Viande de poulet crue. A cuire dans un Four pour une meilleure nutrition.",
+  chicken_cooked: "Poulet roti croustillant restaurant efficacement faim et sante.",
+  feather: "Plume legere de poulet (40% de drop). Frapper un poulet avec ne l effraie pas. Sert a fabriquer un Livre.",
+  egg_raw: "Oeuf frais (5% de drop sur un poulet). Restaure un peu de faim et de soif.",
+  egg_cooked: "Oeuf cuit au Four : restaure integralement la jauge de faim (100 points).",
+  book_item: "Carnet/livre inscriptible et signable a la plume.",
+  iron_ore: "Minerai metallique brut extrait dans les mines ou rarement en surface. A fondre en Lingot de Fer.",
+  iron_ingot: "Lingot de fer forge indispensable pour les outils, armes, armures, seau et arrosoir.",
+  iron_axe: "Hache en fer forge abatant rapidement les arbres et grands arbres.",
+  iron_pick: "Pioche en fer forge extrayant la pierre, le charbon et le minerai de fer.",
+  iron_sword: "Epee en fer equilibree et resistante pour les combats nocturnes et les mines.",
+  iron_helmet: "Casque en fer reduisant les degats recus de 14%.",
+  iron_chestplate: "Plastron en fer reduisant les degats recus de 24%.",
+  iron_leggings: "Jambieres en fer reduisant les degats recus de 18%.",
+  eyeman_eye: "Oeil mystique drop par un Eyeman. Cinq yeux sont requis au Combineur pour forger l Epee de l Oeil.",
+  eye_sword: "Epee surpuissante forgee au Combineur. Clic droit : teleportation aleatoire toutes les 30 secondes.",
+  entity_chicken: "Oiseau vif vivant en groupe qui picore le sol et fuit 10% plus vite que vous.",
+  entity_eyeman: "Gardien teleporteur des mines profondes. Sa defaite libere les Eyemen dans l Overworld.",
   wood: "Rondins de bois brut issus des arbres communs de l archipel. C est le materiau fondateur de toute survie : il sert a tailler les premiers manches d outils, a batir vos murs et toits de depart, ainsi qu a alimenter vos foyers et feux de camp.",
   birch_wood: "Bois pale au grain fin et regulier, recolte exclusivement sur les bouleaux et les Grands Bouleaux. Plus elastique et resistant aux fissures que le bois ordinaire, il est prise pour l artisanat de haute durabilite.",
   stone: "Blocs de granit gris extraits des rochers a l aide d une pioche. Bien plus solide et lourd que le bois, ce materiau constitue le passage oblige vers des outils performants, des fours resistants a la chaleur et des fortifications durables.",
