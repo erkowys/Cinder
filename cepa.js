@@ -308,7 +308,8 @@ export async function runCepaDiagnostics(targetContainer = null, badgeEl = null,
     { id: 'hammer_ui_rules', name: '3. Marteau structures naturelles & Position UI barre rapide', status: 'pending', detail: 'En attente...' },
     { id: 'world_spawns', name: '4. Scanner de Collisions & Spawns (Vaches / Arbres / Eau)', status: 'pending', detail: 'En attente...' },
     { id: 'data_codex_audit', name: '5. Audit Universel Data, Recettes & Fusion Gourdes Bestiaire', status: 'pending', detail: 'En attente...' },
-    { id: 'saves_quota', name: '6. Sauvegardes Separees, Migration Cabane & Quota Storage', status: 'pending', detail: 'En attente...' }
+    { id: 'saves_quota', name: '6. Sauvegardes Separees, Migration Cabane & Quota Storage', status: 'pending', detail: 'En attente...' },
+    { id: 'v013_features', name: '7. Audit v0.13.1 (Poulets, Lances, Houes, Mines, Eyeman & Base Plate)', status: 'pending', detail: 'Verification des nouveautes v0.13...' }
   ];
   renderCepaDiagnosticsInto(container, summaryEl);
   if (onProgress) onProgress(cepaResults, cepaDetectedBugs);

@@ -963,16 +963,50 @@ export function drawItemSprite(ctx, itemId, size = 32, slotData = null) {
     case 'wood_hoe':
     case 'stone_hoe':
     case 'flint_hoe':
-    case 'iron_hoe':
-    case 'iron_axe':
-    case 'iron_pick': {
+    case 'iron_hoe': {
       const bladeCol = itemId.startsWith('wood_') ? '#b57c46'
         : itemId.startsWith('stone_') ? '#9aa3ad'
-        : itemId.startsWith('flint_') ? '#5f6b7a' : '#c9d3de';
-      ctx.strokeStyle = '#6b4226'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(-8, 10); ctx.lineTo(8, -8); ctx.stroke();
-      ctx.fillStyle = bladeCol; ctx.strokeStyle = '#1e242b'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(2, -10); ctx.lineTo(12, -8); ctx.lineTo(8, 2); ctx.closePath();
+        : itemId.startsWith('flint_') ? '#5f6b7a' : '#d0dae4';
+      const bladeDark = itemId.startsWith('wood_') ? '#7a4f28'
+        : itemId.startsWith('stone_') ? '#6c757d'
+        : itemId.startsWith('flint_') ? '#3c4654' : '#8a98a8';
+      // Manche droit incline (style houe Minecraft)
+      ctx.strokeStyle = '#3b2210'; ctx.lineWidth = 4.6;
+      ctx.beginPath(); ctx.moveTo(-10, 11); ctx.lineTo(5, -6); ctx.stroke();
+      ctx.strokeStyle = '#8b5a2b'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(-10, 11); ctx.lineTo(5, -6); ctx.stroke();
+      // Lame en equerre / L caracteristique d'une vraie houe
+      ctx.fillStyle = bladeCol; ctx.strokeStyle = '#1f2429'; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(2, -9);
+      ctx.lineTo(12, -9);
+      ctx.lineTo(12, -3);
+      ctx.lineTo(8, -3);
+      ctx.lineTo(7, -5);
+      ctx.lineTo(1, -5);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = bladeDark;
+      ctx.fillRect(8, -5, 3, 1.5);
+      break;
+    }
+    case 'iron_axe': {
+      ctx.strokeStyle = '#3b2210'; ctx.lineWidth = 4.6;
+      ctx.beginPath(); ctx.moveTo(-9, 11); ctx.lineTo(6, -7); ctx.stroke();
+      ctx.strokeStyle = '#8b5a2b'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(-9, 11); ctx.lineTo(6, -7); ctx.stroke();
+      ctx.fillStyle = '#d0dae4'; ctx.strokeStyle = '#1e242b'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(1, -10); ctx.lineTo(12, -8); ctx.lineTo(11, 2); ctx.lineTo(3, 0); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      break;
+    }
+    case 'iron_pick': {
+      ctx.strokeStyle = '#3b2210'; ctx.lineWidth = 4.6;
+      ctx.beginPath(); ctx.moveTo(-9, 11); ctx.lineTo(6, -7); ctx.stroke();
+      ctx.strokeStyle = '#8b5a2b'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(-9, 11); ctx.lineTo(6, -7); ctx.stroke();
+      ctx.fillStyle = '#d0dae4'; ctx.strokeStyle = '#1e242b'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(-2, -10); ctx.quadraticCurveTo(6, -13, 13, -3); ctx.lineTo(9, -2); ctx.quadraticCurveTo(5, -7, 0, -6); ctx.closePath();
       ctx.fill(); ctx.stroke();
       break;
     }

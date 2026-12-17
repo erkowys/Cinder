@@ -1,6 +1,16 @@
 // ==================== HISTORIQUE DES MISES A JOUR (EXTERNALISE DE index.html) ====================
 export const CHANGELOG = [
   {
+    versionHtml: 'v0.13.1 &mdash; Patch Correctifs Lances, Houe, Plages, Poulets &amp; Base Plate',
+    itemsHtml: [
+      "Lances : rendues AU-DESSUS des animaux/monstres pour etre bien visibles quand elles sont plantees, et ne despawnent plus hors champ de vision (tombent toujours au sol a la mort de la cible).",
+      "Houe (bois, pierre, silex, fer) : sprite refait en vraie houe en equerre (style Minecraft).",
+      "Deblocage automatique des recettes en recuperant un item dans un coffre (ex : dague en silex).",
+      "Plages : largeur variable (petites, grandes et larges) toujours liees a l eau, jamais isolees en foret.",
+      "Base Plate mise a jour avec une squad de poulets, une entree de mine profonde et les nouveaux items v0.13 (lance en fer, houe en fer, graines de ble, Epee de l Oeil) + nouvelle suite 7 dans CEPA."
+    ]
+  },
+  {
     versionHtml: 'v0.13.0 &mdash; Agriculture, Lances, Poulets, Mines &amp; Eyeman',
     itemsHtml: [
       "Graines de ble (25% en creusant), houes (bois, pierre, silex, fer), parcelles cultivees avec progression d humidite, arrosoir en fer et seau polyvalent (transfert gourde/arrosoir + traite des vaches en 3 clics).",

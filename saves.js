@@ -342,6 +342,10 @@ export function createBasePlateRecord() {
   slots[17] = { id: 'wood_pick', count: 1 };
   slots[18] = { id: 'canteen_empty', count: 1 };
   slots[19] = { id: 'hammer', count: 1 };
+  slots[20] = { id: 'iron_spear', count: 1 };
+  slots[21] = { id: 'iron_hoe', count: 1 };
+  slots[22] = { id: 'wheat_seed', count: 16 };
+  slots[23] = { id: 'eye_sword', count: 1 };
 
   return {
     id: BASEPLATE_ID,

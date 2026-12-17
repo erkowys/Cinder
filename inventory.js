@@ -106,6 +106,19 @@ export function addItem(id, amount) {
       state.unlockedRecipes.add('workbench:stone_spear');
       state.unlockedRecipes.add('workbench:flint_spear');
     }
+    // Debloquer la recette de l'item lui-meme si on le trouve dans un coffre (ex: dague en silex)
+    for (const r of RECIPES) {
+      if (r.output === id) {
+        const rk = getRecipeKey(r);
+        if (!state.unlockedRecipes.has(rk)) {
+          state.unlockedRecipes.add(rk);
+          const outName = r.displayTitle || ITEMS[r.output]?.name || r.output;
+          if (!SILENT_STARTER_RECIPES.has(rk)) {
+            showGameToast('CRAFT DEBLOQUE', outName, r.output, 'craft');
+          }
+        }
+      }
+    }
     discoverCodexEntry(id);
     checkRecipeUnlocksForItem(id);
     if (id === 'wood') unlockAchievement('first_wood');

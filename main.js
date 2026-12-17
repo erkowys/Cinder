@@ -1388,17 +1388,23 @@ function loop(now) {
     if (!state.world.thrownSpears) state.world.thrownSpears = [];
     for (let i = state.world.thrownSpears.length - 1; i >= 0; i--) {
       const sp = state.world.thrownSpears[i];
-      sp.life -= dt;
-      if (sp.life <= 0) { state.world.thrownSpears.splice(i, 1); continue; }
       if (sp.stuckTargetId) {
         const target = (state.world.mobs || []).find(m => m.id === sp.stuckTargetId)
           || (state.world.animals || []).find(a => a.id === sp.stuckTargetId);
         if (!target || (target.hp !== undefined && target.hp <= 0)) {
-          state.world.droppedItems.push({ id: sp.itemId, count: 1, x: sp.x, y: sp.y, vx: (Math.random() - 0.5) * 20, vy: -12 });
+          const dropX = target ? target.x : sp.x;
+          const dropY = target ? target.y : sp.y;
+          state.world.droppedItems.push({ id: sp.itemId, count: 1, x: dropX, y: dropY, vx: (Math.random() - 0.5) * 24, vy: -14 });
           state.world.thrownSpears.splice(i, 1);
           continue;
         }
-        sp.x = target.x; sp.y = target.y - 6;
+        sp.x = target.x; sp.y = target.y - 4;
+        continue;
+      }
+      sp.life -= dt;
+      if (sp.life <= 0) {
+        state.world.droppedItems.push({ id: sp.itemId, count: 1, x: sp.x, y: sp.y, vx: 0, vy: 0 });
+        state.world.thrownSpears.splice(i, 1);
         continue;
       }
       sp.x += sp.vx * dt; sp.y += sp.vy * dt;

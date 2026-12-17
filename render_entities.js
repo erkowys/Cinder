@@ -31,17 +31,6 @@ export function renderWorldEntitiesAndFx(ctx, rCtx) {
       }
     }
   }
-  if (Array.isArray(world.thrownSpears)) {
-    for (const sp of world.thrownSpears) {
-      ctx.save(); ctx.translate(sp.x, sp.y); ctx.rotate(sp.angle || 0);
-      ctx.strokeStyle = '#6b4226'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(10, 0); ctx.stroke();
-      ctx.fillStyle = '#dce6f0';
-      ctx.beginPath(); ctx.moveTo(8, -4); ctx.lineTo(17, 0); ctx.lineTo(8, 4); ctx.closePath(); ctx.fill();
-      ctx.restore();
-    }
-  }
-
   // 6. Animaux
   for (const animal of world.animals) {
     if (
@@ -76,6 +65,27 @@ export function renderWorldEntitiesAndFx(ctx, rCtx) {
       }
     }
     drawMob(ctx, mob, now, world);
+  }
+
+  // Lances lancees & plantees : dessinees AU-DESSUS des animaux et monstres pour etre bien visibles (v0.13.1)
+  if (Array.isArray(world.thrownSpears)) {
+    for (const sp of world.thrownSpears) {
+      if (sp.x < camera.x - halfW - 60 || sp.x > camera.x + halfW + 60 || sp.y < camera.y - halfH - 60 || sp.y > camera.y + halfH + 60) continue;
+      const tipCol = sp.itemId && sp.itemId.startsWith('wood_') ? '#c78b52'
+        : sp.itemId && sp.itemId.startsWith('stone_') ? '#b0bac5'
+        : sp.itemId && sp.itemId.startsWith('flint_') ? '#718096' : '#dce6f0';
+      ctx.save();
+      ctx.translate(sp.x, sp.y);
+      ctx.rotate(sp.angle || 0);
+      ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(-16, 0); ctx.lineTo(12, 0); ctx.stroke();
+      ctx.strokeStyle = '#7c4d28'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-16, 0); ctx.lineTo(11, 0); ctx.stroke();
+      ctx.fillStyle = tipCol; ctx.strokeStyle = '#1f2933'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(8, -5); ctx.lineTo(20, 0); ctx.lineTo(8, 5); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
   }
 
   // 8. Joueur

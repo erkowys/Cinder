@@ -359,20 +359,20 @@ export function generateChunk(world, cx, cy) {
       let tile = 2;
       if (e < profile.waterLevel) {
         tile = 0;
-      } else if (e < profile.waterLevel + profile.sandBand) {
-        // Logique de plage : du sable uniquement au bord reel de l'eau (jamais au milieu d'une foret)
+      } else if (e < profile.waterLevel + profile.sandBand + 0.045) {
+        // Logique de plage variable : petites, grandes ou larges plages mais uniquement liees a l'eau (jamais isolees en foret)
+        const beachNoise = noises.rock(gx * 0.045, gy * 0.045);
+        const searchDist = beachNoise > 0.62 ? 6 : (beachNoise > 0.42 ? 4 : 2);
         let nearRealWater = false;
-        const nCheck = [
-          [gx - 1, gy], [gx + 1, gy], [gx, gy - 1], [gx, gy + 1],
-          [gx - 1, gy - 1], [gx + 1, gy - 1], [gx - 1, gy + 1], [gx + 1, gy + 1],
-          [gx - 2, gy], [gx + 2, gy], [gx, gy - 2], [gx, gy + 2]
-        ];
-        for (const [nx, ny] of nCheck) {
-          const nwx = (noises.warp(nx * 0.06, ny * 0.06) - 0.5) * 5.5;
-          const nwy = (noises.warp(nx * 0.06 + 31, ny * 0.06 + 17) - 0.5) * 5.5;
-          if (noises.elev((nx + nwx) * profile.elevFreq, (ny + nwy) * profile.elevFreq) < profile.waterLevel) {
-            nearRealWater = true;
-            break;
+        for (let dy = -searchDist; dy <= searchDist && !nearRealWater; dy += 2) {
+          for (let dx = -searchDist; dx <= searchDist; dx += 2) {
+            const nx = gx + dx, ny = gy + dy;
+            const nwx = (noises.warp(nx * 0.06, ny * 0.06) - 0.5) * 5.5;
+            const nwy = (noises.warp(nx * 0.06 + 31, ny * 0.06 + 17) - 0.5) * 5.5;
+            if (noises.elev((nx + nwx) * profile.elevFreq, (ny + nwy) * profile.elevFreq) < profile.waterLevel) {
+              nearRealWater = true;
+              break;
+            }
           }
         }
         if (nearRealWater) {
@@ -636,6 +636,26 @@ export function createBasePlateWorld() {
   };
 
   ensureChunksAround(world, 0, 0, 1);
+  // Squad de poulets proche de la Base Plate (v0.13.1)
+  const bpChickenHerd = 'bp_chickens_v013';
+  const bpChickenSpots = [[140, 180], [168, 195], [152, 218]];
+  for (let i = 0; i < bpChickenSpots.length; i++) {
+    const [cxp, cyp] = bpChickenSpots[i];
+    const ch = makeAnimal('chicken', cxp, cyp, bpChickenHerd, i === 0 ? 'male' : 'female');
+    ch.hp = 22; ch.maxHp = 22; ch.radius = 10;
+    ch.fleeSpeed = Math.round(175 * 1.10);
+    ch.peckTimer = 0.6 + Math.random() * 1.6; ch.pecking = false;
+    world.animals.push(ch);
+  }
+  // Entree de mine profonde proche du cabanon sur la Base Plate (v0.13.1)
+  if (!world.mineEntrances) world.mineEntrances = [];
+  world.mineEntrances.push({
+    id: 'bp_mine_deep',
+    kind: 'deep',
+    gx: -8, gy: 6,
+    x: -8 * TILE_SIZE + 24,
+    y: 6 * TILE_SIZE + 24
+  });
 
   // Grande Villa 100% Pierre multi-salles (17x13 : gx -8..8, gy -6..6)
   // - Centre (-3..3, -6..6) : Grand Salon / Hall central (entree sud)
