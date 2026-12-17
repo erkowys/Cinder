@@ -12,7 +12,7 @@ function tileHash(x, y) {
 
 
 // v0.12.15 : transitions douces entre herbe, foret et bouleaux (fini les bords carres)
-const LAND_RGB = { 2: [83, 142, 66], 3: [60, 110, 48], 4: [109, 181, 80] };
+const LAND_RGB = { 1: [212, 184, 122], 2: [83, 142, 66], 3: [60, 110, 48], 4: [109, 181, 80] };
 function isLandGrassLike(t) { return t === 2 || t === 3 || t === 4; }
 function blendEdge(ctx, px, py, side, rgb, len, a) {
   let g, rx = px, ry = py, rw = TILE_SIZE, rh = TILE_SIZE;
@@ -32,7 +32,14 @@ function blendLandEdges(ctx, world, x, y, px, py, t) {
   ];
   for (let side = 0; side < 4; side++) {
     const nt = n[side];
-    if (nt !== t && isLandGrassLike(nt)) blendEdge(ctx, px, py, side, LAND_RGB[nt], 22, 0.5);
+    if (nt === t) continue;
+    if (isLandGrassLike(t) && isLandGrassLike(nt)) {
+      blendEdge(ctx, px, py, side, LAND_RGB[nt], 24, 0.55);
+    } else if (t === 1 && isLandGrassLike(nt)) {
+      blendEdge(ctx, px, py, side, LAND_RGB[nt], 18, 0.38);
+    } else if (isLandGrassLike(t) && nt === 1) {
+      blendEdge(ctx, px, py, side, LAND_RGB[1], 18, 0.42);
+    }
   }
 }
 

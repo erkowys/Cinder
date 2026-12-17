@@ -360,23 +360,26 @@ export function generateChunk(world, cx, cy) {
       let tile = 2;
       if (e < profile.waterLevel) {
         tile = 0;
-      } else if (e < profile.waterLevel + profile.sandBand + 0.045) {
-        // Logique de plage variable : petites, grandes ou larges plages mais uniquement liees a l'eau (jamais isolees en foret)
+      } else if (e < profile.waterLevel + profile.sandBand + 0.04) {
+        // Plage uniquement au bord reel de l'eau (jamais de plaques de sable isolees en pleine plaine/foret)
         const beachNoise = noises.rock(gx * 0.045, gy * 0.045);
-        const searchDist = beachNoise > 0.62 ? 6 : (beachNoise > 0.42 ? 4 : 2);
-        let nearRealWater = false;
-        for (let dy = -searchDist; dy <= searchDist && !nearRealWater; dy += 2) {
-          for (let dx = -searchDist; dx <= searchDist; dx += 2) {
+        const searchDist = beachNoise > 0.68 ? 4 : (beachNoise > 0.46 ? 3 : 2);
+        let touchesWater = false;
+        for (let dy = -searchDist; dy <= searchDist && !touchesWater; dy++) {
+          for (let dx = -searchDist; dx <= searchDist; dx++) {
+            if (dx === 0 && dy === 0) continue;
             const nx = gx + dx, ny = gy + dy;
             const nwx = (noises.warp(nx * 0.06, ny * 0.06) - 0.5) * 5.5;
             const nwy = (noises.warp(nx * 0.06 + 31, ny * 0.06 + 17) - 0.5) * 5.5;
-            if (noises.elev((nx + nwx) * profile.elevFreq, (ny + nwy) * profile.elevFreq) < profile.waterLevel) {
-              nearRealWater = true;
+            let ne = noises.elev((nx + nwx) * profile.elevFreq, (ny + nwy) * profile.elevFreq);
+            if (Math.hypot(nx, ny) < 6.0) ne = Math.max(ne, profile.waterLevel + profile.sandBand + 0.14);
+            if (ne < profile.waterLevel) {
+              touchesWater = true;
               break;
             }
           }
         }
-        if (nearRealWater) {
+        if (touchesWater) {
           tile = 1;
         } else if (noises.birch(gx * 0.055, gy * 0.055) > 0.62) {
           tile = 4;
@@ -607,15 +610,15 @@ export function createWorld() {
   return world;
 }
 
-// ==================== BASE PLATE (GRANDE VILLA MULTI-SALLES AUTO-MAJ v0.9.6) ====================
+// ==================== BASE PLATE VILLA (RENOUVELEE v0.13.2) ====================
 export function createBasePlateWorld() {
   const world = {
-    seed: 999096,
+    seed: 999132,
     profileIndex: 0,
-    profileName: 'Base Plate (Test)',
+    profileName: 'Base Plate Villa',
     isBasePlate: true,
-    spawnX: TILE_SIZE / 2,
-    spawnY: 3 * TILE_SIZE + TILE_SIZE / 2,
+    spawnX: 0,
+    spawnY: 5 * TILE_SIZE + TILE_SIZE / 2,
     spawnBedId: null,
     chunks: {},
     floors: {},
@@ -625,6 +628,9 @@ export function createBasePlateWorld() {
     waypoints: [],
     saplings: [],
     droppedItems: [],
+    tilledPlots: {},
+    mineEntrances: [],
+    thrownSpears: [],
     objects: [],
     animals: [],
     corpses: [],
@@ -637,33 +643,126 @@ export function createBasePlateWorld() {
   };
 
   ensureChunksAround(world, 0, 0, 1);
-  // Aucun animal ne doit spawn dans la villa / sous un toit de la Base Plate
+  // Aucun animal dans la villa ou sous un toit de la Base Plate
   world.animals = (world.animals || []).filter(a => {
     const agx = Math.floor(a.x / TILE_SIZE);
     const agy = Math.floor(a.y / TILE_SIZE);
-    const inVilla = agx >= -9 && agx <= 9 && agy >= -7 && agy <= 7;
+    const insideVillaArea = agx >= -10 && agx <= 10 && agy >= -8 && agy <= 8;
     const onRoof = Boolean(world.roofs && world.roofs[`${agx},${agy}`]);
-    return !inVilla && !onRoof;
+    return !insideVillaArea && !onRoof;
   });
 
-  // Squad de poulets proche de la Base Plate (hors villa)
-  const bpChickenHerd = 'bp_chickens_v013';
-  const bpChickenSpots = [[560, 220], [592, 244], [572, 272]];
-  for (let i = 0; i < bpChickenSpots.length; i++) {
-    const [cxp, cyp] = bpChickenSpots[i];
-    if (getTileAt(world, cxp, cyp) !== 0 && !isBlocked(world, cxp, cyp, 12, false)) {
-      const ch = makeAnimal('chicken', cxp, cyp, bpChickenHerd, i === 0 ? 'male' : 'female');
-      ch.hp = 22; ch.maxHp = 22; ch.radius = 10;
-      ch.fleeSpeed = Math.round(175 * 1.10);
-      ch.peckTimer = 0.6 + Math.random() * 1.8; ch.pecking = false;
-      world.animals.push(ch);
+  // Nouvelle Villa multi-salles avec fenetres (wood_glass_wall / stone_glass_wall)
+  const minX = -8, maxX = 8, minY = -6, maxY = 6;
+  for (let gy = minY; gy <= maxY; gy++) {
+    for (let gx = minX; gx <= maxX; gx++) {
+      const key = `${gx},${gy}`;
+      world.floors[key] = { type: 'stone_floor', hp: 300, maxHp: 300 };
+      world.roofs[key] = { type: 'stone_roof', hp: 300, maxHp: 300 };
+
+      const isOuter = gx === minX || gx === maxX || gy === minY || gy === maxY;
+      const isLeftDiv = gx === -3 && !isOuter;
+      const isRightDiv = gx === 3 && !isOuter;
+      const isEastMidDiv = gy === 0 && gx > 3 && gx < maxX;
+
+      if (isOuter) {
+        if (gx === 0 && gy === maxY) {
+          world.objects.push(makeObject('stone_door', gx, gy, 0));
+        } else if ((gx === -5 || gx === 5) && (gy === minY || gy === maxY)) {
+          world.objects.push(makeObject('stone_glass_wall', gx, gy, 0));
+        } else if ((gy === -3 || gy === 3) && (gx === minX || gx === maxX)) {
+          world.objects.push(makeObject('wood_glass_wall', gx, gy, 0));
+        } else {
+          world.objects.push(makeObject('stone_wall', gx, gy, 0));
+        }
+      } else if (isLeftDiv) {
+        if (gy === 0) world.objects.push(makeObject('stone_door', gx, gy, 1));
+        else if (gy === -4 || gy === 4) world.objects.push(makeObject('wood_glass_wall', gx, gy, 0));
+        else world.objects.push(makeObject('stone_wall', gx, gy, 0));
+      } else if (isRightDiv) {
+        if (gy === -3 || gy === 3) world.objects.push(makeObject('stone_door', gx, gy, 1));
+        else if (gy === -5 || gy === 5) world.objects.push(makeObject('wood_glass_wall', gx, gy, 0));
+        else world.objects.push(makeObject('stone_wall', gx, gy, 0));
+      } else if (isEastMidDiv) {
+        if (gx === 6) world.objects.push(makeObject('wood_door', gx, gy, 0));
+        else world.objects.push(makeObject('stone_wall', gx, gy, 0));
+      }
     }
   }
 
-  // Entree de mine profonde visible pres de la villa sur Base Plate
-  const mineGx = -11;
-  const mineGy = 4;
-  if (!world.mineEntrances) world.mineEntrances = [];
+  // Mobilier de la villa
+  world.objects.push(makeObject('campfire', 0, 0));
+  world.objects.push(makeObject('bestiary', 0, -4, 0));
+  world.objects.push(makeObject('bone_torch', -2, -5));
+  world.objects.push(makeObject('bone_torch', 2, -5));
+  world.objects.push(makeObject('bone_torch', -2, 5));
+  world.objects.push(makeObject('bone_torch', 2, 5));
+
+  // Coffre complet v0.13 (sauf Epee de l'Oeil)
+  const chestV013 = makeObject('chest', -7, -4, 1);
+  chestV013.items[0] = { id: 'wood', count: 64 };
+  chestV013.items[1] = { id: 'stone', count: 64 };
+  chestV013.items[2] = { id: 'iron_ingot', count: 32 };
+  chestV013.items[3] = { id: 'iron_ore', count: 24 };
+  chestV013.items[4] = { id: 'wheat_seed', count: 24 };
+  chestV013.items[5] = { id: 'wheat', count: 24 };
+  chestV013.items[6] = { id: 'flour', count: 16 };
+  chestV013.items[7] = { id: 'bread', count: 12 };
+  chestV013.items[8] = { id: 'cake', count: 8 };
+  chestV013.items[9] = { id: 'watering_can', count: 1 };
+  chestV013.items[10] = { id: 'bucket_empty', count: 2 };
+  chestV013.items[11] = { id: 'bucket_water', count: 2 };
+  chestV013.items[12] = { id: 'milk_bucket', count: 2 };
+  chestV013.items[13] = { id: 'iron_hoe', count: 1 };
+  chestV013.items[14] = { id: 'iron_spear', count: 1 };
+  chestV013.items[15] = { id: 'iron_axe', count: 1 };
+  chestV013.items[16] = { id: 'iron_pick', count: 1 };
+  chestV013.items[17] = { id: 'iron_sword', count: 1 };
+  world.objects.push(chestV013);
+
+  const chestArmorBook = makeObject('chest', -7, 2, 1);
+  chestArmorBook.items[0] = { id: 'iron_helmet', count: 1 };
+  chestArmorBook.items[1] = { id: 'iron_chestplate', count: 1 };
+  chestArmorBook.items[2] = { id: 'iron_leggings', count: 1 };
+  chestArmorBook.items[3] = { id: 'book_item', count: 3 };
+  chestArmorBook.items[4] = { id: 'feather', count: 16 };
+  chestArmorBook.items[5] = { id: 'egg_raw', count: 12 };
+  chestArmorBook.items[6] = { id: 'egg_cooked', count: 8 };
+  chestArmorBook.items[7] = { id: 'chicken_raw', count: 12 };
+  chestArmorBook.items[8] = { id: 'chicken_cooked', count: 12 };
+  chestArmorBook.items[9] = { id: 'eyeman_eye', count: 5 };
+  world.objects.push(chestArmorBook);
+
+  // Atelier, Forge & Chambre
+  world.objects.push(makeObject('workbench', 5, -5));
+  world.objects.push(makeObject('combiner', 7, -5));
+  world.objects.push(makeObject('furnace', 7, -3));
+  world.objects.push(makeObject('smelter', 7, -1));
+  world.objects.push(makeObject('water_purifier', 5, -3));
+  const bed = makeObject('bed', 6, 3, 0);
+  world.objects.push(bed);
+  world.spawnBedId = bed.id;
+
+  // Parcelles de champs cultivees + passerelle de bois a cote de la villa
+  for (let fx = 10; fx <= 13; fx++) {
+    for (let fy = -2; fy <= 1; fy++) {
+      const pKey = `${fx},${fy}`;
+      world.tilledPlots[pKey] = {
+        gx: fx, gy: fy,
+        moisture: 0.85,
+        crop: (fx + fy) % 2 === 0 ? 'wheat' : null,
+        growth: (fx + fy) % 2 === 0 ? 1.0 : 0
+      };
+    }
+  }
+  for (let wx = 9; wx <= 14; wx++) {
+    world.floors[`${wx},2`] = { type: 'wood_floor', hp: 100, maxHp: 100 };
+  }
+
+  // Cabanon + entree de mine profonde a cote du cabanon
+  buildAbandonedCabin(world, -14, -12, { gx: 16, gy: 10 });
+  const mineGx = -12;
+  const mineGy = -9;
   world.mineEntrances.push({
     id: 'bp_mine_deep',
     kind: 'deep',
@@ -684,144 +783,29 @@ export function createBasePlateWorld() {
     naturalStructure: true
   });
 
-  // Grande Villa 100% Pierre multi-salles (17x13 : gx -8..8, gy -6..6)
-  // - Centre (-3..3, -6..6) : Grand Salon / Hall central (entree sud)
-  // - Aile Ouest (-8..-3, -6..6) : Salle des Coffres
-  // - Aile Nord-Est (3..8, -6..0) : Atelier & Forge (Etabli, Combineur, 2 Fours)
-  // - Aile Sud-Est (3..8, 0..6) : Chambre (Lit de spawn)
-  const minX = -8, maxX = 8, minY = -6, maxY = 6;
-  for (let gy = minY; gy <= maxY; gy++) {
-    for (let gx = minX; gx <= maxX; gx++) {
-      const key = `${gx},${gy}`;
-      world.floors[key] = { type: 'stone_floor', hp: 300, maxHp: 300 };
-      world.roofs[key] = { type: 'stone_roof', hp: 300, maxHp: 300 };
-
-      const isOuter = gx === minX || gx === maxX || gy === minY || gy === maxY;
-      const isLeftDiv = gx === -3 && !isOuter;
-      const isRightDiv = gx === 3 && !isOuter;
-      const isEastMidDiv = gy === 0 && gx > 3 && gx < maxX;
-
-      if (isOuter) {
-        if (gx === 0 && gy === maxY) world.objects.push(makeObject('stone_door', gx, gy, 0));
-        else world.objects.push(makeObject('stone_wall', gx, gy, 0));
-      } else if (isLeftDiv) {
-        if (gy === 0) world.objects.push(makeObject('stone_door', gx, gy, 1));
-        else world.objects.push(makeObject('stone_wall', gx, gy, 0));
-      } else if (isRightDiv) {
-        if (gy === -3 || gy === 3) world.objects.push(makeObject('stone_door', gx, gy, 1));
-        else world.objects.push(makeObject('stone_wall', gx, gy, 0));
-      } else if (isEastMidDiv) {
-        world.objects.push(makeObject('stone_wall', gx, gy, 0));
+  // Tous les animaux reunis ensemble a cote de la villa : poulets, vaches, moutons, cochons
+  const roster = [
+    ['chicken', 540, 210], ['chicken', 572, 224], ['chicken', 555, 248],
+    ['cow', 620, 215], ['cow', 654, 232],
+    ['sheep', 545, 305], ['sheep', 578, 315],
+    ['pig', 625, 300], ['pig', 658, 312]
+  ];
+  for (let i = 0; i < roster.length; i++) {
+    const [kind, ax, ay] = roster[i];
+    if (getTileAt(world, ax, ay) !== 0 && !isBlocked(world, ax, ay, 12, false)) {
+      const an = makeAnimal(kind, ax, ay, 'bp_all_animals_v0132', i % 2 === 0 ? 'male' : 'female');
+      if (kind === 'chicken') {
+        an.hp = 22; an.maxHp = 22; an.radius = 10;
+        an.fleeSpeed = Math.round(175 * 1.10);
+        an.peckTimer = 0.6 + Math.random() * 1.8; an.pecking = false;
       }
+      world.animals.push(an);
     }
   }
 
-  // 1. Grand Salon / Hall central
-  world.objects.push(makeObject('campfire', 0, 0));
-  world.objects.push(makeObject('bestiary', 0, -4, 0));
-  world.objects.push(makeObject('bone_torch', -2, -5));
-  world.objects.push(makeObject('bone_torch', 2, -5));
-  world.objects.push(makeObject('bone_torch', -2, 5));
-  world.objects.push(makeObject('bone_torch', 2, 5));
-
-  // 2. Salle des Coffres (Aile Ouest : 4 coffres organises)
-  const chestMat = makeObject('chest', -7, -4, 1);
-  chestMat.items[0] = { id: 'wood', count: 64 };
-  chestMat.items[1] = { id: 'wood', count: 64 };
-  chestMat.items[2] = { id: 'stone', count: 64 };
-  chestMat.items[3] = { id: 'stone', count: 64 };
-  chestMat.items[4] = { id: 'coal', count: 24 };
-  chestMat.items[5] = { id: 'flint', count: 32 };
-  chestMat.items[6] = { id: 'bone', count: 24 };
-  chestMat.items[7] = { id: 'leather', count: 24 };
-  chestMat.items[8] = { id: 'wool', count: 16 };
-  chestMat.items[9] = { id: 'birch_wood', count: 24 };
-  chestMat.items[10] = { id: 'sand', count: 24 };
-  chestMat.items[11] = { id: 'glass', count: 12 };
-  world.objects.push(chestMat);
-
-  const chestGear = makeObject('chest', -7, -2, 1);
-  chestGear.items[0] = { id: 'hammer', count: 1 };
-  chestGear.items[1] = { id: 'stone_sword', count: 1 };
-  chestGear.items[2] = { id: 'flint_dagger', count: 1 };
-  chestGear.items[3] = { id: 'club', count: 1 };
-  chestGear.items[4] = { id: 'bow', count: 1 };
-  chestGear.items[5] = { id: 'arrow', count: 64 };
-  chestGear.items[6] = { id: 'stone_axe', count: 1 };
-  chestGear.items[7] = { id: 'stone_pick', count: 1 };
-  chestGear.items[8] = { id: 'stone_shovel', count: 1 };
-  chestGear.items[9] = { id: 'flint_shovel', count: 1 };
-  world.objects.push(chestGear);
-
-  const chestFood = makeObject('chest', -7, 2, 1);
-  chestFood.items[0] = { id: 'mutton_raw', count: 16 };
-  chestFood.items[1] = { id: 'beef_raw', count: 16 };
-  chestFood.items[2] = { id: 'beef_cooked', count: 12 };
-  chestFood.items[3] = { id: 'berry', count: 24 };
-  chestFood.items[4] = { id: 'big_canteen_2', count: 1 };
-  chestFood.items[5] = { id: 'big_canteen_salt_2', count: 1 };
-  chestFood.items[6] = { id: 'water_purifier', count: 1 };
-  world.objects.push(chestFood);
-
-  const chestBuild = makeObject('chest', -7, 4, 1);
-  chestBuild.items[0] = { id: 'stone_wall', count: 32 };
-  chestBuild.items[1] = { id: 'stone_door', count: 6 };
-  chestBuild.items[2] = { id: 'stone_floor', count: 32 };
-  chestBuild.items[3] = { id: 'stone_roof', count: 32 };
-  chestBuild.items[4] = { id: 'wood_wall', count: 32 };
-  chestBuild.items[5] = { id: 'bone_torch', count: 12 };
-  world.objects.push(chestBuild);
-
-  world.objects.push(makeObject('bone_torch', -5, -4));
-  world.objects.push(makeObject('bone_torch', -5, 4));
-
-  // 3. Atelier & Forge (Aile Nord-Est)
-  world.objects.push(makeObject('workbench', 5, -5));
-  world.objects.push(makeObject('combiner', 7, -5));
-  world.objects.push(makeObject('furnace', 7, -3));
-  world.objects.push(makeObject('smelter', 7, -1));
-  world.objects.push(makeObject('water_purifier', 5, -3));
-  world.objects.push(makeObject('bone_torch', 5, -1));
-
-  // 4. Chambre (Aile Sud-Est)
-  const bed = makeObject('bed', 6, 3, 0);
-  world.objects.push(bed);
-  world.spawnBedId = bed.id;
-  world.objects.push(makeObject('bone_torch', 5, 5));
-  world.objects.push(makeObject('bone_torch', 7, 1));
-
-  // Ressources de test organisees autour de la grande villa
-  for (const [gx, gy] of [[12, -5], [14, -3], [13, -1]]) world.objects.push(makeObject('tree', gx, gy));
-  world.objects.push(makeObject('big_tree', 15, 2));
-  world.objects.push(makeObject('apple_big_tree', 12, 4));
-  for (const [gx, gy] of [[-5, -11], [-2, -11], [1, -11]]) world.objects.push(makeObject('rock', gx, gy));
-  for (const [gx, gy] of [[4, -11], [7, -11]]) world.objects.push(makeObject('coal_rock', gx, gy));
-  for (const [gx, gy] of [[-4, 11], [-2, 11], [2, 11], [4, 11]]) world.objects.push(makeObject('bush', gx, gy));
-
-  const sheepHerd = 'herd_bp_sheep';
-  world.animals.push(makeAnimal('sheep', -10 * TILE_SIZE, 10 * TILE_SIZE, sheepHerd, 'male'));
-  world.animals.push(makeAnimal('sheep', -9 * TILE_SIZE, 10.3 * TILE_SIZE, sheepHerd, 'female'));
-
-  const cowHerd = 'herd_bp_cows';
-  for (const [ox, oy] of [[10, 11], [11.2, 10.6], [12.4, 11.2], [10.5, 12.2], [11.8, 12.4]]) {
-    world.animals.push(makeAnimal('cow', ox * TILE_SIZE, oy * TILE_SIZE, cowHerd));
-  }
-
-  // Vrai biome Foret de Bouleaux + 1 Grand Bouleau + Cochons + Cabane Abandonnee sur la Base Plate !
-  for (const [gx, gy] of [[11, -9], [13, -12], [15, -7], [19, -9], [16, -14], [12, -6], [18, -13]]) {
-    world.objects.push(makeObject('birch_tree', gx, gy));
-  }
-  world.objects.push(makeObject('big_birch_tree', 17, -11));
-  for (const [gx, gy] of [[-11, -3], [-10, 1], [-12, 4]]) world.objects.push(makeObject('sand_pile', gx, gy));
-  const pigHerd = 'herd_bp_pigs';
-  world.animals.push(makeAnimal('pig', 14 * TILE_SIZE, -10 * TILE_SIZE, pigHerd, 'male'));
-  world.animals.push(makeAnimal('pig', 15.4 * TILE_SIZE, -9.5 * TILE_SIZE, pigHerd, 'female'));
-  world.animals.push(makeAnimal('pig', 16.2 * TILE_SIZE, -11.2 * TILE_SIZE, pigHerd, 'female'));
-
-  buildAbandonedCabin(world, -14, -12, { gx: 16, gy: 10 });
-
   return world;
 }
+
 
 export function migrateLegacyTilesToChunks(savedWorld) {
   if (savedWorld.chunks && typeof savedWorld.chunks === 'object') return savedWorld;

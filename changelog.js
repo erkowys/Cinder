@@ -1,6 +1,13 @@
 // ==================== HISTORIQUE DES MISES A JOUR (EXTERNALISE DE index.html) ====================
 export const CHANGELOG = [
   {
+    versionHtml: 'v0.13.2 &mdash; Base Plate Villa, Plages Pures &amp; Fondu Naturel',
+    itemsHtml: [
+      "Generation de plages corrigee : plus de tuiles de sable isolees en pleine plaine/foret, uniquement au bord reel de l'eau avec fondu progressif dans render_world.js.",
+      "Base Plate Villa renouvelee : nouvelle villa avec fenetres, parcelles cultivees + passerelle en bois, entree de mine profonde a cote du cabanon, tous les animaux reunis (poulets, vaches, moutons, cochons), tous les nouveaux items v0.13 (hors Epee de l'Oeil), et tous les crafts & entree Codex debloques."
+    ]
+  },
+  {
     versionHtml: 'v0.13.2 &mdash; Base Plate Poulets/Mine, Lances &amp; Sillons de Houe',
     itemsHtml: [
       "Lance : tombee au sol uniquement a la mort de la cible au bon format { item: { id, count } }, donc desormais 100% ramassable.",

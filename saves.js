@@ -1,5 +1,5 @@
 import {
-  GAME_VERSION, TILE_SIZE, COOK_TIME_PER_ITEM, PURIFY_TIME_PER_ITEM
+  GAME_VERSION, TILE_SIZE, ITEMS, RECIPES, CODEX_ENTITIES, COOK_TIME_PER_ITEM, PURIFY_TIME_PER_ITEM
 } from './data.js';
 import {
   createWorld, createBasePlateWorld, makeObject, markObjectGridDirty, migrateLegacyTilesToChunks, ensureChunksAround, syncNextObjId, getBiomeNameAt, isBlocked, getTileAt
@@ -344,8 +344,8 @@ export function createBasePlateRecord() {
   slots[19] = { id: 'hammer', count: 1 };
   slots[20] = { id: 'iron_spear', count: 1 };
   slots[21] = { id: 'iron_hoe', count: 1 };
-  slots[22] = { id: 'wheat_seed', count: 16 };
-  slots[23] = { id: 'eye_sword', count: 1 };
+  slots[22] = { id: 'watering_can', count: 1 };
+  slots[23] = { id: 'bucket_water', count: 1 };
 
   return {
     id: BASEPLATE_ID,
@@ -425,6 +425,17 @@ export function launchSurvivalRecord(rec) {
   state.currentSurvivalId = rec.id;
   state.currentSurvivalName = rec.name;
   state.isCurrentBasePlate = Boolean(rec.isBasePlate);
+  if (state.isCurrentBasePlate) {
+    for (const r of RECIPES) {
+      state.unlockedRecipes.add(`${r.station}:${r.output}`);
+    }
+    for (const k of Object.keys(ITEMS)) {
+      state.discoveredSet.add(k);
+    }
+    for (const e of CODEX_ENTITIES) {
+      state.discoveredSet.add(e.id);
+    }
+  }
 
   let sourceWorld = rec.world;
   const hasChunks = sourceWorld && sourceWorld.chunks && Object.keys(sourceWorld.chunks).length > 0;
