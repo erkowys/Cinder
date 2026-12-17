@@ -189,7 +189,17 @@
         </div>
 
         <div class="cepa-card">
-          <h2>10. Generateur de Rapport IA (Pret a copier)</h2>
+          <h2>10. Compte-rendu Graphique CEPA (Biomes / Chunks &amp; FPS Live)</h2>
+          <canvas id="cepa-analytics-chart" width="840" height="150" style="width:100%;max-width:840px;height:150px;display:block;border:1px solid rgba(255,196,130,0.22);border-radius:6px;"></canvas>
+        </div>
+
+        <div class="cepa-card">
+          <h2>11. Assistant &amp; Analyse Interactive CEPA (Questions / Audit pre-v0.13)</h2>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <input id="cepa-ask-input" type="text" placeholder="Ex: analyse mon monde pour la v0.13, etat joueur, stockage IndexedDB, plages..." style="flex:1;min-width:220px;padding:9px 12px;background:rgba(12,9,7,0.85);color:#f4e8d6;border:1px solid rgba(255,196,130,0.3);border-radius:6px;" />
+            <button id="btn-cepa-ask" class="hud-btn">Analyser &amp; Repondre</button>
+          </div>
+          <div id="cepa-ask-answer" style="padding:10px 12px;margin-bottom:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,196,130,0.18);border-radius:6px;font-size:13px;line-height:1.45;color:#e8d9c3;white-space:pre-line;">Pret a analyser votre partie, vos chunks, vos sauvegardes ou vos questions sur CINDER.</div>
           <textarea id="cepa-report-area" class="cepa-report-box" readonly></textarea>
         </div>
       </div>
@@ -237,7 +247,8 @@
     import { state } from './state.js';
     import {
       runCepaDiagnostics, syncCepaFromStorage, applySyncedCepaPayload, subscribeToCepaRealtime,
-      getExtendedStorageReport, captureLiveGameSnapshot, getCepaReportText, runDeepFullGameAudit
+      getExtendedStorageReport, captureLiveGameSnapshot, getCepaReportText, runDeepFullGameAudit,
+      askCepaAssistant, drawCepaChartsCanvas
     } from './cepa.js';
 
     const listEl = document.getElementById('cepa-tests-list');
@@ -294,9 +305,12 @@
     }
 
     document.getElementById('btn-cepa-run').onclick = launchFullCepa;
+    const analyticsChartCv = document.getElementById('cepa-analytics-chart');
+    drawCepaChartsCanvas(analyticsChartCv, fpsSamples);
     document.getElementById('btn-cepa-deep').onclick = async () => {
       const deepTxt = runDeepFullGameAudit();
       reportEl.value = deepTxt;
+      drawCepaChartsCanvas(analyticsChartCv, fpsSamples);
       try {
         await navigator.clipboard.writeText(deepTxt);
         const btn = document.getElementById('btn-cepa-deep');
@@ -304,6 +318,17 @@
         setTimeout(() => { btn.textContent = 'Analyse profonde (Monde/Bugs)'; }, 2200);
       } catch {}
     };
+    const askInputEl = document.getElementById('cepa-ask-input');
+    const askAnswerEl = document.getElementById('cepa-ask-answer');
+    const triggerAskCepa = async () => {
+      const res = askCepaAssistant(askInputEl?.value || 'analyse complete v0.13');
+      if (askAnswerEl) askAnswerEl.textContent = res.summaryText;
+      reportEl.value = res.reportText;
+      drawCepaChartsCanvas(analyticsChartCv, fpsSamples);
+      try { await navigator.clipboard.writeText(res.reportText); } catch {}
+    };
+    document.getElementById('btn-cepa-ask').onclick = triggerAskCepa;
+    askInputEl?.addEventListener('keydown', e => { if (e.key === 'Enter') triggerAskCepa(); });
     copyBtn.onclick = async () => {
       const txt = reportEl.value || getCepaReportText();
       try {

@@ -131,10 +131,9 @@ export function writeSingleSurvivalRecord(rec, showUi = true) {
   return writeIndex(idxObj, showUi);
 }
 
-export function deleteSingleSurvivalRecord(id) {
+export async function deleteSingleSurvivalRecord(id) {
   if (!id) return;
   removeCachedSurvivalRecord(id);
-  idbDeleteSurvival(id);
   try { localStorage.removeItem(survivalStorageKey(id)); } catch {}
   const idxObj = readIndexRaw();
   if (idxObj) {
@@ -145,6 +144,7 @@ export function deleteSingleSurvivalRecord(id) {
   } else {
     purgeOrphanedLocalStorageSurvivals(SURVIVAL_ITEM_PREFIX, null);
   }
+  await idbDeleteSurvival(id);
 }
 
 export async function hydrateSurvivalsDatabase(onAfterSync = null) {
@@ -617,8 +617,8 @@ export function renderSurvivalsModal() {
 
       const delBtn = document.createElement('button');
       delBtn.className = 'hud-btn danger'; delBtn.textContent = 'X';
-      delBtn.onclick = () => {
-        deleteSingleSurvivalRecord(meta.id);
+      delBtn.onclick = async () => {
+        await deleteSingleSurvivalRecord(meta.id);
         renderSurvivalsModal();
       };
       actions.appendChild(delBtn);

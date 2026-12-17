@@ -719,3 +719,195 @@ export function runDeepFullGameAudit() {
 
   return lines.join('\n');
 }
+
+
+// ==================== BASE DE CONNAISSANCES & ANALYSE INTERACTIVE CEPA ====================
+const CEPA_KNOWLEDGE_BASE = [
+  {
+    id: 'chunks_generation',
+    title: 'Generation des chunks & biomes',
+    keywords: ['chunk', 'chunks', 'biome', 'biomes', 'plage', 'sable', 'foret', 'eau', 'generation', 'rayon', 'distance'],
+    summary: 'Les chunks se generent autour du joueur avec un rayon rapproche (radiusChunks = 1) et un bruit de elevation + warp. Le sable (tuile 1) n apparait qu a proximite reelle de l eau pour eviter les plages isolees en foret.'
+  },
+  {
+    id: 'storage_idb',
+    title: 'Stockage IndexedDB vs localStorage',
+    keywords: ['stockage', 'storage', 'indexeddb', 'localstorage', '5 mo', '5000', 'quota', 'save', 'saves', 'sauvegarde', 'supprimer'],
+    summary: 'Les mondes complets sont stockes dans IndexedDB (CinderSurvivalsDB) avec cache memoire et nettoyage des cles orphelines cinder_survival_* dans localStorage. L index leger reste dans localStorage.'
+  },
+  {
+    id: 'ui_style',
+    title: 'Charte graphique & menus sombres/braise',
+    keywords: ['menu', 'ui', 'interface', 'style', 'css', 'da', 'claude', 'braise', 'pause', 'inventaire', 'succes'],
+    summary: 'Le menu principal et les fenetres/modales utilisent la charte sombre/braise (polices Chakra Petch & Nunito, bordures fines dorees, coins coupes, sans emojis dans l UI du jeu).'
+  },
+  {
+    id: 'realtime_cepa',
+    title: 'Liaison temps reel Jeu <-> CEPA',
+    keywords: ['temps reel', 'live', 'broadcast', 'console', 'erreur', 'capteur', 'sync', 'etat', 'jeu'],
+    summary: 'Le jeu diffuse son etat vivant (mode, survie, jour/heure, position, vitaux, objet tenu, entites, erreurs console) via BroadcastChannel et localStorage vers CEPA.'
+  },
+  {
+    id: 'v013_prep',
+    title: 'Preparation grosses mises a jour (v0.13)',
+    keywords: ['v0.13', '0.13', 'mise a jour', 'contenu', 'bug', 'bugs', 'prepa', 'audit'],
+    summary: 'Avant de publier une grosse mise a jour (comme la v0.13), lancez l Analyse Complete et l Analyse Profonde dans CEPA pour verifier les spawns, collisions, biomes, sauvegardes et erreurs console d un seul coup.'
+  }
+];
+
+export function computeWorldMetricsForChart() {
+  const w = state.world;
+  const tileCounts = { eau: 0, sable: 0, herbe: 0, foret: 0, bouleau: 0 };
+  let chunksLoaded = 0;
+
+  if (w && w.chunks) {
+    const keys = Object.keys(w.chunks);
+    chunksLoaded = keys.length;
+    for (const k of keys) {
+      const ch = w.chunks[k];
+      if (!ch || !ch.tiles) continue;
+      for (const row of ch.tiles) {
+        for (const t of row) {
+          if (t === 0) tileCounts.eau++;
+          else if (t === 1) tileCounts.sable++;
+          else if (t === 3) tileCounts.foret++;
+          else if (t === 4) tileCounts.bouleau++;
+          else tileCounts.herbe++;
+        }
+      }
+    }
+  }
+
+  const snap = captureLiveGameSnapshot();
+  const entities = {
+    objets: w?.objects?.length || 0,
+    animaux: w?.animals?.length || 0,
+    mobs: w?.mobs?.length || 0,
+    itemsSol: w?.droppedItems?.length || 0
+  };
+
+  return {
+    chunksLoaded,
+    tileCounts,
+    entities,
+    snap,
+    bugsCount: cepaDetectedBugs.length,
+    consoleErrorsCount: Array.isArray(state.consoleErrors) ? state.consoleErrors.length : 0
+  };
+}
+
+export function drawCepaChartsCanvas(canvasEl, fpsHistory = []) {
+  if (!canvasEl) return;
+  const ctx = canvasEl.getContext('2d');
+  if (!ctx) return;
+  const W = canvasEl.width;
+  const H = canvasEl.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#120d0a';
+  ctx.fillRect(0, 0, W, H);
+
+  const metrics = computeWorldMetricsForChart();
+  const halfW = Math.floor(W / 2) - 12;
+
+  // Graphique gauche : Repartition des tuiles (chunks charges)
+  ctx.strokeStyle = 'rgba(255, 196, 130, 0.22)';
+  ctx.strokeRect(8, 8, halfW, H - 16);
+  ctx.fillStyle = '#ffd27a';
+  ctx.font = 'bold 11px Chakra Petch, sans-serif';
+  ctx.fillText(`TUILE MONDE (${metrics.chunksLoaded} CHUNKS)`, 16, 24);
+
+  const bars = [
+    { label: 'Eau', val: metrics.tileCounts.eau, col: '#3b82f6' },
+    { label: 'Sable', val: metrics.tileCounts.sable, col: '#eab308' },
+    { label: 'Herbe', val: metrics.tileCounts.herbe, col: '#22c55e' },
+    { label: 'Foret', val: metrics.tileCounts.foret, col: '#15803d' },
+    { label: 'Bouleau', val: metrics.tileCounts.bouleau, col: '#a3e635' }
+  ];
+  const maxVal = Math.max(1, ...bars.map(b => b.val));
+  const barAreaH = H - 54;
+  const barW = Math.max(18, Math.floor((halfW - 36) / bars.length) - 8);
+
+  bars.forEach((b, idx) => {
+    const bh = Math.max(2, Math.round((b.val / maxVal) * barAreaH));
+    const bx = 18 + idx * (barW + 8);
+    const by = H - 18 - bh;
+    ctx.fillStyle = b.col;
+    ctx.fillRect(bx, by, barW, bh);
+    ctx.fillStyle = '#d8cbb8';
+    ctx.font = '10px Nunito, sans-serif';
+    ctx.fillText(b.label, bx, H - 6);
+  });
+
+  // Graphique droit : Courbe FPS & Entites actives
+  const rx = halfW + 18;
+  ctx.strokeStyle = 'rgba(255, 196, 130, 0.22)';
+  ctx.strokeRect(rx, 8, halfW, H - 16);
+  ctx.fillStyle = '#ffd27a';
+  ctx.font = 'bold 11px Chakra Petch, sans-serif';
+  const lastFps = fpsHistory.length ? fpsHistory[fpsHistory.length - 1] : 60;
+  ctx.fillText(`FPS LIVE (${lastFps}) • MOBS:${metrics.entities.mobs} ANIM:${metrics.entities.animaux}`, rx + 8, 24);
+
+  const series = fpsHistory.length > 1 ? fpsHistory : [58, 60, 59, 60, 60];
+  ctx.strokeStyle = '#ff9a3c';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  series.forEach((fpsVal, i) => {
+    const px = rx + 10 + (i / Math.max(1, series.length - 1)) * (halfW - 20);
+    const clamped = Math.max(0, Math.min(120, fpsVal));
+    const py = H - 18 - (clamped / 120) * (H - 52);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  });
+  ctx.stroke();
+}
+
+export function askCepaAssistant(promptText) {
+  const raw = String(promptText || '').trim();
+  const q = raw.toLowerCase();
+  const deepAudit = runDeepFullGameAudit();
+  const metrics = computeWorldMetricsForChart();
+  const st = analyzeBrowserStorageUsage();
+
+  const matchedTopics = CEPA_KNOWLEDGE_BASE.filter(k =>
+    k.keywords.some(kw => q.includes(kw))
+  );
+
+  const focusLines = [];
+  if (!q || q.includes('audit') || q.includes('bug') || q.includes('analyse') || q.includes('v0.13') || q.includes('0.13')) {
+    focusLines.push('Diagnostic en direct : ' + deepAudit.split('\n').slice(1, 5).join(' | '));
+  }
+  if (q.includes('stockage') || q.includes('save') || q.includes('sauvegarde') || q.includes('indexeddb') || q.includes('localstorage')) {
+    focusLines.push(`Stockage actuel : IndexedDB ${st.idbKb} Ko (${st.idbRecords} monde(s)) • localStorage ${st.lsKb} Ko • ${st.survivalsCount} survie(s) dans l index.`);
+  }
+  if (q.includes('etat') || q.includes('jeu') || q.includes('joueur') || q.includes('position') || q.includes('temps reel')) {
+    focusLines.push(`Etat partie : Mode=${metrics.snap.mode} | Survie=${metrics.snap.survivalName} | Jour=${metrics.snap.dayCount} (${metrics.snap.timePhase}) | Pos=${metrics.snap.playerPos} | ${metrics.snap.vitals} | ${metrics.snap.entitiesCount}`);
+  }
+
+  for (const topic of matchedTopics) {
+    focusLines.push(`[${topic.title}] ${topic.summary}`);
+  }
+
+  if (focusLines.length === 0) {
+    focusLines.push(`Etat actuel (${metrics.snap.mode}) : ${metrics.snap.entitiesCount}, ${metrics.chunksLoaded} chunk(s), ${metrics.consoleErrorsCount} erreur(s) console. Posez une question sur les chunks, biomes, sauvegardes/IndexedDB, l etat de la partie ou la preparation v0.13.`);
+  }
+
+  const report = [
+    `=== COMPTE-RENDU ANALYTIQUE CEPA (CINDER v${GAME_VERSION}) ===`,
+    `Requete : ${raw || 'Analyse globale'}`,
+    `Horodatage : ${new Date().toLocaleString('fr-FR')}`,
+    '',
+    '--- SYNTHESE & REPONSE ---',
+    ...focusLines.map((l, i) => `${i + 1}. ${l}`),
+    '',
+    '--- AUDIT TECHNIQUE COMPLET ---',
+    deepAudit
+  ].join('\n');
+
+  lastCepaReportText = report;
+  persistCepaState();
+  return {
+    summaryText: focusLines.join('\n'),
+    reportText: report,
+    metrics
+  };
+}
