@@ -2,6 +2,7 @@ import { GAME_VERSION, TILE_SIZE, CHUNK_SIZE, ITEMS, RECIPES, CODEX_ENTITIES, CO
 import { dom, state, mouse } from './state.js';
 import { makeObject, generateChunk, isBlocked, getTileAt } from './world.js';
 import { runIsolatedSaveQuotaTest, migrateLegacyCabinChestsOnce, readSurvivalsIndex, readSingleSurvivalRecord } from './saves.js';
+import { getIndexedDbStats, queryBrowserStorageEstimate } from './db.js';
 import { normalizeItemDurability, countItem } from './inventory.js';
 import { generateTreasureChestItems, openTreasureMapModal, closeTreasureMapModal } from './treasure.js';
 import { tryShovelDig, tryShovelRefill } from './holes.js';
@@ -10,6 +11,14 @@ import { getBestiaryEntriesForTab } from './codex.js';
 import { renderGame } from './render.js';
 
 const CEPA_SYNC_KEY = 'cinder_cepa_state_v1';
+const CEPA_CHANNEL_NAME = 'cinder_cepa_realtime_v1';
+let cepaChannel = null;
+try {
+  if (typeof BroadcastChannel !== 'undefined') {
+    cepaChannel = new BroadcastChannel(CEPA_CHANNEL_NAME);
+  }
+} catch {}
+
 let cepaResults = [];
 let cepaDetectedBugs = [];
 let lastCepaReportText = '';
@@ -22,17 +31,26 @@ export function getCepaReportText() {
   return lastCepaReportText;
 }
 
-function persistCepaState() {
+export function broadcastLiveGameTick(force = false) {
   try {
-    localStorage.setItem(CEPA_SYNC_KEY, JSON.stringify({
+    const payload = {
       version: GAME_VERSION,
       updatedAt: Date.now(),
+      forced: Boolean(force),
       results: cepaResults,
       bugs: cepaDetectedBugs,
       reportText: lastCepaReportText,
       liveSnapshot: captureLiveGameSnapshot()
-    }));
+    };
+    localStorage.setItem(CEPA_SYNC_KEY, JSON.stringify(payload));
+    if (cepaChannel) {
+      cepaChannel.postMessage(payload);
+    }
   } catch {}
+}
+
+function persistCepaState() {
+  broadcastLiveGameTick(true);
 }
 
 export function captureLiveGameSnapshot() {
@@ -57,26 +75,53 @@ export function captureLiveGameSnapshot() {
 
 export function analyzeBrowserStorageUsage() {
   const entries = [];
-  let totalBytes = 0;
+  let lsBytes = 0;
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
       if (!k || !k.startsWith('cinder_')) continue;
       const v = localStorage.getItem(k) || '';
       const bytes = new Blob([k + v]).size;
-      totalBytes += bytes;
-      entries.push({ key: k, bytes, kb: Number((bytes / 1024).toFixed(1)) });
+      lsBytes += bytes;
+      entries.push({ key: `localStorage:${k}`, bytes, kb: Number((bytes / 1024).toFixed(1)) });
     }
   } catch {}
+  const idbStats = getIndexedDbStats();
+  if (idbStats.cachedBytes > 0) {
+    entries.unshift({
+      key: `IndexedDB:CinderSurvivalsDB (${idbStats.recordsCount} monde(s))`,
+      bytes: idbStats.cachedBytes,
+      kb: idbStats.cachedKb
+    });
+  }
   entries.sort((a, b) => b.bytes - a.bytes);
   const idx = readSurvivalsIndex();
+  const totalBytes = lsBytes + idbStats.cachedBytes;
   return {
     totalBytes,
+    lsBytes,
+    idbBytes: idbStats.cachedBytes,
+    idbReady: idbStats.ready,
+    idbRecords: idbStats.recordsCount,
     totalKb: Number((totalBytes / 1024).toFixed(1)),
-    estimatedQuotaMb: 5,
-    usagePct: Math.min(100, Number(((totalBytes / (5 * 1024 * 1024)) * 100).toFixed(2))),
+    lsKb: Number((lsBytes / 1024).toFixed(1)),
+    idbKb: idbStats.cachedKb,
+    estimatedQuotaMb: 50,
+    usagePct: Math.min(100, Number(((totalBytes / (50 * 1024 * 1024)) * 100).toFixed(2))),
     survivalsCount: idx?.items?.length || 0,
     entries
+  };
+}
+
+export async function getExtendedStorageReport() {
+  const base = analyzeBrowserStorageUsage();
+  const est = await queryBrowserStorageEstimate();
+  const quotaBytes = est.quotaBytes || (50 * 1024 * 1024);
+  return {
+    ...base,
+    browserQuotaMb: est.quotaMb,
+    browserUsageKb: est.usageKb,
+    usagePct: Math.min(100, Number(((base.totalBytes / Math.max(1, quotaBytes)) * 100).toFixed(2)))
   };
 }
 
@@ -151,22 +196,44 @@ export function renderCepaDiagnosticsInto(containerEl, summaryEl = null) {
   }
 }
 
+export function applySyncedCepaPayload(parsed, containerEl, badgeEl = null, reportAreaEl = null) {
+  if (!parsed) return false;
+  if (Array.isArray(parsed.results) && parsed.results.length > 0) {
+    cepaResults = parsed.results;
+    cepaDetectedBugs = parsed.bugs || [];
+    lastCepaReportText = parsed.reportText || generateCepaAiReportText();
+    if (containerEl) renderCepaDiagnosticsInto(containerEl, document.getElementById('setting-cepa-summary'));
+    if (reportAreaEl) reportAreaEl.value = lastCepaReportText;
+  }
+  if (badgeEl) {
+    const dt = new Date(parsed.updatedAt || Date.now()).toLocaleTimeString('fr-FR');
+    const liveTag = parsed.liveSnapshot?.mode === 'playing'
+      ? `EN JEU (${parsed.liveSnapshot.survivalName})`
+      : 'MENU';
+    badgeEl.textContent = `TEMPS REEL • ${liveTag} • v${parsed.version || GAME_VERSION} (${dt})`;
+  }
+  return parsed;
+}
+
+export function subscribeToCepaRealtime(onPayload) {
+  window.addEventListener('storage', e => {
+    if (e.key === CEPA_SYNC_KEY && e.newValue) {
+      try { onPayload(JSON.parse(e.newValue)); } catch {}
+    }
+  });
+  if (cepaChannel) {
+    cepaChannel.onmessage = e => {
+      if (e && e.data) onPayload(e.data);
+    };
+  }
+}
+
 export function syncCepaFromStorage(containerEl, badgeEl = null, reportAreaEl = null) {
   try {
     const raw = localStorage.getItem(CEPA_SYNC_KEY);
     if (!raw) return false;
     const parsed = JSON.parse(raw);
-    if (!parsed || !Array.isArray(parsed.results)) return false;
-    cepaResults = parsed.results;
-    cepaDetectedBugs = parsed.bugs || [];
-    lastCepaReportText = parsed.reportText || generateCepaAiReportText();
-    renderCepaDiagnosticsInto(containerEl);
-    if (reportAreaEl) reportAreaEl.value = lastCepaReportText;
-    if (badgeEl) {
-      const dt = new Date(parsed.updatedAt || Date.now()).toLocaleTimeString('fr-FR');
-      badgeEl.textContent = `Synchronise en direct avec CINDER v${parsed.version || GAME_VERSION} (${dt})`;
-    }
-    return parsed;
+    return applySyncedCepaPayload(parsed, containerEl, badgeEl, reportAreaEl);
   } catch {
     return false;
   }

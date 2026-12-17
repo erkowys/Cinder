@@ -1,6 +1,20 @@
 // ==================== HISTORIQUE DES MISES A JOUR (EXTERNALISE DE index.html) ====================
 export const CHANGELOG = [
   {
+    versionHtml: 'v0.12.16.3 &mdash; Stockage IndexedDB pour les Mondes &amp; Liaison CEPA',
+    itemsHtml: [
+      "Nouveau module db.js (IndexedDB CinderSurvivalsDB) : les mondes sauvegardes sont stockes dans la base IndexedDB du navigateur (grande capacite disque, bien superieure a la limite de ~5 Mo du localStorage) avec migration automatique des anciennes sauvegardes et repli localStorage.",
+      "Liaison avec CEPA (cepa.js &amp; cepa.html) : affichage en direct de l espace utilise dans IndexedDB, dans localStorage et du quota estime du navigateur via navigator.storage.estimate()."
+    ]
+  },
+  {
+    versionHtml: 'v0.12.16.2 &mdash; Menu Claude Figé &amp; Léger + CEPA Temps Réel',
+    itemsHtml: [
+      "Menu principal allege : tout le decor (ciel, lune, montagnes, sapins, etoiles, sol, pierres, buches et lucioles) est fige en cache ; seules la flamme du feu de camp et ses particules montantes restent animees, et le rendu du monde en fond est mis en pause sur le menu pour eviter la latence.",
+      "Synchronisation temps reel Jeu <-> CEPA : le jeu diffuse en continu son etat (mode, survie, position, vitaux, objet tenu, erreurs console) via BroadcastChannel et localStorage vers cepa.html et l onglet CEPA."
+    ]
+  },
+  {
     versionHtml: 'v0.12.16.1 &mdash; Hotfix Menu Claude &amp; Modales',
     itemsHtml: [
       "Scene du feu de camp de Claude retablie : fond de #main-menu rendu transparent et empilement z-index corrige pour afficher montagnes, lune, sapins, feu, braises et lucioles.",

@@ -12,6 +12,10 @@ import { showGameToast } from './toasts.js';
 import { saveGlobalAchievements, saveBestiarySettings } from './codex.js';
 import { KEYBIND_ACTIONS, getPresetKeybinds, saveKeybinds } from './keybinds.js';
 import { ensureDurabilityOnSlots, ensurePlayerArmor } from './inventory.js';
+import {
+  getCachedSurvivalRecord, setCachedSurvivalRecord, removeCachedSurvivalRecord,
+  idbPutSurvival, idbDeleteSurvival, initAndHydrateSurvivalsFromIdb
+} from './db.js';
 
 let quotaToastCooldownAt = 0;
 
@@ -86,20 +90,37 @@ function writeIndex(indexObj, showUi = true) {
 }
 
 export function readSingleSurvivalRecord(id) {
+  if (!id) return null;
+  const cached = getCachedSurvivalRecord(id);
+  if (cached && cached.world && cached.player) return cached;
   try {
     const raw = localStorage.getItem(survivalStorageKey(id));
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    return (parsed && parsed.world && parsed.player) ? parsed : null;
+    if (parsed && parsed.world && parsed.player) {
+      setCachedSurvivalRecord(parsed);
+      return parsed;
+    }
+    return null;
   } catch {
     return null;
   }
 }
 
 export function writeSingleSurvivalRecord(rec, showUi = true) {
-  const res = writeStorageSafe(survivalStorageKey(rec.id), JSON.stringify(rec), showUi);
-  if (!res.ok) return res;
+  if (!rec || !rec.id) return { ok: false, reason: 'InvalidRecord' };
+  setCachedSurvivalRecord(rec);
 
+  // Sauvegarde asynchrone dans IndexedDB (grande capacite disque)
+  idbPutSurvival(rec).then(idbRes => {
+    if (idbRes && !idbRes.ok && idbRes.isQuota) {
+      notifyStorageQuotaError('QuotaExceededError', showUi);
+    } else if (idbRes && idbRes.ok && state.storageQuotaError) {
+      clearStorageQuotaError();
+    }
+  });
+
+  // Mettre a jour l'index leger (metadonnees uniquement)
   const idxObj = readIndexRaw() || { basePlateVersion: GAME_VERSION, items: [] };
   const meta = buildMetaFromRecord(rec);
   const pos = idxObj.items.findIndex(m => m.id === rec.id);
@@ -111,12 +132,20 @@ export function writeSingleSurvivalRecord(rec, showUi = true) {
 }
 
 export function deleteSingleSurvivalRecord(id) {
+  removeCachedSurvivalRecord(id);
+  idbDeleteSurvival(id);
   try { localStorage.removeItem(survivalStorageKey(id)); } catch {}
   const idxObj = readIndexRaw();
   if (idxObj) {
     idxObj.items = idxObj.items.filter(m => m.id !== id);
     writeIndex(idxObj, false);
   }
+}
+
+export async function hydrateSurvivalsDatabase(onAfterSync = null) {
+  return initAndHydrateSurvivalsFromIdb(SURVIVAL_ITEM_PREFIX, () => {
+    if (typeof onAfterSync === 'function') onAfterSync();
+  });
 }
 
 function migrateLegacyStorageIfNeeded() {

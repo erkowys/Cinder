@@ -23,7 +23,7 @@ import {
   renderControlsModal, openControlsModal, closeControlsModal
 } from './keybinds.js';
 import {
-  readSurvivalsIndex, readSingleSurvivalRecord, launchSurvivalRecord, saveCurrentSurvival, renderSurvivalsModal, createAndLaunchNewSurvival,
+  readSurvivalsIndex, readSingleSurvivalRecord, launchSurvivalRecord, saveCurrentSurvival, renderSurvivalsModal, createAndLaunchNewSurvival, hydrateSurvivalsDatabase,
   handleImportFile, updatePauseExportStatus, exportCurrentSurvivalFromGame, exportFullBackup,
   initMenuPreviewWorld, returnToMenu, resetCurrentSurvival, respawnInWorld
 } from './saves.js';
@@ -42,7 +42,7 @@ import {
 import { findNearestOpenHole } from './holes.js';
 import { closeTreasureMapModal, closeWorldMapModal } from './treasure.js';
 import { renderChangelog } from './changelog.js';
-import { runCepaDiagnostics, renderCepaDiagnosticsInto, getCepaReportText } from './cepa.js';
+import { runCepaDiagnostics, renderCepaDiagnosticsInto, getCepaReportText, broadcastLiveGameTick } from './cepa.js';
 import { initClaudeMenuScene } from './menu_scene.js';
 import { pollGamepad, bindInputEvents } from './input.js';
 
@@ -121,7 +121,11 @@ callbacks.refreshInventoryUI = refreshInventoryUI;
 callbacks.updateDynamicKeyLabels = updateDynamicKeyLabels;
 callbacks.updateSettingsUI = updateSettingsUI;
 callbacks.togglePause = togglePause;
-callbacks.onConsoleErrorCaptured = () => { if (dom.settingsTestsList) renderCepaDiagnosticsInto(dom.settingsTestsList, document.getElementById('setting-cepa-summary')); };
+callbacks.onConsoleErrorCaptured = () => {
+  if (dom.settingsTestsList) renderCepaDiagnosticsInto(dom.settingsTestsList, document.getElementById('setting-cepa-summary'));
+  broadcastLiveGameTick(true);
+};
+let lastCepaBroadcastAt = 0;
 
 function update(dt, now) {
   if (state.mode === 'menu') {
@@ -1319,6 +1323,10 @@ function updateContinueButton() {
   }
 }
 updateContinueButton();
+hydrateSurvivalsDatabase(() => {
+  updateContinueButton();
+  broadcastLiveGameTick(true);
+});
 const newSurvMenuBtn = document.getElementById('btn-new-survival-menu');
 if (newSurvMenuBtn) {
   newSurvMenuBtn.onclick = () => {
@@ -1363,6 +1371,14 @@ function loop(now) {
   }
   pollGamepad(dt);
   update(dt, now);
+  if (now - lastCepaBroadcastAt >= 350) {
+    lastCepaBroadcastAt = now;
+    broadcastLiveGameTick(false);
+  }
+  if (state.mode === 'menu') {
+    requestAnimationFrame(loop);
+    return;
+  }
   if (state.worldMapOpen && state.mode === 'playing') {
     renderWorldMap(dom.worldmapCanvas, state.world, state.player, state.worldMapState);
     if (dom.worldmapCoords) {
