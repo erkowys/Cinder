@@ -605,3 +605,108 @@ export async function runCepaDiagnostics(targetContainer = null, badgeEl = null,
   if (onProgress) onProgress(cepaResults, cepaDetectedBugs);
   return { results: cepaResults, bugs: cepaDetectedBugs, reportText: lastCepaReportText };
 }
+
+
+// ==================== ANALYSE COMPLETE PROFONDE (CEPA v0.12.16.5) ====================
+export function runDeepFullGameAudit() {
+  const findings = [];
+  const w = state.world;
+  const p = state.player;
+  let chunksScanned = 0;
+  let isolatedSandTiles = 0;
+  let animalsBlocked = 0;
+  let mobsBlocked = 0;
+
+  // 1. Audit de generation des chunks charges (sable isole / animaux & mobs coinces)
+  if (w && w.chunks) {
+    const keys = Object.keys(w.chunks);
+    chunksScanned = keys.length;
+    for (const k of keys) {
+      const ch = w.chunks[k];
+      if (!ch || !ch.tiles) continue;
+      const [cx, cy] = k.split(',').map(Number);
+      for (let ly = 0; ly < ch.tiles.length; ly++) {
+        for (let lx = 0; lx < ch.tiles[ly].length; lx++) {
+          if (ch.tiles[ly][lx] !== 1) continue;
+          const gx = cx * CHUNK_SIZE + lx;
+          const gy = cy * CHUNK_SIZE + ly;
+          let touchesWater = false;
+          for (let dy = -2; dy <= 2 && !touchesWater; dy++) {
+            for (let dx = -2; dx <= 2; dx++) {
+              if (getTileAt(w, (gx + dx) * TILE_SIZE + 24, (gy + dy) * TILE_SIZE + 24) === 0) {
+                touchesWater = true;
+                break;
+              }
+            }
+          }
+          if (!touchesWater) isolatedSandTiles++;
+        }
+      }
+    }
+    if (isolatedSandTiles > 0) {
+      findings.push(`[GENERATION] ${isolatedSandTiles} tuile(s) de sable isolee(s) loin de l eau detectee(s) sur ${chunksScanned} chunk(s) charges.`);
+    }
+
+    for (const a of (w.animals || [])) {
+      if (getTileAt(w, a.x, a.y) === 0 || isBlocked(w, a.x, a.y, (a.radius || 16) - 2, true)) {
+        animalsBlocked++;
+      }
+    }
+    if (animalsBlocked > 0) {
+      findings.push(`[SPAWN] ${animalsBlocked} animal(aux) coince(s) dans un obstacle ou dans l eau.`);
+    }
+
+    for (const m of (w.mobs || [])) {
+      if (getTileAt(w, m.x, m.y) === 0 || isBlocked(w, m.x, m.y, (m.radius || 16) - 2, true)) {
+        mobsBlocked++;
+      }
+    }
+    if (mobsBlocked > 0) {
+      findings.push(`[SPAWN] ${mobsBlocked} monstre(s) coince(s) dans un obstacle ou dans l eau.`);
+    }
+  } else {
+    findings.push('[INFO] Aucun monde actif charge : lancez une survie puis relancez l analyse profonde pour inspecter les spawns et biomes en direct.');
+  }
+
+  // 2. Audit des erreurs console & runtime capturees
+  const errCount = Array.isArray(state.consoleErrors) ? state.consoleErrors.length : 0;
+  if (errCount > 0) {
+    state.consoleErrors.slice(0, 8).forEach(e => {
+      findings.push(`[CONSOLE] (${e.source || 'runtime'}) ${e.msg}`);
+    });
+  }
+
+  // 3. Audit de coherence des donnees (items, recettes, codex)
+  let badRecipes = 0;
+  for (const r of RECIPES) {
+    if (!ITEMS[r.output]) {
+      badRecipes++;
+      findings.push(`[DATA] Recette pointe vers un item manquant : ${r.output}`);
+    }
+    for (const mat of Object.keys(r.cost || {})) {
+      if (!ITEMS[mat]) {
+        badRecipes++;
+        findings.push(`[DATA] Ingredient inconnu '${mat}' dans la recette ${r.output}`);
+      }
+    }
+  }
+
+  // 4. Construction du rapport pret a copier-coller
+  const nowStr = new Date().toLocaleString('fr-FR');
+  const lines = [
+    `=== ANALYSE COMPLETE DU JEU — CEPA DEEP AUDIT (CINDER v${GAME_VERSION}) ===`,
+    `Date : ${nowStr}`,
+    `Chunks charges : ${chunksScanned} | Joueur : ${p ? `X ${Math.floor(p.x / TILE_SIZE)}, Y ${Math.floor(p.y / TILE_SIZE)}` : 'Menu'}`,
+    `Bilan : ${isolatedSandTiles} sable isole • ${animalsBlocked} animaux coinces • ${mobsBlocked} mobs coinces • ${errCount} erreur(s) console • ${badRecipes} recette(s) invalide(s)`,
+    ''
+  ];
+
+  if (findings.length === 0) {
+    lines.push('RESULTAT : Aucun bug de generation, de spawn, de console ou de donnees detecte.');
+  } else {
+    lines.push('--- CONSTATS & BUGS DETECTES ---');
+    findings.forEach((f, i) => lines.push(`${i + 1}. ${f}`));
+  }
+
+  return lines.join('\n');
+}

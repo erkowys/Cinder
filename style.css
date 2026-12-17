@@ -3509,3 +3509,81 @@ html, body, #gameCanvas {
   border-radius: 2px !important;
   font-family: 'Chakra Petch', 'Trebuchet MS', system-ui, sans-serif !important;
 }
+
+
+/* ==================== v0.12.16.5 : HARMONISATION COMPLETE DE TOUS LES MENUS (DA CLAUDE) ==================== */
+#pause-modal .modal-box,
+#gameover-modal .modal-box,
+#controls-modal .modal-box,
+#inventory-window,
+#furnace-window,
+#smelter-window,
+#purifier-window,
+#chest-window,
+#corpse-window,
+#bestiary-window,
+#treasure-map-window {
+  background: rgba(24, 17, 12, 0.96) !important;
+  border: 1px solid rgba(255, 170, 90, 0.36) !important;
+  border-radius: 2px !important;
+  clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 0 100%);
+  box-shadow: 0 22px 58px rgba(0, 0, 0, 0.86) !important;
+  font-family: 'Nunito', system-ui, sans-serif;
+}
+
+#pause-modal .panel-header,
+#gameover-modal .panel-header,
+#controls-modal .panel-header,
+#inventory-window .panel-header,
+#furnace-window .panel-header,
+#smelter-window .panel-header,
+#purifier-window .panel-header,
+#chest-window .panel-header,
+#corpse-window .panel-header,
+#bestiary-window .panel-header,
+#treasure-map-window .panel-header {
+  border-bottom: 1px solid rgba(255, 196, 130, 0.2) !important;
+  font-family: 'Chakra Petch', 'Trebuchet MS', system-ui, sans-serif !important;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffd27a;
+}
+
+#pause-modal .menu-btn,
+#gameover-modal .menu-btn {
+  font-family: 'Chakra Petch', 'Trebuchet MS', system-ui, sans-serif !important;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  border-radius: 2px !important;
+  border: 1px solid rgba(255, 196, 130, 0.24) !important;
+  border-left: 4px solid rgba(255, 154, 60, 0.35) !important;
+  background: rgba(20, 14, 10, 0.78) !important;
+  color: #f4e8d6 !important;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+}
+
+#pause-modal .menu-btn.primary,
+#gameover-modal .menu-btn.primary {
+  background: linear-gradient(100deg, #ffb04a, #e2701d) !important;
+  color: #2a1305 !important;
+  border-left-color: #ffe3a0 !important;
+}
+
+#pause-modal .menu-btn:hover,
+#gameover-modal .menu-btn:hover {
+  transform: translateX(4px);
+  border-left-color: #ff9a3c !important;
+}
+
+#inventory-window .hud-btn,
+#bestiary-window .hud-btn,
+#controls-modal .hud-btn,
+#furnace-window .hud-btn,
+#smelter-window .hud-btn,
+#purifier-window .hud-btn,
+#chest-window .hud-btn,
+#corpse-window .hud-btn {
+  font-family: 'Chakra Petch', 'Trebuchet MS', system-ui, sans-serif !important;
+  border-radius: 2px !important;
+  letter-spacing: 0.08em;
+}

@@ -342,10 +342,34 @@ export function generateChunk(world, cx, cy) {
       if (distSpawn < 6.0) e = Math.max(e, profile.waterLevel + profile.sandBand + 0.14);
 
       let tile = 2;
-      if (e < profile.waterLevel) tile = 0;
-      else if (e < profile.waterLevel + profile.sandBand) tile = 1;
-      else if (noises.birch(gx * 0.055, gy * 0.055) > 0.62) tile = 4;
-      else if (noises.forest(gx * 0.10, gy * 0.10) > profile.forestThreshold) tile = 3;
+      if (e < profile.waterLevel) {
+        tile = 0;
+      } else if (e < profile.waterLevel + profile.sandBand) {
+        // Logique de plage : du sable uniquement au bord reel de l'eau (jamais au milieu d'une foret)
+        let nearRealWater = false;
+        const nCheck = [
+          [gx - 1, gy], [gx + 1, gy], [gx, gy - 1], [gx, gy + 1],
+          [gx - 1, gy - 1], [gx + 1, gy - 1], [gx - 1, gy + 1], [gx + 1, gy + 1],
+          [gx - 2, gy], [gx + 2, gy], [gx, gy - 2], [gx, gy + 2]
+        ];
+        for (const [nx, ny] of nCheck) {
+          if (noises.elevation(nx, ny) < profile.waterLevel) {
+            nearRealWater = true;
+            break;
+          }
+        }
+        if (nearRealWater) {
+          tile = 1;
+        } else if (noises.birch(gx * 0.055, gy * 0.055) > 0.62) {
+          tile = 4;
+        } else if (noises.forest(gx * 0.10, gy * 0.10) > profile.forestThreshold) {
+          tile = 3;
+        }
+      } else if (noises.birch(gx * 0.055, gy * 0.055) > 0.62) {
+        tile = 4;
+      } else if (noises.forest(gx * 0.10, gy * 0.10) > profile.forestThreshold) {
+        tile = 3;
+      }
       row.push(tile);
 
       const r = seededRand(world.seed, gx, gy, 11);
@@ -484,7 +508,7 @@ export function generateChunk(world, cx, cy) {
   }
 }
 
-export function ensureChunksAround(world, px, py, radiusChunks = 2) {
+export function ensureChunksAround(world, px, py, radiusChunks = 1) {
   const gx = Math.floor(px / TILE_SIZE);
   const gy = Math.floor(py / TILE_SIZE);
   const [ccx, ccy] = getChunkCoords(gx, gy);
@@ -529,7 +553,7 @@ export function createWorld() {
     floatingTexts: []
   };
 
-  ensureChunksAround(world, world.spawnX, world.spawnY, 2);
+  ensureChunksAround(world, world.spawnX, world.spawnY, 1);
 
   // Garantir au moins un couple de moutons a portee raisonnable du depart (laine pour le lit)
   const hasNearSheep = world.animals.some(
@@ -591,7 +615,7 @@ export function createBasePlateWorld() {
     floatingTexts: []
   };
 
-  ensureChunksAround(world, 0, 0, 2);
+  ensureChunksAround(world, 0, 0, 1);
 
   // Grande Villa 100% Pierre multi-salles (17x13 : gx -8..8, gy -6..6)
   // - Centre (-3..3, -6..6) : Grand Salon / Hall central (entree sud)

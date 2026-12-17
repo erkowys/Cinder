@@ -138,7 +138,7 @@ function update(dt, now) {
 
   if (state.isDead || state.paused) return;
 
-  ensureChunksAround(state.world, state.player.x, state.player.y, 2);
+  ensureChunksAround(state.world, state.player.x, state.player.y, 1);
   tickAllFurnaces(dt);
   tickAllSmelters(dt);
 

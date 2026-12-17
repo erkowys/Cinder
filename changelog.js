@@ -1,6 +1,15 @@
 // ==================== HISTORIQUE DES MISES A JOUR (EXTERNALISE DE index.html) ====================
 export const CHANGELOG = [
   {
+    versionHtml: 'v0.12.16.5 &mdash; Dernier rééquilibrage avant v0.13',
+    itemsHtml: [
+      "Chargement des chunks rapproche (rayon passe de 2 a 1 chunk autour du joueur) pour des chargements beaucoup plus rapides et legers.",
+      "Generation logique des plages (world.js) : le sable ne se genere desormais qu au bord reel de l eau (plus aucune parcelle de plage isolee au milieu d une foret).",
+      "Harmonisation complete de tous les menus (Pause, Game Over, Inventaire, Four, Fonderie, Purificateur, Coffre, Cadavre, Bestiaire, Controles, Carte) avec la DA sombre/braise de Claude.",
+      "Nouveau bouton Analyse profonde (Monde/Bugs) dans cepa.html : genere et copie un bilan complet (sable isole, animaux/mobs coinces, erreurs console et coherence des recettes)."
+    ]
+  },
+  {
     versionHtml: 'v0.12.16.4 &mdash; Hotfix Clic Droit &amp; Caméra CEPA',
     itemsHtml: [
       "Correction de screenToWorld() dans state.js : prise en compte de la taille reelle du canvas/ecran et du zoom courant (utile lorsque cepa.html est ouvert ou que la camera est deplacee).",

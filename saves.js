@@ -481,7 +481,7 @@ export function launchSurvivalRecord(rec) {
   for (const c of (state.world.corpses || [])) {
     if (Array.isArray(c.items)) ensureDurabilityOnSlots(c.items);
   }
-  ensureChunksAround(state.world, state.player.x, state.player.y, 2);
+  ensureChunksAround(state.world, state.player.x, state.player.y, 1);
 
   // Degager tout animal deja coince dans un arbre/rocher sur une sauvegarde existante
   for (const a of state.world.animals) {
