@@ -97,6 +97,15 @@ export function checkRecipeUnlocksForItem(id) {
 export function addItem(id, amount) {
   const added = addItemToArray(state.player.slots, id, amount);
   if (added > 0) {
+    if (id === 'wheat_seed') {
+      state.unlockedRecipes.add('workbench:stone_hoe');
+      state.unlockedRecipes.add('workbench:flint_hoe');
+    }
+    if (id === 'wood') {
+      state.unlockedRecipes.add('hand:wood_spear');
+      state.unlockedRecipes.add('workbench:stone_spear');
+      state.unlockedRecipes.add('workbench:flint_spear');
+    }
     discoverCodexEntry(id);
     checkRecipeUnlocksForItem(id);
     if (id === 'wood') unlockAchievement('first_wood');

@@ -157,7 +157,7 @@ export function makeAnimal(animalType, x, y, herdId, gender = null) {
 }
 
 function spawnAnimalGroupInChunk(world, cx, cy, chunkTiles) {
-  if (world.animals.length > 155) return;
+  if (world.animals.length > 175) return;
 
   const baseLx = 4 + Math.floor(seededRand(world.seed, cx, cy, 902) * (CHUNK_SIZE - 8));
   const baseLy = 4 + Math.floor(seededRand(world.seed, cx, cy, 903) * (CHUNK_SIZE - 8));
@@ -176,9 +176,10 @@ function spawnAnimalGroupInChunk(world, cx, cy, chunkTiles) {
     else if (roll < 0.78) groupType = 'sheep';
     else if (roll < 0.88) groupType = 'cow';
   } else {
-    if (roll < 0.40) groupType = 'sheep';
-    else if (roll < 0.62) groupType = 'cow';
-    else if (roll < 0.72) groupType = 'pig';
+    if (roll < 0.32) groupType = 'sheep';
+    else if (roll < 0.50) groupType = 'cow';
+    else if (roll < 0.60) groupType = 'pig';
+    else if (roll < 0.78) groupType = 'chicken';
   }
   if (!groupType) return;
 
@@ -219,6 +220,20 @@ function spawnAnimalGroupInChunk(world, cx, cy, chunkTiles) {
       const [ox, oy] = pigOffsets[i];
       const spot = findSafeAnimalSpot(centerX + ox, centerY + oy, 15);
       if (spot) world.animals.push(makeAnimal('pig', spot.x, spot.y, herdId, i === 0 ? 'male' : 'female'));
+    }
+  } else if (groupType === 'chicken') {
+    const flockSize = 2 + Math.floor(seededRand(world.seed, cx, cy, 905) * 3);
+    const chickenOffsets = [[0, 0], [-22, -10], [22, 12], [0, -24]];
+    for (let i = 0; i < Math.min(flockSize, chickenOffsets.length); i++) {
+      const [ox, oy] = chickenOffsets[i];
+      const spot = findSafeAnimalSpot(centerX + ox, centerY + oy, 12);
+      if (spot) {
+        const ch = makeAnimal('chicken', spot.x, spot.y, herdId, i === 0 ? 'male' : 'female');
+        ch.hp = 22; ch.maxHp = 22; ch.radius = 10;
+        ch.fleeSpeed = Math.round(175 * 1.10);
+        ch.peckTimer = 0.6 + Math.random() * 1.8; ch.pecking = false;
+        world.animals.push(ch);
+      }
     }
   } else {
     const offsets = [[0, 0], [-34, -16], [36, -14], [0, 28]];
@@ -544,6 +559,9 @@ export function createWorld() {
     waypoints: [],
     saplings: [],
     droppedItems: [],
+    tilledPlots: {},
+    mineEntrances: [],
+    thrownSpears: [],
     objects: [],
     animals: [],
     corpses: [],
@@ -1497,4 +1515,90 @@ export function computeFleePathTileByTile(world, startX, startY, avoidX, avoidY,
   }
   path.reverse();
   return path;
+}
+
+export function generateMineInstance(mineType = 'deep', seed = Date.now()) {
+  const kind = ['tight', 'large', 'deep'].includes(mineType) ? mineType : 'deep';
+  const widthTiles = kind === 'tight' ? 22 : (kind === 'large' ? 38 : 34);
+  const heightTiles = kind === 'tight' ? 22 : (kind === 'large' ? 36 : 36);
+  const corridorWidth = kind === 'tight' ? 2 : 3;
+
+  const tiles = [];
+  for (let y = 0; y < heightTiles; y++) {
+    const row = [];
+    for (let x = 0; x < widthTiles; x++) {
+      row.push((x === 0 || y === 0 || x === widthTiles - 1 || y === heightTiles - 1) ? 0 : 1);
+    }
+    tiles.push(row);
+  }
+
+  let cx = 3, cy = Math.floor(heightTiles / 2);
+  const exitPos = { gx: cx, gy: cy };
+  let rng = (seed >>> 0) || 1337;
+  const rand = () => { rng = (rng * 1664525 + 1013904223) >>> 0; return rng / 4294967296; };
+
+  const carveRoom = (rx, ry, rw, rh) => {
+    for (let yy = Math.max(2, ry); yy < Math.min(heightTiles - 2, ry + rh); yy++) {
+      for (let xx = Math.max(2, rx); xx < Math.min(widthTiles - 2, rx + rw); xx++) tiles[yy][xx] = 2;
+    }
+  };
+
+  carveRoom(cx - 1, cy - 1, 4, 4);
+  const steps = kind === 'tight' ? 48 : (kind === 'large' ? 95 : 85);
+  for (let i = 0; i < steps; i++) {
+    const dir = Math.floor(rand() * 4);
+    cx = Math.max(3, Math.min(widthTiles - 4, cx + (dir === 1 ? 1 : (dir === 3 ? -1 : 0))));
+    cy = Math.max(3, Math.min(heightTiles - 4, cy + (dir === 0 ? 1 : (dir === 2 ? -1 : 0))));
+    for (let oy = 0; oy < corridorWidth; oy++) {
+      for (let ox = 0; ox < corridorWidth; ox++) {
+        tiles[Math.min(heightTiles - 2, cy + oy)][Math.min(widthTiles - 2, cx + ox)] = 2;
+      }
+    }
+    if (rand() < 0.14) carveRoom(cx - 2, cy - 2, 5, 5);
+  }
+
+  const bossRoomX = Math.max(4, widthTiles - 9);
+  const bossRoomY = Math.max(4, Math.floor(heightTiles / 2) - 4);
+  carveRoom(bossRoomX, bossRoomY, 7, 7);
+
+  const objects = [], mobs = [];
+  for (let y = 2; y < heightTiles - 2; y++) {
+    for (let x = 2; x < widthTiles - 2; x++) {
+      if (tiles[y][x] !== 2) continue;
+      if (Math.hypot(x - exitPos.gx, y - exitPos.gy) < 3.5) continue;
+      if (x >= bossRoomX && x < bossRoomX + 7 && y >= bossRoomY && y < bossRoomY + 7) continue;
+
+      const roll = rand();
+      if (roll < 0.085) {
+        objects.push({ id: nextObjId++, type: 'iron_ore_rock', gx: x, gy: y, x: x * TILE_SIZE + 24, y: y * TILE_SIZE + 24, hp: 70, maxHp: 70, radius: 18, solid: true });
+      } else if (roll < 0.15) {
+        objects.push({ id: nextObjId++, type: 'coal_rock', gx: x, gy: y, x: x * TILE_SIZE + 24, y: y * TILE_SIZE + 24, hp: 55, maxHp: 55, radius: 17, solid: true });
+      } else if (roll < 0.19 && mobs.length < 10) {
+        const mobKind = rand() < 0.55 ? 'zombie' : 'skeleton';
+        mobs.push({
+          id: nextObjId++, mobType: mobKind, x: x * TILE_SIZE + 24, y: y * TILE_SIZE + 24,
+          hp: mobKind === 'zombie' ? 65 : 55, maxHp: mobKind === 'zombie' ? 65 : 55,
+          radius: 15, speed: mobKind === 'zombie' ? 68 : 76, dmg: mobKind === 'zombie' ? 14 : 16,
+          state: 'patrol', attackCooldown: 0, hurtTimer: 0, stunTimer: 0, burnTimer: 0, burnTickTimer: 0,
+          spawnTimer: 0, spawnDuration: 0.6
+        });
+      }
+    }
+  }
+
+  if (kind === 'deep' || kind === 'large') {
+    mobs.push({
+      id: nextObjId++, mobType: 'eyeman', isEyeman: true, dormant: true,
+      x: (bossRoomX + 3) * TILE_SIZE + 24, y: (bossRoomY + 3) * TILE_SIZE + 24,
+      hp: 165, maxHp: 165, radius: 16, speed: 145, dmg: 22, tpCooldown: 0,
+      state: 'dormant', attackCooldown: 0, hurtTimer: 0, stunTimer: 0, burnTimer: 0, burnTickTimer: 0,
+      spawnTimer: 0, spawnDuration: 0.8
+    });
+  }
+
+  return {
+    id: 'mine_' + seed, kind, widthTiles, heightTiles, tiles, exitPos,
+    spawnX: exitPos.gx * TILE_SIZE + 24, spawnY: exitPos.gy * TILE_SIZE + 24,
+    objects, mobs, droppedItems: []
+  };
 }

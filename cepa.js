@@ -561,7 +561,12 @@ export async function runCepaDiagnostics(targetContainer = null, badgeEl = null,
     }
 
     cepaResults[4].status = 'pass';
-    cepaResults[4].detail = `${Object.keys(ITEMS).length} items, ${RECIPES.length} recettes & gourdes fusionnees (3 sprites) OK`;
+    const requiredV013Items = ['wheat_seed', 'wheat', 'flour', 'bread', 'cake', 'watering_can', 'bucket_empty', 'bucket_water', 'milk_bucket', 'wood_hoe', 'wood_spear', 'chicken_raw', 'feather', 'egg_cooked', 'book_item', 'iron_ore', 'iron_ingot', 'eyeman_eye', 'eye_sword'];
+    const missingV013 = requiredV013Items.filter(id => !ITEMS[id]);
+    if (missingV013.length > 0) {
+      throw { msg: `Items v0.13 manquants: ${missingV013.join(', ')}`, cause: 'data.js incomplet', expected: 'Tous les items v0.13 presents' };
+    }
+    cepaResults[4].detail = `${Object.keys(ITEMS).length} items (dont v0.13 complets), ${RECIPES.length} recettes & gourdes fusionnees OK`;
   } catch (err) {
     recordBug(4, 'data.js / codex.js', 'Incoherence Donnees ou Bestiaire', err.msg || err.message || String(err), err.cause || 'Donnees desynchronisees', err.expected || '100% coherent');
   }

@@ -1,6 +1,15 @@
 // ==================== HISTORIQUE DES MISES A JOUR (EXTERNALISE DE index.html) ====================
 export const CHANGELOG = [
   {
+    versionHtml: 'v0.13.0 &mdash; Agriculture, Lances, Poulets, Mines &amp; Eyeman',
+    itemsHtml: [
+      "Graines de ble (25% en creusant), houes (bois, pierre, silex, fer), parcelles cultivees avec progression d humidite, arrosoir en fer et seau polyvalent (transfert gourde/arrosoir + traite des vaches en 3 clics).",
+      "Farine, pain nutritif (soin eleve, 0 eau), oeuf cuit (+100 faim), livre inscriptible/signable avec plume, et gateau (sans sucre ajoute, note dans le Codex).",
+      "Lances (bois, pierre, silex, fer) : attaque au clic gauche et lancer au clic droit (restent plantees sur la cible jusqu a sa mort puis tombent au sol).",
+      "Poulets en groupes (vitesse +10% en fuite, reaction calme a la plume) ; mines fermees (serrees, grandes, profondes) avec minerai de fer et Eyeman (teleportation anti-mur, libere les Eyemen dans l Overworld a sa mort) + Epee de l Oeil (CD 30s) au Combineur."
+    ]
+  },
+  {
     versionHtml: 'v0.12.16.5 &mdash; Dernier rééquilibrage avant v0.13',
     itemsHtml: [
       "Chargement des chunks rapproche (rayon passe de 2 a 1 chunk autour du joueur) pour des chargements beaucoup plus rapides et legers.",

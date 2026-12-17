@@ -1,4 +1,4 @@
-export const GAME_VERSION = '0.12.16.5';
+export const GAME_VERSION = '0.13.0';
 export const TILE_SIZE = 48;
 export const CHUNK_SIZE = 16;
 
@@ -103,7 +103,52 @@ export const ITEMS = {
   stone_glass_wall: { id: 'stone_glass_wall', name: 'Mur Vitre Pierre', type: 'placeable', layer: 'object', placeType: 'stone_glass_wall', sortGroup: 3, maxStack: 64, hp: 280, color: '#8ab8cf', info: 'Mur en pierre avec fenetre (280 PV). Approchez-vous a l interieur pour voir dehors meme la nuit.' },
   stone_door: { id: 'stone_door', name: 'Porte Pierre', type: 'placeable', layer: 'object', placeType: 'stone_door', sortGroup: 3, maxStack: 16, hp: 285, color: '#636d75', info: 'Porte blindee (285 PV). Ouvrir/fermer avec E.' },
   stone_floor: { id: 'stone_floor', name: 'Sol Pierre', type: 'placeable', layer: 'floor', placeType: 'stone_floor', sortGroup: 3, maxStack: 64, hp: 300, color: '#6b747c', info: 'Dallage renforce (300 PV).' },
-  stone_roof: { id: 'stone_roof', name: 'Toit Pierre', type: 'placeable', layer: 'roof', placeType: 'stone_roof', sortGroup: 3, maxStack: 64, hp: 300, color: '#576068', info: 'Toit renforce (300 PV).' }
+  stone_roof: { id: 'stone_roof', name: 'Toit Pierre', type: 'placeable', layer: 'roof', placeType: 'stone_roof', sortGroup: 3, maxStack: 64, hp: 300, color: '#576068', info: 'Toit renforce (300 PV).' },
+
+  // --- v0.13 Agriculture, Farine, Pain & Gateau ---
+  wheat_seed: { id: 'wheat_seed', name: 'Graine de Ble', type: 'resource', sortGroup: 1, maxStack: 64, color: '#d8b44c', info: 'Se plante sur une parcelle labouree a la houe (25% de chance en creusant).' },
+  wheat: { id: 'wheat', name: 'Ble', type: 'resource', sortGroup: 1, maxStack: 64, color: '#e6be45', info: 'Recolte sur un champ de ble mur (clic droit). Sert a moudre de la farine.' },
+  flour: { id: 'flour', name: 'Farine', type: 'resource', sortGroup: 1, maxStack: 64, color: '#f3ebd8', info: 'Poudre fine moulue a partir de 3 Ble. Sert au pain et au gateau.' },
+  bread: { id: 'bread', name: 'Pain', type: 'food', sortGroup: 2, maxStack: 32, hunger: 32, thirst: 0, heal: 34, color: '#c98236', info: 'Nourriture nutritive (32 faim, +34 PV, 0 eau).' },
+  milk_bucket: { id: 'milk_bucket', name: 'Seau de Lait', type: 'drink', sortGroup: 2, maxStack: 8, thirst: 28, hunger: 10, heal: 8, salty: false, nextItem: 'bucket_empty', color: '#f7f4eb', info: 'Lait frais collecte sur une vache. Sert aussi a preparer un gateau.' },
+  cake: { id: 'cake', name: 'Gateau', type: 'food', sortGroup: 2, maxStack: 16, hunger: 45, thirst: 10, heal: 28, color: '#f2d399', info: 'Gateau moelleux prepare avec farine, lait et oeuf. Voir le Codex pour les details.' },
+
+  // --- v0.13 Arrosoir & Seau ---
+  watering_can: { id: 'watering_can', name: 'Arrosoir en Fer', type: 'tool', toolType: 'watering_can', sortGroup: 2, maxStack: 1, waterCharges: 0, maxWaterCharges: 8, color: '#5c9bd5', info: 'Se remplit pres de l eau (ou via un seau). Clic droit sur un champ pour l arroser.' },
+  bucket_empty: { id: 'bucket_empty', name: 'Seau', type: 'tool', toolType: 'bucket', sortGroup: 2, maxStack: 8, color: '#8d99a6', info: 'Puise de l eau, transfere vers arrosoir/gourde (clic droit) ou trait le lait d une vache (clic droit).' },
+  bucket_water: { id: 'bucket_water', name: 'Seau d Eau', type: 'tool', toolType: 'bucket_water', sortGroup: 2, maxStack: 8, color: '#4ea8de', info: 'Rempli d eau. Clic droit pour transferer vers un arrosoir ou une gourde (menu si plusieurs).' },
+
+  // --- v0.13 Houes (Bois, Pierre, Silex, Fer) ---
+  wood_hoe: { id: 'wood_hoe', name: 'Houe en Bois', type: 'tool', toolType: 'hoe', tier: 1, speedMult: 1.0, sortGroup: 2, maxStack: 1, durability: 75, maxDurability: 75, color: '#b57c46', info: 'Clic droit sur l herbe pour labourer une parcelle et planter du ble.' },
+  stone_hoe: { id: 'stone_hoe', name: 'Houe en Pierre', type: 'tool', toolType: 'hoe', tier: 2, speedMult: 1.35, sortGroup: 2, maxStack: 1, durability: 140, maxDurability: 140, color: '#9aa3ad', info: 'Laboure plus rapidement et resiste mieux que la houe en bois.' },
+  flint_hoe: { id: 'flint_hoe', name: 'Houe en Silex', type: 'tool', toolType: 'hoe', tier: 3, speedMult: 1.85, sortGroup: 2, maxStack: 1, durability: 190, maxDurability: 190, color: '#5f6b7a', info: 'Houe vive et legere en silex taille.' },
+  iron_hoe: { id: 'iron_hoe', name: 'Houe en Fer', type: 'tool', toolType: 'hoe', tier: 4, speedMult: 2.3, sortGroup: 2, maxStack: 1, durability: 320, maxDurability: 320, color: '#c8d2dc', info: 'Houe robuste en fer forge.' },
+
+  // --- v0.13 Lances (Bois, Pierre, Silex, Fer) ---
+  wood_spear: { id: 'wood_spear', name: 'Lance en Bois', type: 'weapon', weaponKind: 'spear', dmg: 18, knockback: 5.5, cooldown: 0.44, range: 64, throwDmg: 26, sortGroup: 2, maxStack: 1, durability: 85, maxDurability: 85, color: '#b87d4b', info: 'Clic gauche : estoc. Clic droit : lancer (reste plantee sur l ennemi jusqu a sa mort).' },
+  stone_spear: { id: 'stone_spear', name: 'Lance en Pierre', type: 'weapon', weaponKind: 'spear', dmg: 27, knockback: 6.5, cooldown: 0.42, range: 68, throwDmg: 39, sortGroup: 2, maxStack: 1, durability: 155, maxDurability: 155, color: '#9aa4af', info: 'Lance en pierre : efficace contre zombies, squelettes et chasse. Clic droit pour lancer.' },
+  flint_spear: { id: 'flint_spear', name: 'Lance en Silex', type: 'weapon', weaponKind: 'spear', dmg: 35, knockback: 7.2, cooldown: 0.36, range: 70, throwDmg: 48, sortGroup: 2, maxStack: 1, durability: 205, maxDurability: 205, color: '#647285', info: 'Lance en silex : frappe rapide et lancer percutant. Clic droit pour lancer.' },
+  iron_spear: { id: 'iron_spear', name: 'Lance en Fer', type: 'weapon', weaponKind: 'spear', dmg: 46, knockback: 8.2, cooldown: 0.38, range: 74, throwDmg: 64, sortGroup: 2, maxStack: 1, durability: 340, maxDurability: 340, color: '#d0dae4', info: 'Lance en fer forge : grande allonge et lancer devastateur. Clic droit pour lancer.' },
+
+  // --- v0.13 Poulet, Plume, Oeuf & Livre ---
+  chicken_raw: { id: 'chicken_raw', name: 'Viande de Poulet Cru', type: 'food', sortGroup: 2, maxStack: 20, hunger: 12, thirst: 0, heal: 2, color: '#e8a598', info: 'A cuire dans un Four pour une nutrition maximale.' },
+  chicken_cooked: { id: 'chicken_cooked', name: 'Poulet Roti', type: 'food', sortGroup: 2, maxStack: 20, hunger: 34, thirst: 4, heal: 18, color: '#c46a2b', info: 'Viande de poulet bien cuite.' },
+  feather: { id: 'feather', name: 'Plume', type: 'resource', sortGroup: 1, maxStack: 64, color: '#f5f2eb', info: 'Plume de poulet. Frapper un poulet avec ne l effraie pas. Sert a ecrire un livre.' },
+  egg_raw: { id: 'egg_raw', name: 'Oeuf', type: 'food', sortGroup: 2, maxStack: 24, hunger: 14, thirst: 12, heal: 5, color: '#f3ead8', info: 'Oeuf frais : restaure un peu de faim et de soif. Peut etre cuit au Four.' },
+  egg_cooked: { id: 'egg_cooked', name: 'Oeuf Cuit', type: 'food', sortGroup: 2, maxStack: 24, hunger: 100, thirst: 0, heal: 20, color: '#fff3cc', info: 'Oeuf cuit au Four : restaure 100 points de faim d un coup.' },
+  book_item: { id: 'book_item', name: 'Livre', type: 'tool', toolType: 'book', sortGroup: 2, maxStack: 8, color: '#8f5934', writtenTitle: '', writtenAuthor: '', writtenPages: [''], signed: false, info: 'Clic droit pour ouvrir, ecrire et signer votre livre.' },
+
+  // --- v0.13 Fer, Outils/Armures en Fer, Eyeman, Eye & Eye Sword ---
+  iron_ore: { id: 'iron_ore', name: 'Minerai de Fer', type: 'resource', sortGroup: 1, maxStack: 64, color: '#8e99a6', info: 'Se fond dans une Fonderie / Four pour obtenir du Lingot de Fer.' },
+  iron_ingot: { id: 'iron_ingot', name: 'Lingot de Fer', type: 'resource', sortGroup: 1, maxStack: 64, color: '#c9d3de', info: 'Metal forge polyvalent pour outils, armes, armure, arrosoir et seau.' },
+  iron_axe: { id: 'iron_axe', name: 'Hache en Fer', type: 'tool', toolType: 'axe', tier: 4, speedMult: 2.35, sortGroup: 2, maxStack: 1, durability: 340, maxDurability: 340, color: '#c9d3de', info: 'Abat rapidement tous les arbres et grands arbres.' },
+  iron_pick: { id: 'iron_pick', name: 'Pioche en Fer', type: 'tool', toolType: 'pickaxe', tier: 4, speedMult: 2.35, sortGroup: 2, maxStack: 1, durability: 340, maxDurability: 340, color: '#c9d3de', info: 'Mine rapidement la pierre, le charbon et le minerai de fer.' },
+  iron_sword: { id: 'iron_sword', name: 'Epee en Fer', type: 'weapon', weaponKind: 'sword', dmg: 44, knockback: 6.5, cooldown: 0.34, range: 56, sortGroup: 2, maxStack: 1, durability: 340, maxDurability: 340, color: '#d6e0ea', info: 'Epee solide en fer forge.' },
+  iron_helmet: { id: 'iron_helmet', name: 'Casque en Fer', type: 'armor', slot: 'helmet', defense: 0.14, sortGroup: 2, maxStack: 1, durability: 260, maxDurability: 260, color: '#c4ced9', info: 'Casque en fer : -14% de degats recus.' },
+  iron_chestplate: { id: 'iron_chestplate', name: 'Plastron en Fer', type: 'armor', slot: 'chestplate', defense: 0.24, sortGroup: 2, maxStack: 1, durability: 360, maxDurability: 360, color: '#c4ced9', info: 'Plastron en fer : -24% de degats recus.' },
+  iron_leggings: { id: 'iron_leggings', name: 'Jambieres en Fer', type: 'armor', slot: 'leggings', defense: 0.18, sortGroup: 2, maxStack: 1, durability: 300, maxDurability: 300, color: '#c4ced9', info: 'Jambieres en fer : -18% de degats recus.' },
+  eyeman_eye: { id: 'eyeman_eye', name: 'Oeil d Eyeman', type: 'resource', sortGroup: 1, maxStack: 32, color: '#7dd3fc', info: 'Oeil mystique drop par un Eyeman. Requis (x5) au Combineur pour l Epee de l Oeil.' },
+  eye_sword: { id: 'eye_sword', name: "Epee de l'Oeil", type: 'weapon', weaponKind: 'sword', dmg: 85, knockback: 9.0, cooldown: 0.28, range: 64, sortGroup: 2, maxStack: 1, durability: 900, maxDurability: 900, color: '#38bdf8', info: "Epee surpuissante forgee avec 5 Yeux d Eyeman. Clic droit : teleportation aleatoire (CD 30s)." }
 };
 
 export const RECIPES = [
@@ -154,6 +199,29 @@ export const RECIPES = [
   { output: 'stone_door', amount: 1, station: 'workbench', category: 'build', cost: { stone: 3, wood: 1 }, desc: 'Porte en pierre renforcee (285 PV)' },
   { output: 'stone_floor', amount: 2, station: 'workbench', category: 'build', cost: { stone: 2 }, desc: 'Dallage en pierre (300 PV)' },
   { output: 'stone_roof', amount: 2, station: 'workbench', category: 'build', cost: { stone: 2 }, desc: 'Toit en pierre (300 PV)' },
+
+  // v0.13 Recettes main / etabli / combineur
+  { output: 'wood_hoe', amount: 1, station: 'hand', category: 'tools', cost: { wood: 3 }, desc: 'Houe en bois pour labourer la terre (clic droit sur herbe)' },
+  { output: 'wood_spear', amount: 1, station: 'hand', category: 'tools', cost: { wood: 3 }, desc: 'Lance en bois : clic gauche melee, clic droit lancer' },
+  { output: 'stone_hoe', amount: 1, station: 'workbench', category: 'tools', cost: { wood: 2, stone: 2 }, desc: 'Houe en pierre (debloquee en ramassant une graine)' },
+  { output: 'flint_hoe', amount: 1, station: 'workbench', category: 'tools', cost: { wood: 2, flint: 2 }, desc: 'Houe en silex rapide (debloquee en ramassant une graine)' },
+  { output: 'iron_hoe', amount: 1, station: 'workbench', category: 'tools', cost: { iron_ingot: 2, wood: 2 }, desc: 'Houe en fer forge' },
+  { output: 'stone_spear', amount: 1, station: 'workbench', category: 'tools', cost: { wood: 2, stone: 2 }, desc: 'Lance en pierre (debloquee avec le bois)' },
+  { output: 'flint_spear', amount: 1, station: 'workbench', category: 'tools', cost: { wood: 2, flint: 2 }, desc: 'Lance en silex (debloquee avec le bois)' },
+  { output: 'iron_spear', amount: 1, station: 'workbench', category: 'tools', cost: { iron_ingot: 2, wood: 2 }, desc: 'Lance en fer (debloquee avec le bois)' },
+  { output: 'bucket_empty', amount: 1, station: 'workbench', category: 'survival', cost: { iron_ingot: 3 }, desc: 'Seau en fer : eau, transfert gourde/arrosoir et traite des vaches' },
+  { output: 'watering_can', amount: 1, station: 'workbench', category: 'survival', cost: { iron_ingot: 2, wood: 1 }, desc: 'Arrosoir en fer : arrose les parcelles cultivees (8 charges)' },
+  { output: 'iron_axe', amount: 1, station: 'workbench', category: 'tools', cost: { iron_ingot: 3, wood: 2 }, desc: 'Hache en fer : coupe rapide et efficace' },
+  { output: 'iron_pick', amount: 1, station: 'workbench', category: 'tools', cost: { iron_ingot: 3, wood: 2 }, desc: 'Pioche en fer : mine pierre, charbon et fer' },
+  { output: 'iron_sword', amount: 1, station: 'workbench', category: 'tools', cost: { iron_ingot: 2, wood: 1 }, desc: 'Epee en fer : degats eleves' },
+  { output: 'iron_helmet', amount: 1, station: 'workbench', category: 'tools', cost: { iron_ingot: 5 }, desc: 'Casque en fer (-14% degats)' },
+  { output: 'iron_chestplate', amount: 1, station: 'workbench', category: 'tools', cost: { iron_ingot: 8 }, desc: 'Plastron en fer (-24% degats)' },
+  { output: 'iron_leggings', amount: 1, station: 'workbench', category: 'tools', cost: { iron_ingot: 7 }, desc: 'Jambieres en fer (-18% degats)' },
+  { output: 'flour', amount: 1, station: 'hand', category: 'survival', cost: { wheat: 3 }, desc: 'Moud 3 Ble en Farine' },
+  { output: 'bread', amount: 1, station: 'workbench', category: 'survival', cost: { flour: 2 }, desc: 'Pain nourrissant (32 faim, +34 PV, 0 eau)' },
+  { output: 'book_item', amount: 1, station: 'workbench', category: 'survival', cost: { feather: 1, wood: 2 }, desc: 'Livre inscriptible et signable avec une plume' },
+  { output: 'cake', amount: 1, station: 'workbench', category: 'survival', cost: { flour: 2, milk_bucket: 1, egg_raw: 1 }, desc: 'Gateau moelleux (voir Codex pour details)' },
+  { output: 'eye_sword', amount: 1, station: 'combiner', category: 'tools', cost: { iron_sword: 1, eyeman_eye: 5, glass: 2, flint: 3 }, desc: "Epee de l'Oeil : gros degats + teleportation clic droit (CD 30s)" },
 
   // Combineur (recettes uniques, zero doublon)
   { output: 'bone_torch', amount: 1, station: 'combiner', category: 'survival', cost: { torch: 1, bone: 1 }, desc: 'Torche + Os : grande torche plantable au sol' },
@@ -210,10 +278,18 @@ export const FURNACE_FUEL_VALUES = {
   wood_sword: COOK_TIME_PER_ITEM * 1
 };
 
+export const SMELTER_MAP = {
+  iron_ore: { out: 'iron_ingot', count: 1 },
+  sand: { out: 'glass', count: 1 }
+};
+
 export const FURNACE_COOK_MAP = {
   mutton_raw: 'mutton_cooked',
   beef_raw: 'beef_cooked',
-  pork_raw: 'pork_cooked'
+  pork_raw: 'pork_cooked',
+  chicken_raw: 'chicken_cooked',
+  egg_raw: 'egg_cooked',
+  iron_ore: 'iron_ingot'
 };
 
 export const SMELT_TIME_PER_ITEM = 4.0;
@@ -268,6 +344,38 @@ export const CODEX_ENTITIES = [
     sprite: "entity_pig",
     stats: "55 PV",
     lore: "Mammifere trapu au museau rose qui frequente avant tout les forets de bouleaux, ou il fouille sans relache le sol clair a la recherche de racines et de pousses. Plus agile que la vache mais moins craintif que le mouton au repos, il se deplace en petits groupes disperses sous les frondaisons lumineuses."
+  },
+  {
+    id: "entity_chicken",
+    tab: "creatures",
+    name: "Poulet",
+    sprite: "entity_chicken",
+    stats: "22 PV",
+    lore: "Oiseau vif qui evolue souvent en duo, trio ou groupe en picorant le sol. Il court environ 10% plus vite que vous lorsqu il fuit, mais le frapper avec une plume ne l effraie pas. Drop viande, plume (40%) et oeuf (5%)."
+  },
+  {
+    id: "entity_eyeman",
+    tab: "creatures",
+    name: "Eyeman",
+    sprite: "entity_eyeman",
+    stats: "165 PV",
+    lore: "Gardien de la grande salle des mines profondes. Immobile jusqu a ce qu on l attaque, il se reveille alors et se teleporte pres de vous sans se coincer dans les murs. Sa defaite libere les Eyemen dans l Overworld et drop un Oeil d Eyeman."
+  },
+  {
+    id: "cake",
+    tab: "gear",
+    name: "Gateau",
+    sprite: "cake",
+    stats: "45 Faim / +28 PV",
+    lore: "Gateau prepare sans sucre ajoute (farine, lait et oeuf). Bien qu il soit sans sucre ajoute, il reste riche et nourrissant."
+  },
+  {
+    id: "eye_sword",
+    tab: "gear",
+    name: "Epee de l'Oeil",
+    sprite: "eye_sword",
+    stats: "85 Degats / CD 30s",
+    lore: "Lame surpuissante assemblee au Combineur avec une Epee en Fer, 5 Yeux d Eyeman, du verre et du silex. Clic droit : teleportation aleatoire toutes les 30 secondes."
   },
   {
     id: "entity_tree",
@@ -541,7 +649,10 @@ export const ACHIEVEMENTS = [
   { id: 'craft_bed', name: 'Doux Reves', desc: 'Fabriquer un Lit avec de la Laine.', icon: 'bed', branch: 'hunt', x: 300, y: 535, parent: 'hunt_sheep' },
   { id: 'hunt_cow', name: 'Chasseur des Plaines', desc: 'Chasser une Vache.', icon: 'leather', branch: 'hunt', x: 490, y: 535, parent: 'hunt_sheep' },
   { id: 'cook_meat', name: 'Chef Cuistot', desc: 'Cuire une viande dans un Four.', icon: 'beef_cooked', branch: 'hunt', x: 690, y: 500, parent: 'hunt_cow' },
-  { id: 'leather_canteen', name: 'Nomade Hydrate', desc: 'Creer une Gourde en Cuir au Combineur.', icon: 'big_canteen_2', branch: 'hunt', x: 690, y: 585, parent: 'hunt_cow', challenge: true }
+  { id: 'leather_canteen', name: 'Nomade Hydrate', desc: 'Creer une Gourde en Cuir au Combineur.', icon: 'big_canteen_2', branch: 'hunt', x: 690, y: 585, parent: 'hunt_cow', challenge: true },
+  { id: 'first_wheat_harvest', name: 'Moissonneur', desc: 'Recolter du Ble mur sur une parcelle cultivee.', icon: 'wheat', branch: 'gather', x: 870, y: 122, parent: 'first_workbench' },
+  { id: 'slay_eyeman', name: 'Regard Perçant', desc: "Vaincre un Eyeman et recuperer son Oeil.", icon: 'eyeman_eye', branch: 'combat', x: 870, y: 390, parent: 'slay_skeleton', challenge: true },
+  { id: 'forge_eye_sword', name: 'Maitre de la Faille', desc: "Forger l'Epee de l'Oeil au Combineur.", icon: 'eye_sword', branch: 'combat', x: 990, y: 390, parent: 'slay_eyeman', challenge: true }
 ];
 
 // ==================== CONFIGURATION CENTRALISEE DES COFFRES AU TRESOR ====================

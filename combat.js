@@ -523,6 +523,147 @@ export function useSelectedItem(allowBedClick = false) {
   const item = itemId ? ITEMS[itemId] : null;
   const nearWater = isNearWater(state.world, state.player.x, state.player.y);
 
+  if (allowBedClick && itemId === 'eye_sword') {
+    const nowSec = performance.now() / 1000;
+    if (nowSec < (state.eyeSwordCooldownEnd || 0)) {
+      const rem = Math.ceil((state.eyeSwordCooldownEnd - nowSec));
+      playSfx('denied');
+      addFloatingText(state.player.x, state.player.y - 24, `Teleportation en recharge (${rem}s)`, '#7dd3fc', true);
+      return;
+    }
+    const ang = Math.random() * Math.PI * 2;
+    const dist = 120 + Math.random() * 240;
+    const nx = state.player.x + Math.cos(ang) * dist;
+    const ny = state.player.y + Math.sin(ang) * dist;
+    if (!isBlocked(state.world, nx, ny, state.player.radius, false)) {
+      addParticles(state.player.x, state.player.y, '#38bdf8', 12);
+      state.player.x = nx; state.player.y = ny;
+      state.eyeSwordCooldownEnd = nowSec + 30;
+      playSfx('craft');
+      addParticles(nx, ny, '#7dd3fc', 14, true);
+      addFloatingText(nx, ny - 26, 'Teleportation (CD 30s)', '#38bdf8', true);
+      return;
+    }
+  }
+
+  if (allowBedClick && item && item.weaponKind === 'spear') {
+    const wm = screenToWorld(mouse.x, mouse.y);
+    const angle = Math.atan2(wm.y - state.player.y, wm.x - state.player.x);
+    if (!state.world.thrownSpears) state.world.thrownSpears = [];
+    state.world.thrownSpears.push({
+      id: Date.now() + Math.random(), itemId: item.id,
+      x: state.player.x + Math.cos(angle) * 18, y: state.player.y + Math.sin(angle) * 18,
+      vx: Math.cos(angle) * 560, vy: Math.sin(angle) * 560, angle,
+      dmg: item.throwDmg || item.dmg || 24, stuckTargetId: null, life: 10
+    });
+    consumeItem(item.id, 1, state.player.selectedSlot);
+    playSfx('swing');
+    return;
+  }
+
+  if (allowBedClick && item && item.toolType === 'hoe') {
+    const wm = screenToWorld(mouse.x, mouse.y);
+    const gx = Math.floor(wm.x / TILE_SIZE); const gy = Math.floor(wm.y / TILE_SIZE);
+    const key = `${gx},${gy}`;
+    if (!state.world.tilledPlots) state.world.tilledPlots = {};
+    if (!state.world.tilledPlots[key]) {
+      state.world.tilledPlots[key] = { gx, gy, moisture: 0.35, crop: null, growth: 0 };
+      playSfx('place');
+      addParticles(gx * TILE_SIZE + 24, gy * TILE_SIZE + 24, '#8b5a2b', 7);
+      addFloatingText(gx * TILE_SIZE + 24, gy * TILE_SIZE - 12, 'Parcelle labouree', '#e6be45', true);
+    } else if (state.world.tilledPlots[key].crop === 'wheat' && state.world.tilledPlots[key].growth >= 1) {
+      state.world.tilledPlots[key].crop = null;
+      state.world.tilledPlots[key].growth = 0;
+      addItem('wheat', 2);
+      unlockAchievement('first_wheat_harvest');
+      playSfx('craft');
+      addFloatingText(gx * TILE_SIZE + 24, gy * TILE_SIZE - 16, '+2 Ble recolte', '#f2c94c', true);
+    }
+    return;
+  }
+
+  if (allowBedClick && itemId === 'wheat_seed') {
+    const wm = screenToWorld(mouse.x, mouse.y);
+    const gx = Math.floor(wm.x / TILE_SIZE); const gy = Math.floor(wm.y / TILE_SIZE);
+    const plot = state.world.tilledPlots && state.world.tilledPlots[`${gx},${gy}`];
+    if (plot && !plot.crop) {
+      plot.crop = 'wheat'; plot.growth = 0;
+      consumeItem('wheat_seed', 1, state.player.selectedSlot);
+      playSfx('place');
+      addFloatingText(gx * TILE_SIZE + 24, gy * TILE_SIZE - 14, 'Ble plante', '#e6be45', true);
+      return;
+    }
+  }
+
+  if (allowBedClick && item && item.toolType === 'watering_can') {
+    const slot = state.player.slots[state.player.selectedSlot];
+    if (nearWater) {
+      slot.waterCharges = item.maxWaterCharges || 8;
+      playSfx('drink');
+      addFloatingText(state.player.x, state.player.y - 24, 'Arrosoir rempli', '#4ea8de', true);
+      return;
+    }
+    if ((slot?.waterCharges || 0) > 0) {
+      const wm = screenToWorld(mouse.x, mouse.y);
+      const gx = Math.floor(wm.x / TILE_SIZE); const gy = Math.floor(wm.y / TILE_SIZE);
+      const key = `${gx},${gy}`;
+      if (state.world.tilledPlots && state.world.tilledPlots[key]) {
+        state.world.tilledPlots[key].moisture = 1.0;
+        slot.waterCharges -= 1;
+        playSfx('drink');
+        addParticles(gx * TILE_SIZE + 24, gy * TILE_SIZE + 24, '#4ea8de', 8);
+        addFloatingText(gx * TILE_SIZE + 24, gy * TILE_SIZE - 14, 'Champ arrose', '#7dd3fc', true);
+        return;
+      }
+    }
+  }
+
+  if (allowBedClick && itemId === 'bucket_empty') {
+    const wm = screenToWorld(mouse.x, mouse.y);
+    const nearbyCow = (state.world.animals || []).find(a => a.animalType === 'cow' && Math.hypot(a.x - state.player.x, a.y - state.player.y) < 76 && Math.hypot(a.x - wm.x, a.y - wm.y) < 56);
+    if (nearbyCow) {
+      state.milkGame = { cowId: nearbyCow.id, clicksDone: 0, targetClicks: 3, cursorPos: 0.1, dir: 1, speed: 1.15 };
+      addFloatingText(nearbyCow.x, nearbyCow.y - 26, 'Traite : 3 clics au bon moment !', '#f8fafc', true);
+      return;
+    }
+    if (nearWater) {
+      consumeItem('bucket_empty', 1, state.player.selectedSlot);
+      addItem('bucket_water', 1);
+      playSfx('drink');
+      addFloatingText(state.player.x, state.player.y - 24, '+1 Seau d Eau', '#4ea8de', true);
+      return;
+    }
+  }
+
+  if (allowBedClick && itemId === 'bucket_water') {
+    const hasCan = state.player.slots.some(s => s && s.id === 'watering_can');
+    const canteens = state.player.slots.filter(s => s && (s.id === 'canteen_empty' || s.id === 'purifying_canteen' || s.id === 'big_canteen_0' || s.id === 'big_canteen_1' || s.id === 'big_canteen_2'));
+    if ((hasCan ? 1 : 0) + canteens.length > 1) {
+      state.bucketTransferOpen = true;
+      addFloatingText(state.player.x, state.player.y - 24, 'Choisissez la destination (Touche 1/2 ou Clic)', '#7dd3fc', true);
+      return;
+    }
+    if (hasCan) {
+      const canSlot = state.player.slots.find(s => s && s.id === 'watering_can');
+      canSlot.waterCharges = ITEMS.watering_can.maxWaterCharges || 8;
+      consumeItem('bucket_water', 1, state.player.selectedSlot);
+      addItem('bucket_empty', 1);
+      playSfx('drink');
+      addFloatingText(state.player.x, state.player.y - 24, 'Eau transferee vers Arrosoir', '#4ea8de', true);
+      return;
+    }
+    if (canteens.length === 1) {
+      const cSlot = canteens[0];
+      if (cSlot.id === 'canteen_empty') { cSlot.id = 'purifying_canteen'; cSlot.fresh = 2; cSlot.salt = 0; }
+      else if (cSlot.id === 'purifying_canteen') { cSlot.fresh = Math.min(2, (cSlot.fresh || 0) + 1); }
+      consumeItem('bucket_water', 1, state.player.selectedSlot);
+      addItem('bucket_empty', 1);
+      playSfx('drink');
+      addFloatingText(state.player.x, state.player.y - 24, 'Eau transferee vers Gourde', '#4ea8de', true);
+      return;
+    }
+  }
+
   if (item && item.toolType === 'hammer') {
     const wm = screenToWorld(mouse.x, mouse.y);
     if (tryHammerAction(wm.x, wm.y)) return;

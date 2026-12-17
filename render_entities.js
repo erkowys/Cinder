@@ -8,6 +8,40 @@ export function renderWorldEntitiesAndFx(ctx, rCtx) {
     interiorKeys, enclosedAlpha, lockedMob, halfW, halfH, seenThroughWindow
   } = rCtx;
 
+  // Parcelles labourees & cultures de ble (v0.13)
+  if (world.tilledPlots) {
+    for (const k in world.tilledPlots) {
+      const plot = world.tilledPlots[k];
+      if (!plot) continue;
+      const px = plot.gx * TILE_SIZE;
+      const py = plot.gy * TILE_SIZE;
+      if (px + TILE_SIZE < camera.x - halfW || px > camera.x + halfW || py + TILE_SIZE < camera.y - halfH || py > camera.y + halfH) continue;
+      const wet = Math.max(0, Math.min(1, plot.moisture || 0));
+      ctx.fillStyle = wet > 0.55 ? '#3b2413' : (wet > 0.2 ? '#59371d' : '#7a5230');
+      ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+      ctx.strokeRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+      if (plot.crop === 'wheat') {
+        const g = Math.max(0.15, Math.min(1, plot.growth || 0));
+        const h = Math.round(8 + g * 24);
+        ctx.fillStyle = g >= 1 ? '#f2c94c' : '#84a943';
+        ctx.fillRect(px + 10, py + TILE_SIZE - 8 - h, 5, h);
+        ctx.fillRect(px + 22, py + TILE_SIZE - 8 - h, 5, h);
+        ctx.fillRect(px + 34, py + TILE_SIZE - 8 - h, 5, h);
+      }
+    }
+  }
+  if (Array.isArray(world.thrownSpears)) {
+    for (const sp of world.thrownSpears) {
+      ctx.save(); ctx.translate(sp.x, sp.y); ctx.rotate(sp.angle || 0);
+      ctx.strokeStyle = '#6b4226'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(10, 0); ctx.stroke();
+      ctx.fillStyle = '#dce6f0';
+      ctx.beginPath(); ctx.moveTo(8, -4); ctx.lineTo(17, 0); ctx.lineTo(8, 4); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+  }
+
   // 6. Animaux
   for (const animal of world.animals) {
     if (

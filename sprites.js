@@ -896,6 +896,189 @@ export function drawItemSprite(ctx, itemId, size = 32, slotData = null) {
       break;
     }
 
+    case 'wheat_seed': {
+      ctx.fillStyle = '#e0b848'; ctx.strokeStyle = '#5c4312'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(-3, 1, 4, 6, -0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(4, 3, 3.5, 5, 0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      break;
+    }
+    case 'wheat': {
+      ctx.strokeStyle = '#caa032'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(0, 11); ctx.lineTo(0, -10); ctx.stroke();
+      ctx.fillStyle = '#f2c94c';
+      for (const yOff of [-8, -4, 0, 4]) {
+        ctx.beginPath(); ctx.ellipse(-3.5, yOff, 3.5, 2, -0.3, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(3.5, yOff, 3.5, 2, 0.3, 0, Math.PI * 2); ctx.fill();
+      }
+      break;
+    }
+    case 'flour': {
+      ctx.fillStyle = '#d6c7ae'; ctx.strokeStyle = '#54432d'; ctx.lineWidth = 1.6;
+      roundRect(ctx, -9, -7, 18, 17, 3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fbf6ec';
+      ctx.beginPath(); ctx.ellipse(0, -6, 7.5, 4, 0, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    case 'bread': {
+      ctx.fillStyle = '#c97e32'; ctx.strokeStyle = '#4f2c0d'; ctx.lineWidth = 1.8;
+      roundRect(ctx, -11, -5, 22, 13, 6); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#8a4c18'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(-4, -4); ctx.lineTo(-2, 4); ctx.moveTo(3, -4); ctx.lineTo(5, 4); ctx.stroke();
+      break;
+    }
+    case 'cake': {
+      ctx.fillStyle = '#e8c387'; ctx.strokeStyle = '#4d2e14'; ctx.lineWidth = 1.6;
+      roundRect(ctx, -10, -2, 20, 11, 3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff6e5';
+      roundRect(ctx, -10, -7, 20, 7, 3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e05252';
+      ctx.beginPath(); ctx.arc(0, -9, 2.5, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    case 'bucket_empty':
+    case 'bucket_water':
+    case 'milk_bucket': {
+      const isWater = itemId === 'bucket_water';
+      const isMilk = itemId === 'milk_bucket';
+      ctx.strokeStyle = '#6c757d'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, -6, 8, Math.PI, 0); ctx.stroke();
+      ctx.fillStyle = '#8d99a6'; ctx.strokeStyle = '#2b3036'; ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-9, -5); ctx.lineTo(9, -5); ctx.lineTo(7, 10); ctx.lineTo(-7, 10);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      if (isWater || isMilk) {
+        ctx.fillStyle = isMilk ? '#f8f5ee' : '#4ea8de';
+        ctx.fillRect(-7.2, -3.5, 14.4, 3.5);
+      }
+      break;
+    }
+    case 'watering_can': {
+      ctx.fillStyle = '#5c9bd5'; ctx.strokeStyle = '#1e3a56'; ctx.lineWidth = 1.8;
+      roundRect(ctx, -8, -4, 14, 13, 3); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(6, 2); ctx.lineTo(13, -6); ctx.lineTo(14, -4); ctx.lineTo(6, 5); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#90c2f0'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(-3, -4, 6, Math.PI, 0); ctx.stroke();
+      break;
+    }
+    case 'wood_hoe':
+    case 'stone_hoe':
+    case 'flint_hoe':
+    case 'iron_hoe':
+    case 'iron_axe':
+    case 'iron_pick': {
+      const bladeCol = itemId.startsWith('wood_') ? '#b57c46'
+        : itemId.startsWith('stone_') ? '#9aa3ad'
+        : itemId.startsWith('flint_') ? '#5f6b7a' : '#c9d3de';
+      ctx.strokeStyle = '#6b4226'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-8, 10); ctx.lineTo(8, -8); ctx.stroke();
+      ctx.fillStyle = bladeCol; ctx.strokeStyle = '#1e242b'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(2, -10); ctx.lineTo(12, -8); ctx.lineTo(8, 2); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      break;
+    }
+    case 'wood_spear':
+    case 'stone_spear':
+    case 'flint_spear':
+    case 'iron_spear': {
+      const tipCol = itemId.startsWith('wood_') ? '#c78b52'
+        : itemId.startsWith('stone_') ? '#b0bac5'
+        : itemId.startsWith('flint_') ? '#718096' : '#dce6f0';
+      ctx.strokeStyle = '#6b4226'; ctx.lineWidth = 2.8;
+      ctx.beginPath(); ctx.moveTo(-11, 11); ctx.lineTo(7, -7); ctx.stroke();
+      ctx.fillStyle = tipCol; ctx.strokeStyle = '#1f2933'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(4, -10); ctx.lineTo(12, -12); ctx.lineTo(10, -4); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      break;
+    }
+    case 'chicken_raw':
+    case 'chicken_cooked': {
+      ctx.fillStyle = itemId === 'chicken_cooked' ? '#c46a2b' : '#e8a598';
+      ctx.strokeStyle = '#4a2511'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(0, 1, 9, 6.5, -0.25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      break;
+    }
+    case 'feather': {
+      ctx.fillStyle = '#f7f4ec'; ctx.strokeStyle = '#8b8374'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(1, -1, 10, 4.5, -0.65, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#a89f91'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(-7, 8); ctx.lineTo(7, -6); ctx.stroke();
+      break;
+    }
+    case 'egg_raw':
+    case 'egg_cooked': {
+      ctx.fillStyle = itemId === 'egg_cooked' ? '#fff7dc' : '#f2e6cf';
+      ctx.strokeStyle = '#6e583b'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(0, 1, 7, 9.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      if (itemId === 'egg_cooked') {
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath(); ctx.arc(0, 1.5, 4, 0, Math.PI * 2); ctx.fill();
+      }
+      break;
+    }
+    case 'book_item': {
+      ctx.fillStyle = '#8f5934'; ctx.strokeStyle = '#381e0c'; ctx.lineWidth = 1.8;
+      roundRect(ctx, -9, -11, 18, 22, 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f5ebd6';
+      ctx.fillRect(-6, -8, 13, 16);
+      break;
+    }
+    case 'iron_ore': {
+      ctx.fillStyle = '#6b7280'; ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 1.6;
+      roundRect(ctx, -9, -8, 18, 16, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(-5, -4, 4, 4); ctx.fillRect(1, 0, 4, 4);
+      break;
+    }
+    case 'iron_ingot': {
+      ctx.fillStyle = '#cbd5e1'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(-10, 5); ctx.lineTo(-7, -5); ctx.lineTo(8, -5); ctx.lineTo(10, 5); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      break;
+    }
+    case 'iron_sword':
+    case 'eye_sword': {
+      const isEye = itemId === 'eye_sword';
+      ctx.fillStyle = isEye ? '#38bdf8' : '#d6e0ea';
+      ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(-3, 4); ctx.lineTo(9, -11); ctx.lineTo(11, -9); ctx.lineTo(-1, 6); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = isEye ? '#fde047' : '#92400e'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(-6, 1); ctx.lineTo(0, 7); ctx.moveTo(-8, 8); ctx.lineTo(-2, 2); ctx.stroke();
+      break;
+    }
+    case 'iron_helmet':
+    case 'iron_chestplate':
+    case 'iron_leggings': {
+      ctx.fillStyle = '#c4ced9'; ctx.strokeStyle = '#27303f'; ctx.lineWidth = 1.7;
+      roundRect(ctx, -9, -9, 18, 18, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#94a3b8'; ctx.fillRect(-6, -2, 12, 3);
+      break;
+    }
+    case 'eyeman_eye': {
+      ctx.fillStyle = '#e0f2fe'; ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#0284c7';
+      ctx.beginPath(); ctx.arc(0, 0, 5.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(0, 0, 2.3, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    case 'entity_chicken': {
+      ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(0, 1, 9, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(4, -8, 4, 3);
+      ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.moveTo(8, -4); ctx.lineTo(12, -2.5); ctx.lineTo(8, -1); ctx.closePath(); ctx.fill();
+      break;
+    }
+    case 'entity_eyeman': {
+      ctx.fillStyle = '#1e1b4b'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.8;
+      roundRect(ctx, -7, -11, 14, 22, 3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath(); ctx.arc(0, -4, 4.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#090d16'; ctx.beginPath(); ctx.arc(0, -4, 1.8, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+
     case 'big_canteen_0':
     case 'big_canteen_salt_1':
     case 'big_canteen_salt_2':

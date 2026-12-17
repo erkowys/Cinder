@@ -127,6 +127,10 @@ export function tryShovelDig(wx, wy, shovelItem) {
       addFloatingText(cx, cy - 22, 'Bois trouve (Clic Droit)', '#d9a773', true);
     } else {
       addFloatingText(cx, cy - 20, 'Trou creuse', '#c9a682', true);
+      if (Math.random() < 0.25) {
+        addItem('wheat_seed', 1);
+        addFloatingText(cx, cy - 36, '+1 Graine de Ble', '#f2c94c', true);
+      }
     }
     saveCurrentSurvival();
   }
