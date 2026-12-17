@@ -301,11 +301,12 @@ export function renderAchievementsInto(containerEl, titleEl = null, barEl = null
   containerEl.innerHTML = '';
   for (const ach of ACHIEVEMENTS) {
     const unlocked = state.unlockedAchievements.has(ach.id);
+    const pct = unlocked ? 100 : 0;
     const card = document.createElement('div');
-    card.className = 'ach-card ' + (unlocked ? 'unlocked' : 'locked');
+    card.className = 'ach-card claude-ach-row ' + (unlocked ? 'unlocked' : 'locked');
 
     const iconWrap = document.createElement('div');
-    iconWrap.className = 'ach-icon-wrap';
+    iconWrap.className = 'ach-icon-wrap claude-ach-icon';
     const cv = document.createElement('canvas');
     cv.width = 32; cv.height = 32;
     drawItemSprite(cv.getContext('2d'), ach.icon, 32);
@@ -313,8 +314,9 @@ export function renderAchievementsInto(containerEl, titleEl = null, barEl = null
     card.appendChild(iconWrap);
 
     const info = document.createElement('div');
-    info.className = 'ach-info';
-    info.innerHTML = `<strong>${ach.name}</strong><span>${ach.desc}</span>`;
+    info.className = 'ach-info claude-ach-body';
+    const badgeHtml = unlocked ? '<em class="claude-ach-tag">DEBLOQUE</em>' : '<em class="claude-ach-tag locked-tag">VERROUILLE</em>';
+    info.innerHTML = `<div class="claude-ach-head"><strong>${ach.name}</strong>${badgeHtml}</div><span>${ach.desc}</span><div class="claude-ach-bar"><i style="width:${pct}%"></i></div>`;
     card.appendChild(info);
 
     containerEl.appendChild(card);

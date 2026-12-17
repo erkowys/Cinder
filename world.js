@@ -353,7 +353,9 @@ export function generateChunk(world, cx, cy) {
           [gx - 2, gy], [gx + 2, gy], [gx, gy - 2], [gx, gy + 2]
         ];
         for (const [nx, ny] of nCheck) {
-          if (noises.elevation(nx, ny) < profile.waterLevel) {
+          const nwx = (noises.warp(nx * 0.06, ny * 0.06) - 0.5) * 5.5;
+          const nwy = (noises.warp(nx * 0.06 + 31, ny * 0.06 + 17) - 0.5) * 5.5;
+          if (noises.elev((nx + nwx) * profile.elevFreq, (ny + nwy) * profile.elevFreq) < profile.waterLevel) {
             nearRealWater = true;
             break;
           }

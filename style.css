@@ -3587,3 +3587,100 @@ html, body, #gameCanvas {
   border-radius: 2px !important;
   letter-spacing: 0.08em;
 }
+
+
+/* ==================== REFONTE VISUELLE SUCCES (INSPIRATION CLAUDE — STRUCTURE PROPRE & DA BRAISE) ==================== */
+.achievements-box {
+  background: rgba(24, 17, 12, 0.97) !important;
+  border: 1px solid rgba(255, 170, 90, 0.38) !important;
+  border-radius: 2px !important;
+  clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%);
+}
+.ach-progress-wrap {
+  background: rgba(14, 10, 7, 0.65);
+  border-bottom: 1px solid rgba(255, 196, 130, 0.2);
+}
+.ach-progress-bg {
+  height: 7px !important;
+  background: rgba(255, 255, 255, 0.1) !important;
+  border-radius: 1px !important;
+}
+.ach-progress-fill {
+  background: linear-gradient(90deg, #c4601a, #ff9a3c, #ffd27a) !important;
+}
+.ach-card.claude-ach-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 14px !important;
+  padding: 12px 14px !important;
+  margin-bottom: 8px;
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid rgba(255, 196, 130, 0.2) !important;
+  border-left: 3px solid rgba(255, 154, 60, 0.28) !important;
+  border-radius: 2px !important;
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.ach-card.claude-ach-row.unlocked {
+  border-left-color: #ff9a3c !important;
+  background: rgba(255, 154, 60, 0.07) !important;
+}
+.ach-card.claude-ach-row:hover {
+  transform: translateX(3px);
+  border-color: rgba(255, 170, 90, 0.45) !important;
+}
+.claude-ach-icon {
+  width: 44px !important;
+  height: 44px !important;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(12, 8, 6, 0.72) !important;
+  border: 1px solid rgba(255, 196, 130, 0.22) !important;
+  border-radius: 2px !important;
+}
+.claude-ach-body {
+  flex: 1;
+  min-width: 0;
+}
+.claude-ach-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+.claude-ach-tag {
+  font-style: normal;
+  font-family: 'Chakra Petch', 'Trebuchet MS', system-ui, sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border: 1px solid #ff9a3c;
+  color: #ffd27a;
+  background: rgba(255, 154, 60, 0.14);
+}
+.claude-ach-tag.locked-tag {
+  border-color: rgba(255, 196, 130, 0.22);
+  color: #a8957e;
+  background: rgba(255, 255, 255, 0.03);
+}
+.claude-ach-bar {
+  height: 5px;
+  margin-top: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.claude-ach-bar > i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #c4601a, #ffd27a);
+}
+.adv-toolbar,
+.adv-info-bar {
+  background: rgba(18, 13, 9, 0.92) !important;
+  border-color: rgba(255, 196, 130, 0.22) !important;
+  font-family: 'Chakra Petch', 'Trebuchet MS', system-ui, sans-serif;
+}

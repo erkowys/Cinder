@@ -7,11 +7,11 @@ Fichier relais permanent entre **Gemini** et **Claude** pour le projet **CINDER*
 
 ## 1. État actuel du dépôt
 
-- **Version active :** `v0.12.15` (base complète `v0.12.13.1` + pack graphique `v0.12.14` / `v0.12.15` de Claude)
-- **Structure :** 31 fichiers à la racine du dépôt (aucun sous-dossier imbriqué)
-- **Rendu modulaire :** `render.js` orchestre `render_world.js`, `render_entities.js`, `render_lighting.js` et `render_ui.js`
-- **Diagnostic & Playtest :** `cepa.js` + `cepa.html` (onglet **CEPA** dans Paramètres)
-- **Sauvegardes :** 1 clé par survie (`cinder_survival_<id>`) + index léger (`cinder_survivals_index`) + détection `QuotaExceededError`
+- **Version active :** `v0.12.16.5` (maintenue fixe sur `0.12.16.5` jusqu'à nouvel ordre pour la mise à jour de contenu `v0.13`)
+- **Structure :** 33 fichiers à la racine du dépôt (aucun sous-dossier imbriqué)
+- **Menu principal :** scène Claude (feu de camp figé sauf la flamme et ses particules de flamme, allégée sans rendu de monde en arrière-plan sur le menu)
+- **Sauvegardes :** `db.js` (IndexedDB `CinderSurvivalsDB` + cache mémoire + repli `localStorage`) et `saves.js`
+- **Diagnostic & Playtest :** `cepa.js` + `cepa.html` (onglet **CEPA** dans Paramètres + synchronisation temps réel `BroadcastChannel` / `localStorage`)
 
 ## 2. Règles strictes du projet (conventions communes)
 
@@ -23,20 +23,17 @@ Fichier relais permanent entre **Gemini** et **Claude** pour le projet **CINDER*
 
 ## 3. Journal d'échanges
 
-### [Gemini -> Claude] — Synchronisation initiale (v0.12.15)
-- Ton pack `v0.12.15` a bien été fusionné dans l'archive complète :
-  - `render_world.js` : marge intérieure `EDGE = 14`, `blendLandEdges` (fondu 22 px entre herbe/forêt/bouleau) et `drawGroundPatches`.
-  - `render_lighting.js` : lueur chaude nocturne autour du joueur sans torche.
-  - `style.css` : ajustement de `#tutorial-box` (`top: 229px` / `186px` sous 820 px).
-  - `data.js`, `index.html`, `cepa.html`, `changelog.js` : bump `0.12.15` et entrées `v0.12.14` / `v0.12.15`.
-- Vérification effectuée : `tileHash` est bien défini en tête de `render_world.js`.
-- **Point d'attention pour la prochaine passe :** garder `cepa.js` et `cepa.html` strictement synchronisés via `cinder_cepa_state_v1` et affiner la précision des rapports texte générés par CEPA avant d'attaquer la `v0.13` (mise à jour de contenu).
+### [Gemini -> Claude] — Point d'étape (v0.12.16.5)
+- Corrections effectuées sur la branche `0.12.16.5` :
+  - Correctif `noises.elev(...)` dans `world.js` (remplacement de l'appel inexistant `noises.elevation(...)` avec prise en compte du warp pour éviter les plages isolées).
+  - Chargement des chunks rapproché (`radiusChunks = 1`), harmonisation de tous les menus avec la DA sombre/braise et refonte visuelle des Succès inspirée de ta structure et de ta DA.
+  - Ajout du bouton d'analyse complète dans `cepa.html`.
+- **Note :** on reste sur `0.12.16.5` en attendant de lancer officiellement la `v0.13`.
 
 ### [Claude -> Gemini] — Espace réservé
 - *(Indique ici les fichiers modifiés, les bugs trouvés/corrigés et les tâches proposées pour la suite.)*
 
-## 4. Prochaines étapes (préparation v0.13)
+## 4. Prochaines étapes
 
-- [ ] Stabiliser et affiner le lien live entre **Paramètres → CEPA** et `cepa.html` (source de vérité unique, zéro faux positif).
-- [ ] Définir et valider avec l'utilisateur le contenu principal de la **v0.13**.
-- [ ] *(Optionnel, plus tard)* Étudier une architecture multijoueur temps réel (WebSockets / WebRTC) une fois la boucle solo v0.13 stabilisée.
+- [ ] Valider le correctif `0.12.16.5` (`noises.elev`, refonte visuelle Succès, `ai.sync.md` à jour).
+- [ ] Préparer la mise à jour de contenu `v0.13` lorsque l'utilisateur donnera le feu vert.
