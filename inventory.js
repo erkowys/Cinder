@@ -39,6 +39,15 @@ export function addItemToArray(arr, id, amount) {
 
 const BIG_CANTEEN_IDS_UNLOCK = ['big_canteen_0', 'big_canteen_salt_1', 'big_canteen_salt_2', 'big_canteen_1', 'big_canteen_2'];
 const CANTEEN_IDS_UNLOCK = ['canteen_empty', 'canteen_salt', 'canteen_full'];
+const SILENT_STARTER_RECIPES = new Set([
+  'hand:workbench',
+  'hand:wood_axe',
+  'hand:wood_pick',
+  'hand:wood_sword',
+  'hand:wood_shovel',
+  'workbench:stone_axe',
+  'workbench:stone_pick'
+]);
 
 export function getRecipeKey(r) {
   return `${r.station}:${r.output}`;
@@ -47,6 +56,10 @@ export function getRecipeKey(r) {
 export function isRecipeUnlocked(r) {
   if (state.isCurrentBasePlate) return true;
   const rKey = getRecipeKey(r);
+  if (SILENT_STARTER_RECIPES.has(rKey)) {
+    state.unlockedRecipes.add(rKey);
+    return true;
+  }
   if (state.unlockedRecipes.has(rKey)) return true;
   const hasCanteen = !r.anyCanteen || CANTEEN_IDS_UNLOCK.some(id => state.seenMaterials.has(id));
   const hasBigCanteen = !r.anyBigCanteen || BIG_CANTEEN_IDS_UNLOCK.some(id => state.seenMaterials.has(id));
@@ -71,7 +84,7 @@ export function checkRecipeUnlocksForItem(id) {
     const hasAllMats = Object.keys(r.cost).every(k => state.seenMaterials.has(k));
     if (hasCanteen && hasBigCanteen && hasAllMats) {
       state.unlockedRecipes.add(rKey);
-      if (shownCount < 3) {
+      if (!SILENT_STARTER_RECIPES.has(rKey) && shownCount < 3) {
         const outName = r.displayTitle || ITEMS[r.output]?.name || r.output;
         showGameToast('CRAFT DEBLOQUE', outName, r.output, 'craft');
         shownCount++;
