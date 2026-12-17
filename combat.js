@@ -267,7 +267,7 @@ export function performAttack() {
 
       let dmg = 10;
       if (isClub) {
-        dmg = held.power; mob.stunTimer = held.stunDuration || 3.6;
+        dmg = held.power || held.dmg || 20;
         playSfx('club'); addParticles(mob.x, mob.y - 10, '#ffe066', 9, true);
         addFloatingText(mob.x, mob.y - 34, 'KO !', '#ffe066');
         unlockAchievement('ko_club');
@@ -276,8 +276,8 @@ export function performAttack() {
         playSfx('fire'); addParticles(mob.x, mob.y, '#ff9f43', 10, true);
         addFloatingText(mob.x, mob.y - 34, 'Enflamme !', '#ffb142', true);
         unlockAchievement('burn_enemy');
-      } else if (held && (held.toolType === 'sword' || held.toolType === 'dagger')) {
-        dmg = held.power;
+      } else if (isSpear) { dmg = held.dmg || held.power || 24; } else if (held && (held.toolType === 'sword' || held.toolType === 'dagger' || held.weaponKind === 'sword')) {
+        dmg = held.power || held.dmg || 20;
       } else if (held && held.type === 'tool') { dmg = 14; }
 
       mob.hp -= dmg; mob.hurtTimer = 0.14; mob.aiState = 'chase'; mob.loseAggroTimer = 0;
@@ -311,15 +311,15 @@ export function performAttack() {
 
       let dmg = 10;
       if (isClub) {
-        dmg = held.power; animal.stunTimer = held.stunDuration || 3.6; animal.state = 'wander';
+        dmg = held.power || held.dmg || 20;
         playSfx('club'); addParticles(animal.x, animal.y - 10, '#ffe066', 9, true);
         addFloatingText(animal.x, animal.y - 34, 'KO !', '#ffe066');
         unlockAchievement('ko_club');
       } else if (isTorch) {
         dmg = 8; animal.burnTimer = 4.0; animal.burnTickTimer = 0.65;
         playSfx('fire'); addParticles(animal.x, animal.y, '#ff9f43', 8, true);
-      } else if (held && (held.toolType === 'sword' || held.toolType === 'dagger')) {
-        dmg = held.power;
+      } else if (isSpear) { dmg = held.dmg || held.power || 24; } else if (held && (held.toolType === 'sword' || held.toolType === 'dagger' || held.weaponKind === 'sword')) {
+        dmg = held.power || held.dmg || 20;
       } else if (held && held.type === 'tool') { dmg = 14; }
 
       animal.hp -= dmg; animal.hurtTimer = 0.14;
@@ -353,7 +353,7 @@ export function performAttack() {
     if (Math.hypot(obj.x - hitX, obj.y - hitY) < obj.radius + 22) {
       if (!isStruct && hasWallBetween(state.world, state.player.x, state.player.y, obj.x, obj.y)) continue;
 
-      if ((obj.type === 'rock' || obj.type === 'coal_rock') && (!held || held.toolType !== 'pick')) {
+      if ((obj.type === 'rock' || obj.type === 'coal_rock' || obj.type === 'iron_ore_rock') && (!held || held.toolType !== 'pick')) {
         obj.shakeTimer = 0.12; playSfx('denied'); addParticles(obj.x, obj.y, '#7f8c8d', 3);
         addFloatingText(obj.x, obj.y - 20, 'Pioche requise', '#ff7675'); return;
       }
@@ -370,7 +370,7 @@ export function performAttack() {
       if (held && held.type === 'tool') {
         if (held.toolType === 'dagger' && obj.type === 'bush') dmg = held.bushPower || 25;
         else if (held.toolType === 'axe' && (obj.type === 'tree' || obj.type === 'birch_tree' || obj.type === 'big_tree' || obj.type === 'apple_big_tree' || obj.type === 'big_birch_tree' || (isStruct && !isStoneStruct))) dmg = held.power;
-        else if (held.toolType === 'pick' && (obj.type === 'rock' || obj.type === 'coal_rock' || isStoneStruct)) dmg = held.power;
+        else if (held.toolType === 'pick' && (obj.type === 'rock' || obj.type === 'coal_rock' || obj.type === 'iron_ore_rock' || isStoneStruct)) dmg = held.power || 24;
         else if (held.toolType === 'shovel' && obj.type === 'sand_pile') dmg = held.power;
         else dmg = 12;
       }
@@ -624,6 +624,7 @@ export function useSelectedItem(allowBedClick = false) {
         playSfx('drink');
         addParticles(plot.gx * TILE_SIZE + 24, plot.gy * TILE_SIZE + 24, '#4ea8de', 8);
         addFloatingText(plot.gx * TILE_SIZE + 24, plot.gy * TILE_SIZE - 14, `Champ arrose (${slot.waterCharges}/${item.maxWaterCharges || 8})`, '#7dd3fc', true);
+        refreshInventoryUI();
         return;
       }
     }
@@ -633,8 +634,24 @@ export function useSelectedItem(allowBedClick = false) {
     const wm = screenToWorld(mouse.x, mouse.y);
     const nearbyCow = (state.world.animals || []).find(a => a.animalType === 'cow' && Math.hypot(a.x - state.player.x, a.y - state.player.y) < 76 && Math.hypot(a.x - wm.x, a.y - wm.y) < 56);
     if (nearbyCow) {
-      state.milkGame = { cowId: nearbyCow.id, clicksDone: 0, targetClicks: 3, cursorPos: 0.1, dir: 1, speed: 1.15 };
-      addFloatingText(nearbyCow.x, nearbyCow.y - 26, 'Traite : 3 clics au bon moment !', '#f8fafc', true);
+      if (!state.milkGame || state.milkGame.cowId !== nearbyCow.id) {
+        state.milkGame = { cowId: nearbyCow.id, clicksDone: 1, targetClicks: 3, cursorPos: 0.1, dir: 1, speed: 1.15 };
+        addFloatingText(nearbyCow.x, nearbyCow.y - 26, 'Traite 1/3 !', '#f8fafc', true);
+        playSfx('place');
+        return;
+      }
+      state.milkGame.clicksDone += 1;
+      if (state.milkGame.clicksDone >= state.milkGame.targetClicks) {
+        state.milkGame = null;
+        consumeItem('bucket_empty', 1, state.player.selectedSlot);
+        addItem('milk_bucket', 1);
+        playSfx('drink');
+        addFloatingText(nearbyCow.x, nearbyCow.y - 26, '+1 Seau de Lait !', '#f8fafc', true);
+        refreshInventoryUI();
+      } else {
+        playSfx('place');
+        addFloatingText(nearbyCow.x, nearbyCow.y - 26, `Traite ${state.milkGame.clicksDone}/3 !`, '#f8fafc', true);
+      }
       return;
     }
     if (nearWater) {
@@ -1081,6 +1098,7 @@ export function breakWorldObjectAtIndex(idx) {
     }
     if (obj.type === 'rock' && Math.random() < 0.30) { addItem('flint', 1); addFloatingText(obj.x, obj.y - 34, '+1 Silex', '#a4b0be'); }
     if (obj.type === 'coal_rock') { addItem('stone', 1); addFloatingText(obj.x, obj.y - 34, '+1 Pierre', '#95a5a6'); }
+    if (obj.type === 'iron_ore_rock') { addItem('iron_ore', 2); addFloatingText(obj.x, obj.y - 34, '+2 Minerai de Fer', '#cbd5e1'); }
 
     const REGROW_TYPES = new Set(['bush', 'tree', 'big_tree', 'apple_big_tree', 'birch_tree']);
     if (REGROW_TYPES.has(obj.type) && Math.random() < 0.50) {

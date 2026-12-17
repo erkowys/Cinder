@@ -486,6 +486,9 @@ export function launchSurvivalRecord(rec) {
     waypoints: migratedWorld.waypoints || [],
     saplings: migratedWorld.saplings || [],
     droppedItems: migratedWorld.droppedItems || [],
+    tilledPlots: migratedWorld.tilledPlots || {},
+    mineEntrances: migratedWorld.mineEntrances || [],
+    thrownSpears: migratedWorld.thrownSpears || [],
     mobs: upgradedMobs, animals: upgradedAnimals,
     projectiles: [], footprints: [], particles: [], slashes: [], floatingTexts: []
   };

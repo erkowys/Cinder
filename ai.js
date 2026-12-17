@@ -49,8 +49,18 @@ export function handleMobDeath(mob, idx) {
   state.world.mobs.splice(idx, 1);
   state.screenShake = Math.max(state.screenShake, 0.55);
   discoverCodexEntry(mob.mobType === 'eyeman' ? 'entity_eyeman' : (mob.mobType === 'skeleton' ? 'entity_skeleton' : 'entity_zombie'));
-  if (mob.mobType === 'eyeman') unlockAchievement('slay_eyeman');
-  else unlockAchievement(mob.mobType === 'skeleton' ? 'slay_skeleton' : 'slay_zombie');
+  if (mob.mobType === 'eyeman') {
+    unlockAchievement('slay_eyeman');
+    addParticles(mob.x, mob.y, '#38bdf8', 18);
+    addItem('eyeman_eye', 1);
+    addFloatingText(mob.x, mob.y - 28, "+1 Oeil d'Eyeman", '#7dd3fc');
+    if (!state.eyemenUnleashed) {
+      state.eyemenUnleashed = true;
+      addFloatingText(state.player.x, state.player.y - 44, "LES EYEMEN ONT ETE DELIVRES !", '#38bdf8');
+    }
+    return;
+  }
+  unlockAchievement(mob.mobType === 'skeleton' ? 'slay_skeleton' : 'slay_zombie');
   if (mob.mobType === 'skeleton') {
     playSfx('bone');
     addParticles(mob.x, mob.y, '#e8e0d0', 14);

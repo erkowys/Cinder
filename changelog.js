@@ -1,6 +1,17 @@
 // ==================== HISTORIQUE DES MISES A JOUR (EXTERNALISE DE index.html) ====================
 export const CHANGELOG = [
   {
+    versionHtml: 'v0.13.4 &mdash; Refactorisation 40 Fichiers &amp; Audit Complet Combat/Lance/Fer/Lait',
+    itemsHtml: [
+      "Refactoring modulaire en 40 fichiers : separation des systemes v0.13 en modules legers (v013_data.js, v013_farming.js, v013_spears.js, v013_mines.js, v013_eyeman.js, world_utils.js).",
+      "Correction critique sur les armes : iron_sword, eye_sword et toutes les lances ont maintenant .power/.dmg/.toolType coherents (plus de NaN/10 degats).",
+      "iron_pick corrige en toolType: 'pick' et mining de iron_ore_rock + drops iron_ore fonctionnels.",
+      "Traite des vaches (3 clics droit avec seau vide) fonctionnelle et donne un seau de lait.",
+      "Mort de l'Eyeman geree directement dans handleMobDeath (Oeil d'Eyeman + succes + liberation Overworld).",
+      "Sauvegardes anciennes initialisees automatiquement avec tilledPlots, mineEntrances et thrownSpears."
+    ]
+  },
+  {
     versionHtml: 'v0.13.4 &mdash; Module v0.13_systems.js &amp; Corrections Combat/Drops/Nourriture',
     itemsHtml: [
       "Seau : ne blesse plus les animaux/vaches lors d une attaque au clic gauche (guide vers le clic droit pour traire).",
