@@ -263,7 +263,8 @@ export function handleSlotClick(index, isShift) {
       callbacks.refreshInventoryUI();
       return;
     }
-    if ((src.id === 'torch' || src.id === 'bone_torch') && state.player.armor && !state.player.armor.offhand) {
+    const holdingSpear = state.player.heldItemId && ITEMS[state.player.heldItemId]?.weaponKind === 'spear';
+    if (!holdingSpear && (src.id === 'torch' || src.id === 'bone_torch') && state.player.armor && !state.player.armor.offhand) {
       state.player.armor.offhand = { id: src.id, count: 1 };
       src.count -= 1;
       if (src.count <= 0) state.player.slots[index] = null;
@@ -465,7 +466,8 @@ export function handleArmorSlotClick(armorKey) {
   if (state.pickedSlotIndex !== null) {
     const picked = state.player.slots[state.pickedSlotIndex];
     const item = picked ? ITEMS[picked.id] : null;
-    if (armorKey === 'offhand' && picked && (picked.id === 'torch' || picked.id === 'bone_torch')) {
+    const holdingSpearEquip = state.player.heldItemId && ITEMS[state.player.heldItemId]?.weaponKind === 'spear';
+    if (armorKey === 'offhand' && !holdingSpearEquip && picked && (picked.id === 'torch' || picked.id === 'bone_torch')) {
       if (picked.count > 1) {
         picked.count -= 1;
         if (current) addItem(current.id, current.count || 1);

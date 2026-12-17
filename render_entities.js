@@ -335,8 +335,9 @@ function drawPlayer(ctx, player, now, world) {
   ctx.fillRect(-16, -9, 7, 18); ctx.strokeRect(-16, -9, 7, 18);
 
   ctx.fillStyle = '#f0be97'; ctx.strokeStyle = '#3d2515'; ctx.lineWidth = 1.4;
-  ctx.beginPath(); ctx.arc(10, -11, 4.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  if (player.armor?.offhand && (player.armor.offhand.id === 'torch' || player.armor.offhand.id === 'bone_torch')) {
+  const holdingSpearRender = player.heldItemId && ITEMS[player.heldItemId]?.weaponKind === 'spear';
+  ctx.beginPath(); ctx.arc(holdingSpearRender ? 16 : 10, holdingSpearRender ? 2 : -11, 4.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  if (!holdingSpearRender && player.armor?.offhand && (player.armor.offhand.id === 'torch' || player.armor.offhand.id === 'bone_torch')) {
     ctx.save();
     ctx.translate(12, -11);
     ctx.rotate(Math.PI / 2 - 0.12);

@@ -479,6 +479,8 @@ export function renderWorldGroundAndObjects(ctx, rCtx) {
     for (const d of world.droppedItems) {
       if (d.x < camera.x - halfW - 40 || d.x > camera.x + halfW + 40 || d.y < camera.y - halfH - 40 || d.y > camera.y + halfH + 40) continue;
       if (d.life < 2.2 && Math.floor(now / 120) % 2 === 0) continue;
+      const itemObj = d.item || (d.id ? { id: d.id, count: d.count || 1 } : null);
+      if (!itemObj || !itemObj.id) continue;
       const bob = Math.sin(now * 0.006 + (d.bobPhase || 0)) * 4.2;
       ctx.save();
       ctx.translate(d.x, d.y);
@@ -489,15 +491,15 @@ export function renderWorldGroundAndObjects(ctx, rCtx) {
       ctx.beginPath(); ctx.arc(0, -4 + bob, 13, 0, Math.PI * 2); ctx.stroke();
       ctx.save();
       ctx.translate(-12, -16 + bob);
-      drawItemSprite(ctx, d.item.id, 24, d.item);
+      drawItemSprite(ctx, itemObj.id, 24, itemObj);
       ctx.restore();
-      if (d.item.count > 1) {
+      if (itemObj.count > 1) {
         ctx.font = '900 10px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#120c08';
-        ctx.fillText(`x${d.item.count}`, 10, 6 + bob);
+        ctx.fillText(`x${itemObj.count}`, 10, 6 + bob);
         ctx.fillStyle = '#ffeaa7';
-        ctx.fillText(`x${d.item.count}`, 9, 5 + bob);
+        ctx.fillText(`x${itemObj.count}`, 9, 5 + bob);
       }
       ctx.restore();
     }
@@ -510,6 +512,25 @@ export function renderWorldGroundAndObjects(ctx, rCtx) {
       corpse.y < camera.y - halfH - 50 || corpse.y > camera.y + halfH + 50
     ) continue;
     drawCorpse(ctx, corpse, now);
+  }
+
+  // Entrees de mines
+  if (Array.isArray(world.mineEntrances)) {
+    for (const me of world.mineEntrances) {
+      if (me.x < camera.x - halfW - 60 || me.x > camera.x + halfW + 60 || me.y < camera.y - halfH - 60 || me.y > camera.y + halfH + 60) continue;
+      ctx.save();
+      ctx.translate(me.x, me.y);
+      ctx.fillStyle = '#1b1613';
+      ctx.strokeStyle = '#6b4f35';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#090706';
+      ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ffd27a';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(-14, -14); ctx.lineTo(14, -14); ctx.stroke();
+      ctx.restore();
+    }
   }
 
   // 5. Objets tries par Y (avec vent subtil sur les arbres et buissons)

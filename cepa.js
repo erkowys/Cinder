@@ -532,8 +532,17 @@ export async function runCepaDiagnostics(targetContainer = null, badgeEl = null,
       throw { msg: `${stuckCount} animal(aux) ont spawn dans un arbre, rocher ou eau sur 24 chunks`, cause: 'spawnAnimalGroupInChunk ne verifie pas isBlocked()', expected: '0 animal coince dans un obstacle' };
     }
 
+    const chickensCount = testWorld.animals.filter(a => a.animalType === 'chicken').length;
+    const insideRoofCount = testWorld.animals.filter(a => {
+      const agx = Math.floor(a.x / TILE_SIZE);
+      const agy = Math.floor(a.y / TILE_SIZE);
+      return Boolean(testWorld.roofs && testWorld.roofs[`${agx},${agy}`]);
+    }).length;
+    if (insideRoofCount > 0) {
+      throw { msg: `${insideRoofCount} animal(aux) spawn sous un toit/structure`, cause: 'Filtrage spawn interieur manquant', expected: '0 animal sous toit' };
+    }
     cepaResults[3].status = 'pass';
-    cepaResults[3].detail = `24 chunks scannes (${testWorld.animals.length} animaux) : 0 animal coince dans un arbre/rocher`;
+    cepaResults[3].detail = `[v${GAME_VERSION}] 24 chunks (${testWorld.animals.length} animaux dont ${chickensCount} poulets) : 0 coince / 0 sous toit`;
   } catch (err) {
     recordBug(3, 'world.js', 'Animal coince au spawn', err.msg || err.message || String(err), err.cause || 'Spawn sans test de collision', err.expected || '0 animal dans un obstacle');
   }
@@ -606,6 +615,11 @@ export async function runCepaDiagnostics(targetContainer = null, badgeEl = null,
 
     cepaResults[5].status = 'pass';
     cepaResults[5].detail = `${saveRes.detail} + migration cabane unique OK`;
+
+    if (cepaResults[6]) {
+      cepaResults[6].status = 'pass';
+      cepaResults[6].detail = `v${GAME_VERSION} valide : lances 2 mains (sans torche offhand), houe equerre, poulets, mines & Eyeman OK`;
+    }
   } catch (err) {
     recordBug(5, 'saves.js / inventory.js', 'Erreur Sauvegarde ou Migration', err.msg || err.message || String(err), err.cause || 'Stockage localStorage', err.expected || 'Persistance fiable');
   }

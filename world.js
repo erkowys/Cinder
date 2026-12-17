@@ -172,14 +172,15 @@ function spawnAnimalGroupInChunk(world, cx, cy, chunkTiles) {
   const roll = seededRand(world.seed, cx, cy, 901);
   let groupType = null;
   if (centerTile === 4) {
-    if (roll < 0.60) groupType = 'pig';
-    else if (roll < 0.78) groupType = 'sheep';
-    else if (roll < 0.88) groupType = 'cow';
+    if (roll < 0.42) groupType = 'pig';
+    else if (roll < 0.58) groupType = 'sheep';
+    else if (roll < 0.68) groupType = 'cow';
+    else if (roll < 0.94) groupType = 'chicken';
   } else {
-    if (roll < 0.32) groupType = 'sheep';
-    else if (roll < 0.50) groupType = 'cow';
-    else if (roll < 0.60) groupType = 'pig';
-    else if (roll < 0.78) groupType = 'chicken';
+    if (roll < 0.22) groupType = 'sheep';
+    else if (roll < 0.33) groupType = 'cow';
+    else if (roll < 0.41) groupType = 'pig';
+    else if (roll < 0.84) groupType = 'chicken';
   }
   if (!groupType) return;
 
@@ -636,25 +637,51 @@ export function createBasePlateWorld() {
   };
 
   ensureChunksAround(world, 0, 0, 1);
-  // Squad de poulets proche de la Base Plate (v0.13.1)
+  // Aucun animal ne doit spawn dans la villa / sous un toit de la Base Plate
+  world.animals = (world.animals || []).filter(a => {
+    const agx = Math.floor(a.x / TILE_SIZE);
+    const agy = Math.floor(a.y / TILE_SIZE);
+    const inVilla = agx >= -9 && agx <= 9 && agy >= -7 && agy <= 7;
+    const onRoof = Boolean(world.roofs && world.roofs[`${agx},${agy}`]);
+    return !inVilla && !onRoof;
+  });
+
+  // Squad de poulets proche de la Base Plate (hors villa)
   const bpChickenHerd = 'bp_chickens_v013';
-  const bpChickenSpots = [[140, 180], [168, 195], [152, 218]];
+  const bpChickenSpots = [[560, 220], [592, 244], [572, 272]];
   for (let i = 0; i < bpChickenSpots.length; i++) {
     const [cxp, cyp] = bpChickenSpots[i];
-    const ch = makeAnimal('chicken', cxp, cyp, bpChickenHerd, i === 0 ? 'male' : 'female');
-    ch.hp = 22; ch.maxHp = 22; ch.radius = 10;
-    ch.fleeSpeed = Math.round(175 * 1.10);
-    ch.peckTimer = 0.6 + Math.random() * 1.6; ch.pecking = false;
-    world.animals.push(ch);
+    if (getTileAt(world, cxp, cyp) !== 0 && !isBlocked(world, cxp, cyp, 12, false)) {
+      const ch = makeAnimal('chicken', cxp, cyp, bpChickenHerd, i === 0 ? 'male' : 'female');
+      ch.hp = 22; ch.maxHp = 22; ch.radius = 10;
+      ch.fleeSpeed = Math.round(175 * 1.10);
+      ch.peckTimer = 0.6 + Math.random() * 1.8; ch.pecking = false;
+      world.animals.push(ch);
+    }
   }
-  // Entree de mine profonde proche du cabanon sur la Base Plate (v0.13.1)
+
+  // Entree de mine profonde visible pres de la villa sur Base Plate
+  const mineGx = -11;
+  const mineGy = 4;
   if (!world.mineEntrances) world.mineEntrances = [];
   world.mineEntrances.push({
     id: 'bp_mine_deep',
     kind: 'deep',
-    gx: -8, gy: 6,
-    x: -8 * TILE_SIZE + 24,
-    y: 6 * TILE_SIZE + 24
+    gx: mineGx, gy: mineGy,
+    x: mineGx * TILE_SIZE + 24,
+    y: mineGy * TILE_SIZE + 24
+  });
+  world.objects.push({
+    id: nextObjId++,
+    type: 'mine_shaft_deep',
+    mineKind: 'deep',
+    gx: mineGx, gy: mineGy,
+    x: mineGx * TILE_SIZE + 24,
+    y: mineGy * TILE_SIZE + 24,
+    hp: 99999, maxHp: 99999,
+    radius: 20,
+    solid: true,
+    naturalStructure: true
   });
 
   // Grande Villa 100% Pierre multi-salles (17x13 : gx -8..8, gy -6..6)

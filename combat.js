@@ -240,7 +240,11 @@ export function performAttack() {
 
   const isDagger = held && held.toolType === 'dagger';
   const isClub = held && held.toolType === 'club';
-  const isTorch = held && (held.id === 'torch' || held.id === 'bone_torch');
+  const isSpear = held && held.weaponKind === 'spear';
+  const isTorch = !isSpear && held && (held.id === 'torch' || held.id === 'bone_torch');
+  if (isSpear && state.player.armor) {
+    state.player.armor.offhand = null;
+  }
   const slashColor = isTorch ? 'rgba(255, 145, 45, 0.85)' : ((held && held.slashColor) ? held.slashColor : 'rgba(255, 255, 255, 0.55)');
 
   state.world.slashes.push({
@@ -249,7 +253,7 @@ export function performAttack() {
     life: isDagger ? 0.09 : 0.14, maxLife: isDagger ? 0.09 : 0.14
   });
 
-  const reach = isDagger ? 31 : 36;
+  const reach = isSpear ? (held.range || 68) : (isDagger ? 31 : 36);
   const hitX = state.player.x + Math.cos(state.player.angle) * reach;
   const hitY = state.player.y + Math.sin(state.player.angle) * reach;
 
