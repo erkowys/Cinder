@@ -1,6 +1,14 @@
 // ==================== HISTORIQUE DES MISES A JOUR (EXTERNALISE DE index.html) ====================
 export const CHANGELOG = [
   {
+    versionHtml: 'v0.13.2 &mdash; Base Plate Poulets/Mine, Lances &amp; Sillons de Houe',
+    itemsHtml: [
+      "Lance : tombee au sol uniquement a la mort de la cible au bon format { item: { id, count } }, donc desormais 100% ramassable.",
+      "Base Plate regeneree automatiquement (bump v0.13.2) : squad de poulets hors villa + entree de mine profonde avec teleportation automatique en s approchant.",
+      "Champ de houe : rendu ameliore avec 4 sillons/rangees paralleles style Minecraft et progression visuelle d humidite."
+    ]
+  },
+  {
     versionHtml: 'v0.13.1 &mdash; Patch Correctifs Lances, Houe, Plages, Poulets &amp; Base Plate',
     itemsHtml: [
       "Lances : rendues AU-DESSUS des animaux/monstres pour etre bien visibles quand elles sont plantees, et ne despawnent plus hors champ de vision (tombent toujours au sol a la mort de la cible).",

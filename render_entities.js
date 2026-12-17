@@ -17,17 +17,32 @@ export function renderWorldEntitiesAndFx(ctx, rCtx) {
       const py = plot.gy * TILE_SIZE;
       if (px + TILE_SIZE < camera.x - halfW || px > camera.x + halfW || py + TILE_SIZE < camera.y - halfH || py > camera.y + halfH) continue;
       const wet = Math.max(0, Math.min(1, plot.moisture || 0));
-      ctx.fillStyle = wet > 0.55 ? '#3b2413' : (wet > 0.2 ? '#59371d' : '#7a5230');
-      ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
-      ctx.strokeStyle = 'rgba(0,0,0,0.35)';
-      ctx.strokeRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+      const baseCol = wet > 0.55 ? '#382110' : (wet > 0.2 ? '#5e3b20' : '#875a35');
+      const ridgeCol = wet > 0.55 ? '#4c2f19' : (wet > 0.2 ? '#734a28' : '#9c6c41');
+      const grooveCol = wet > 0.55 ? '#26150a' : (wet > 0.2 ? '#402714' : '#613f22');
+      // Base de terre labouree
+      ctx.fillStyle = baseCol;
+      ctx.fillRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+      // 4 sillons / rangees paralleles style Minecraft
+      for (let r = 0; r < 4; r++) {
+        const ry = py + 5 + r * 10;
+        ctx.fillStyle = grooveCol;
+        ctx.fillRect(px + 3, ry, TILE_SIZE - 6, 3);
+        ctx.fillStyle = ridgeCol;
+        ctx.fillRect(px + 3, ry + 3, TILE_SIZE - 6, 4);
+      }
+      ctx.strokeStyle = 'rgba(0,0,0,0.42)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(px + 1.5, py + 1.5, TILE_SIZE - 3, TILE_SIZE - 3);
       if (plot.crop === 'wheat') {
         const g = Math.max(0.15, Math.min(1, plot.growth || 0));
-        const h = Math.round(8 + g * 24);
-        ctx.fillStyle = g >= 1 ? '#f2c94c' : '#84a943';
-        ctx.fillRect(px + 10, py + TILE_SIZE - 8 - h, 5, h);
-        ctx.fillRect(px + 22, py + TILE_SIZE - 8 - h, 5, h);
-        ctx.fillRect(px + 34, py + TILE_SIZE - 8 - h, 5, h);
+        const h = Math.round(7 + g * 24);
+        ctx.fillStyle = g >= 1 ? '#f2c94c' : '#88b04b';
+        for (let r = 0; r < 3; r++) {
+          const sx = px + 9 + r * 13;
+          ctx.fillRect(sx, py + TILE_SIZE - 6 - h, 4, h);
+          ctx.fillRect(sx + 4, py + TILE_SIZE - 8 - Math.round(h * 0.8), 3, Math.round(h * 0.8));
+        }
       }
     }
   }

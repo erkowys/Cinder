@@ -1372,6 +1372,41 @@ function loop(now) {
   pollGamepad(dt);
   update(dt, now);
 
+
+  // --- v0.13.2 Entree / sortie automatique en approchant d'une mine profonde ---
+  if (state.world && state.mode === 'playing' && !state.paused && !state.isDead && Array.isArray(state.world.mineEntrances)) {
+    state.mineTpCooldown = Math.max(0, (state.mineTpCooldown || 0) - dt);
+    if (state.mineTpCooldown <= 0) {
+      if (state.activeMine) {
+        const ex = state.activeMine.exitPos.gx * TILE_SIZE + 24;
+        const ey = state.activeMine.exitPos.gy * TILE_SIZE + 24;
+        if (Math.hypot(state.player.x - ex, state.player.y - ey) < 28) {
+          state.player.x = state.activeMine.returnX;
+          state.player.y = state.activeMine.returnY + 46;
+          state.activeMine = null;
+          state.mineTpCooldown = 1.6;
+          playSfx('place');
+          addFloatingText(state.player.x, state.player.y - 24, 'Sortie de la mine', '#ffd27a', true);
+        }
+      } else {
+        for (const me of state.world.mineEntrances) {
+          if (Math.hypot(state.player.x - me.x, state.player.y - me.y) < 34) {
+            const mine = generateMineInstance(me.kind || 'deep', Date.now());
+            mine.returnX = me.x;
+            mine.returnY = me.y;
+            state.activeMine = mine;
+            state.player.x = mine.spawnX;
+            state.player.y = mine.spawnY + 32;
+            state.mineTpCooldown = 1.8;
+            playSfx('craft');
+            addFloatingText(state.player.x, state.player.y - 24, `Entree : Mine (${mine.kind})`, '#7dd3fc', true);
+            break;
+          }
+        }
+      }
+    }
+  }
+
   // --- v0.13 Croissance des cultures, humidite des parcelles, lances plantees & IA Eyeman/Poulet ---
   if (state.world && state.mode === 'playing' && !state.paused && !state.isDead) {
     if (state.world.tilledPlots) {
@@ -1394,7 +1429,14 @@ function loop(now) {
         if (!target || (target.hp !== undefined && target.hp <= 0)) {
           const dropX = target ? target.x : sp.x;
           const dropY = target ? target.y : sp.y;
-          state.world.droppedItems.push({ id: sp.itemId, count: 1, x: dropX, y: dropY, vx: (Math.random() - 0.5) * 24, vy: -14 });
+          state.world.droppedItems.push({
+            item: { id: sp.itemId, count: 1 },
+            x: dropX,
+            y: dropY,
+            life: 18,
+            pickupDelay: 0.25,
+            bobPhase: Math.random() * Math.PI * 2
+          });
           state.world.thrownSpears.splice(i, 1);
           continue;
         }
@@ -1403,7 +1445,14 @@ function loop(now) {
       }
       sp.life -= dt;
       if (sp.life <= 0) {
-        state.world.droppedItems.push({ id: sp.itemId, count: 1, x: sp.x, y: sp.y, vx: 0, vy: 0 });
+        state.world.droppedItems.push({
+          item: { id: sp.itemId, count: 1 },
+          x: sp.x,
+          y: sp.y,
+          life: 18,
+          pickupDelay: 0.15,
+          bobPhase: Math.random() * Math.PI * 2
+        });
         state.world.thrownSpears.splice(i, 1);
         continue;
       }
@@ -1426,7 +1475,14 @@ function loop(now) {
         continue;
       }
       if (isBlocked(state.world, sp.x, sp.y, 6, false)) {
-        state.world.droppedItems.push({ id: sp.itemId, count: 1, x: sp.x, y: sp.y, vx: 0, vy: 0 });
+        state.world.droppedItems.push({
+          item: { id: sp.itemId, count: 1 },
+          x: sp.x,
+          y: sp.y,
+          life: 18,
+          pickupDelay: 0.2,
+          bobPhase: Math.random() * Math.PI * 2
+        });
         state.world.thrownSpears.splice(i, 1);
       }
     }
