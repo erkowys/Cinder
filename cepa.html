@@ -305,12 +305,13 @@
     }
 
     document.getElementById('btn-cepa-run').onclick = launchFullCepa;
+    const cepaFpsHistory = [60];
     const analyticsChartCv = document.getElementById('cepa-analytics-chart');
-    drawCepaChartsCanvas(analyticsChartCv, fpsSamples);
+    drawCepaChartsCanvas(analyticsChartCv, cepaFpsHistory);
     document.getElementById('btn-cepa-deep').onclick = async () => {
       const deepTxt = runDeepFullGameAudit();
       reportEl.value = deepTxt;
-      drawCepaChartsCanvas(analyticsChartCv, fpsSamples);
+      drawCepaChartsCanvas(analyticsChartCv, cepaFpsHistory);
       try {
         await navigator.clipboard.writeText(deepTxt);
         const btn = document.getElementById('btn-cepa-deep');
@@ -324,7 +325,7 @@
       const res = askCepaAssistant(askInputEl?.value || 'analyse complete v0.13');
       if (askAnswerEl) askAnswerEl.textContent = res.summaryText;
       reportEl.value = res.reportText;
-      drawCepaChartsCanvas(analyticsChartCv, fpsSamples);
+      drawCepaChartsCanvas(analyticsChartCv, cepaFpsHistory);
       try { await navigator.clipboard.writeText(res.reportText); } catch {}
     };
     document.getElementById('btn-cepa-ask').onclick = triggerAskCepa;
