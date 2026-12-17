@@ -1,6 +1,13 @@
 // ==================== HISTORIQUE DES MISES A JOUR (EXTERNALISE DE index.html) ====================
 export const CHANGELOG = [
   {
+    versionHtml: 'v0.12.16.4 &mdash; Hotfix Clic Droit &amp; Caméra CEPA',
+    itemsHtml: [
+      "Correction de screenToWorld() dans state.js : prise en compte de la taille reelle du canvas/ecran et du zoom courant (utile lorsque cepa.html est ouvert ou que la camera est deplacee).",
+      "Stabilisation du test souris CEPA dans cepa.js : centrage de la camera sur le joueur sandbox avec zoom 1 pour verifier le clic droit de pose de maniere fiable."
+    ]
+  },
+  {
     versionHtml: 'v0.12.16.3 &mdash; Stockage IndexedDB pour les Mondes &amp; Liaison CEPA',
     itemsHtml: [
       "Nouveau module db.js (IndexedDB CinderSurvivalsDB) : les mondes sauvegardes sont stockes dans la base IndexedDB du navigateur (grande capacite disque, bien superieure a la limite de ~5 Mo du localStorage) avec migration automatique des anciennes sauvegardes et repli localStorage.",

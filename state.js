@@ -287,8 +287,11 @@ export const callbacks = {
 };
 
 export function screenToWorld(sx, sy) {
-  const cw = dom.canvas ? dom.canvas.width : 800;
-  const ch = dom.canvas ? dom.canvas.height : 600;
+  const rect = dom.canvas && typeof dom.canvas.getBoundingClientRect === 'function'
+    ? dom.canvas.getBoundingClientRect()
+    : null;
+  const cw = (rect && rect.width > 1) ? rect.width : (dom.canvas && dom.canvas.width > 1 ? dom.canvas.width : (typeof window !== 'undefined' ? window.innerWidth : 800));
+  const ch = (rect && rect.height > 1) ? rect.height : (dom.canvas && dom.canvas.height > 1 ? dom.canvas.height : (typeof window !== 'undefined' ? window.innerHeight : 600));
   return {
     x: (sx - cw / 2) / state.camera.zoom + state.camera.x,
     y: (sy - ch / 2) / state.camera.zoom + state.camera.y

@@ -330,11 +330,18 @@ export async function runCepaDiagnostics(targetContainer = null, badgeEl = null,
     const sb = createSandboxEnvironment();
     state.world = sb.world;
     state.player = sb.player;
+    state.camera.x = sb.player.x;
+    state.camera.y = sb.player.y;
+    state.camera.zoom = 1;
     state.mode = 'menu';
     state.paused = false;
     state.isDead = false;
-    mouse.x = (dom.canvas ? dom.canvas.width : 800) / 2 + 48;
-    mouse.y = (dom.canvas ? dom.canvas.height : 600) / 2;
+
+    const rect = dom.canvas && typeof dom.canvas.getBoundingClientRect === 'function' ? dom.canvas.getBoundingClientRect() : null;
+    const vw = (rect && rect.width > 1) ? rect.width : (dom.canvas && dom.canvas.width > 1 ? dom.canvas.width : (typeof window !== 'undefined' ? window.innerWidth : 800));
+    const vh = (rect && rect.height > 1) ? rect.height : (dom.canvas && dom.canvas.height > 1 ? dom.canvas.height : (typeof window !== 'undefined' ? window.innerHeight : 600));
+    mouse.x = vw / 2 + 48;
+    mouse.y = vh / 2;
 
     const preview = getBuildPreview();
     if (!preview || preview.placeType !== 'wood_wall') {
@@ -354,7 +361,8 @@ export async function runCepaDiagnostics(targetContainer = null, badgeEl = null,
       const ctxOk = ctxEv.defaultPrevented === true;
 
       dom.canvas.dispatchEvent(new MouseEvent('mousedown', { button: 2, bubbles: true, cancelable: true }));
-      const rightOk = mouse.rightDown === true && sb.world.objects.some(o => o.type === 'wood_wall');
+      const placedWall = sb.world.objects.some(o => o.type === 'wood_wall');
+      const rightOk = mouse.rightDown === true && placedWall;
       window.dispatchEvent(new MouseEvent('mouseup', { button: 2, bubbles: true }));
       state.mode = 'menu';
 
