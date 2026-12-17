@@ -248,7 +248,7 @@
     import {
       runCepaDiagnostics, syncCepaFromStorage, applySyncedCepaPayload, subscribeToCepaRealtime,
       getExtendedStorageReport, captureLiveGameSnapshot, getCepaReportText, runDeepFullGameAudit,
-      askCepaAssistant, drawCepaChartsCanvas
+      askCepaAssistant, drawCepaChartsCanvas, describeStorageEntryKey, deleteStorageEntryByKey
     } from './cepa.js';
 
     const listEl = document.getElementById('cepa-tests-list');
@@ -264,10 +264,55 @@
       document.getElementById('cepa-storage-fill').style.width = `${Math.max(2, st.usagePct)}%`;
       const keysEl = document.getElementById('cepa-storage-keys');
       keysEl.innerHTML = '';
-      for (const item of st.entries.slice(0, 5)) {
+      for (const item of st.entries) {
         const row = document.createElement('div');
         row.className = 'cepa-kv-item';
-        row.innerHTML = `<span>${item.key}</span><strong>${item.kb} Ko</strong>`;
+        row.style.display = 'flex';
+        row.style.alignItems = 'center';
+        row.style.justifyContent = 'space-between';
+        row.style.gap = '8px';
+
+        const left = document.createElement('span');
+        left.style.flex = '1';
+        left.style.overflow = 'hidden';
+        left.style.textOverflow = 'ellipsis';
+        left.style.whiteSpace = 'nowrap';
+        left.textContent = item.key;
+
+        const right = document.createElement('div');
+        right.style.display = 'flex';
+        right.style.alignItems = 'center';
+        right.style.gap = '6px';
+
+        const sizeEl = document.createElement('strong');
+        sizeEl.textContent = `${item.kb} Ko`;
+
+        const infoBtn = document.createElement('button');
+        infoBtn.textContent = 'i';
+        infoBtn.title = 'Expliquer cette cle';
+        infoBtn.style.cssText = 'width:22px;height:22px;border-radius:50%;border:1px solid #38bdf8;background:rgba(56,189,248,0.18);color:#bae6fd;font-weight:700;cursor:pointer;font-size:12px;line-height:1;';
+        infoBtn.onclick = () => {
+          const info = describeStorageEntryKey(item.key);
+          alert(`${info.title}\n\n${info.desc}\n\nRisque de suppression : ${info.safe ? 'FAIBLE (sans danger pour vos mondes)' : 'ELEVE (donnee importante)'}`);
+        };
+
+        const delBtn = document.createElement('button');
+        delBtn.textContent = '✕';
+        delBtn.title = 'Supprimer cette entree';
+        delBtn.style.cssText = 'width:22px;height:22px;border-radius:4px;border:1px solid #f87171;background:rgba(248,113,113,0.2);color:#fecaca;font-weight:700;cursor:pointer;font-size:12px;line-height:1;';
+        delBtn.onclick = async () => {
+          const info = describeStorageEntryKey(item.key);
+          const ok = confirm(`Supprimer "${item.key}" (${item.kb} Ko) ?\n\n${info.desc}`);
+          if (!ok) return;
+          await deleteStorageEntryByKey(item.key);
+          refreshStoragePanel();
+        };
+
+        right.appendChild(sizeEl);
+        right.appendChild(infoBtn);
+        right.appendChild(delBtn);
+        row.appendChild(left);
+        row.appendChild(right);
         keysEl.appendChild(row);
       }
     }

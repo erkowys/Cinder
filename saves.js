@@ -422,7 +422,16 @@ export function launchSurvivalRecord(rec) {
   state.currentSurvivalName = rec.name;
   state.isCurrentBasePlate = Boolean(rec.isBasePlate);
 
-  const migratedWorld = migrateLegacyTilesToChunks(rec.world);
+  let sourceWorld = rec.world;
+  const hasChunks = sourceWorld && sourceWorld.chunks && Object.keys(sourceWorld.chunks).length > 0;
+  const hasObjects = sourceWorld && Array.isArray(sourceWorld.objects) && sourceWorld.objects.length > 0;
+  if (rec.isBasePlate && (!hasChunks || !hasObjects)) {
+    const freshBP = createBasePlateRecord();
+    sourceWorld = freshBP.world;
+    rec.player = freshBP.player;
+    writeSingleSurvivalRecord(freshBP, false);
+  }
+  const migratedWorld = migrateLegacyTilesToChunks(sourceWorld);
 
   for (const obj of (migratedWorld.objects || [])) {
     if (obj.type === 'furnace') {

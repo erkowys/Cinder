@@ -911,3 +911,81 @@ export function askCepaAssistant(promptText) {
     metrics
   };
 }
+
+
+// ==================== GESTIONNAIRE INTERACTIF DU STOCKAGE (CEPA) ====================
+export function describeStorageEntryKey(rawKey) {
+  const key = String(rawKey || '');
+  if (key.startsWith('IndexedDB:')) {
+    return {
+      safe: false,
+      title: 'Base IndexedDB — Mondes de CINDER',
+      desc: 'Contient les sauvegardes completes de vos mondes (chunks, constructions, coffres, inventaires). Ne supprimez pas si vous voulez conserver vos parties actives.'
+    };
+  }
+  if (key.includes('cinder_survivals_index')) {
+    return {
+      safe: false,
+      title: 'Index des survies (cinder_survivals_index)',
+      desc: 'Liste legere des metadonnees affichees dans Mes Survies et sur le bouton Continuer. Si vous le supprimez, la liste des parties sera reinitialisee.'
+    };
+  }
+  if (key.includes('cinder_survival_')) {
+    return {
+      safe: true,
+      title: 'Sauvegarde individuelle localStorage',
+      desc: 'Ancienne copie de sauvegarde stockee dans localStorage. Comme les mondes sont desormais dans IndexedDB, vous pouvez la supprimer en toute securite pour liberer de la place.'
+    };
+  }
+  if (key.includes('cinder_save_v06') || key.includes('cinder_survivals_db')) {
+    return {
+      safe: true,
+      title: 'Ancien format de sauvegarde (v0.6 / legacy)',
+      desc: 'Ancienne cle obsolette qui n est plus utilisee par le jeu actuel. Elle peut etre supprimee sans risque.'
+    };
+  }
+  if (key.includes('cinder_cepa_state_v1')) {
+    return {
+      safe: true,
+      title: 'Cache de synchronisation CEPA',
+      desc: 'Dernier etat partage entre le jeu et cepa.html. Vous pouvez le supprimer : il se regenerera automatiquement au prochain lancement.'
+    };
+  }
+  if (key.includes('achievements') || key.includes('codex')) {
+    return {
+      safe: false,
+      title: 'Succes & progression globale',
+      desc: 'Enregistre vos succes debloques. Supprimer cette cle remettra vos succes a zero.'
+    };
+  }
+  if (key.includes('settings') || key.includes('keybinds')) {
+    return {
+      safe: true,
+      title: 'Parametres & touches',
+      desc: 'Contient vos preferences de jeu et raccourcis clavier. Si vous la supprimez, les reglages reviendront par defaut.'
+    };
+  }
+  return {
+    safe: true,
+    title: 'Cle de stockage CINDER',
+    desc: `Donnee locale du navigateur (${key}). Verifiez son utilite avant suppression.`
+  };
+}
+
+export async function deleteStorageEntryByKey(rawKey) {
+  const key = String(rawKey || '');
+  if (key.startsWith('localStorage:')) {
+    const lsKey = key.slice('localStorage:'.length);
+    try { localStorage.removeItem(lsKey); } catch {}
+    return true;
+  }
+  if (key.startsWith('IndexedDB:')) {
+    try {
+      indexedDB.deleteDatabase('CinderSurvivalsDB');
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
