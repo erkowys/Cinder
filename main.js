@@ -1409,9 +1409,11 @@ function loop(now) {
   }
 
   updateV013Systems(dt);
+  const pv = getBuildPreview();
   renderGame(dom.ctx, dom.canvas, {
+    ...state,
     world: state.world, player: state.player, camera: state.camera, timeOfDay: state.timeOfDay, now,
-    shake: state.screenShake, preview,
+    shake: state.screenShake, preview: pv,
     isMenu: state.mode === 'menu',
     activeRoofKeys: state.activeRoofKeys, roofAlpha: state.roofAlpha,
     holdingRoof: state.player.heldItemId === 'wood_roof' || state.player.heldItemId === 'stone_roof',
