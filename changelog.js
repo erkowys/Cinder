@@ -1,6 +1,15 @@
 // ==================== HISTORIQUE DES MISES A JOUR (EXTERNALISE DE index.html) ====================
 export const CHANGELOG = [
   {
+    versionHtml: 'v0.12.16.1 &mdash; Hotfix Menu Claude &amp; Modales',
+    itemsHtml: [
+      "Scene du feu de camp de Claude retablie : fond de #main-menu rendu transparent et empilement z-index corrige pour afficher montagnes, lune, sapins, feu, braises et lucioles.",
+      "Correction ouverture des modales (Mes survies, Nouvelle survie, Succes, Parametres, Update log) : passage de .modal-overlay en z-index 60 au-dessus du menu.",
+      "Harmonisation visuelle des modales avec la DA sombre/braise de Claude (Chakra Petch, bordures fines dorees, coins coupes).",
+      "Bouton Relancer de CEPA dans Parametres reconnecte a runCepaDiagnostics() et scene du menu lancee correctement au demarrage."
+    ]
+  },
+  {
     versionHtml: 'v0.12.16 &mdash; Nouveau menu principal (design Claude)',
     itemsHtml: [
       "Integration exacte du menu principal de Claude : scene animee du feu de camp la nuit (etoiles, montagnes, sapins, braises et lucioles), logo SVG et boutons verticaux.",

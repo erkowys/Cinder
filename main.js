@@ -1296,8 +1296,9 @@ document.querySelectorAll('.settings-tab-btn').forEach(btn => {
   };
 });
 
+initClaudeMenuScene();
 const rerunTestsBtn = document.getElementById('setting-rerun-tests-btn');
-if (rerunTestsBtn) rerunTestsBtn.onclick = () => initClaudeMenuScene();
+if (rerunTestsBtn) rerunTestsBtn.onclick = () => runCepaDiagnostics();
 function updateContinueButton() {
   const sub = document.getElementById('continue-sub');
   const btn = document.getElementById('btn-continue');
