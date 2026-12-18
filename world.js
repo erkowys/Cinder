@@ -526,6 +526,7 @@ export function generateChunk(world, cx, cy) {
           const kind = kindRoll < 0.34 ? 'tight' : (kindRoll < 0.67 ? 'large' : 'deep');
           world.mineEntrances.push({
             id: `mine_${mgx}_${mgy}`,
+            mineSeed: Math.floor(seededRand(world.seed, mgx, mgy, 909) * 1000000000) + 17,
             kind, gx: mgx, gy: mgy,
             x: mgx * TILE_SIZE + 24, y: mgy * TILE_SIZE + 24
           });
@@ -1102,6 +1103,33 @@ export function hasWallBetween(world, x1, y1, x2, y2) {
   return false;
 }
 
+export function getRoomRoofKeys(world, startGx, startGy) {
+  const startKey = `${startGx},${startGy}`;
+  if (!world.roofs || !world.roofs[startKey]) return new Set();
+  const grid = getObjectGrid(world);
+  const hasBarrier = (k) => {
+    const b = grid.get(k);
+    if (!b || !b.length) return false;
+    const o = b[0];
+    return o && (o.type === 'wood_wall' || o.type === 'stone_wall' || o.type === 'wood_glass_wall' || o.type === 'stone_glass_wall' || o.type === 'wood_door' || o.type === 'stone_door');
+  };
+  const visited = new Set([startKey]);
+  const queue = [[startGx, startGy]];
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  while (queue.length > 0 && visited.size < 180) {
+    const [cx, cy] = queue.shift();
+    if (hasBarrier(`${cx},${cy}`) && `${cx},${cy}` !== startKey) continue;
+    for (const [dx, dy] of dirs) {
+      const nx = cx + dx, ny = cy + dy, k = `${nx},${ny}`;
+      if (!visited.has(k) && world.roofs[k]) {
+        visited.add(k);
+        if (!hasBarrier(k)) queue.push([nx, ny]);
+      }
+    }
+  }
+  return visited;
+}
+
 export function getConnectedRoofKeys(world, startGx, startGy) {
   const startKey = `${startGx},${startGy}`;
   if (!world.roofs[startKey]) return new Set();
@@ -1196,7 +1224,7 @@ export function isBlocked(world, px, py, radius, allowWater = true) {
       const gx = Math.floor(cxp / TILE_SIZE);
       const gy = Math.floor(cyp / TILE_SIZE);
       if (gy < 0 || gy >= world.heightTiles || gx < 0 || gx >= world.widthTiles) return true;
-      if (world.mineTiles[gy][gx] !== 2) return true;
+      if (world.mineTiles[gy][gx] !== 2 && world.mineTiles[gy][gx] !== 3) return true;
     }
   }
   if (!allowWater) {
@@ -1598,8 +1626,8 @@ export function computeFleePathTileByTile(world, startX, startY, avoidX, avoidY,
 
 export function generateMineInstance(mineType = 'deep', seed = Date.now()) {
   const kind = ['tight', 'large', 'deep'].includes(mineType) ? mineType : 'deep';
-  const widthTiles = kind === 'tight' ? 22 : (kind === 'large' ? 38 : 34);
-  const heightTiles = kind === 'tight' ? 22 : (kind === 'large' ? 36 : 36);
+  const widthTiles = kind === 'tight' ? 24 : (kind === 'large' ? 40 : 46);
+  const heightTiles = kind === 'tight' ? 24 : (kind === 'large' ? 38 : 44);
   const corridorWidth = kind === 'tight' ? 2 : 3;
 
   const tiles = [];
@@ -1623,11 +1651,11 @@ export function generateMineInstance(mineType = 'deep', seed = Date.now()) {
   };
 
   carveRoom(cx - 1, cy - 1, 4, 4);
-  const steps = kind === 'tight' ? 48 : (kind === 'large' ? 95 : 85);
+  const steps = kind === 'tight' ? 54 : (kind === 'large' ? 115 : 140);
   for (let i = 0; i < steps; i++) {
     const dir = Math.floor(rand() * 4);
-    cx = Math.max(3, Math.min(widthTiles - 4, cx + (dir === 1 ? 1 : (dir === 3 ? -1 : 0))));
-    cy = Math.max(3, Math.min(heightTiles - 4, cy + (dir === 0 ? 1 : (dir === 2 ? -1 : 0))));
+    cx = Math.max(3, Math.min(widthTiles - 5, cx + (dir === 1 ? 1 : (dir === 3 ? -1 : 0))));
+    cy = Math.max(3, Math.min(heightTiles - 5, cy + (dir === 0 ? 1 : (dir === 2 ? -1 : 0))));
     for (let oy = 0; oy < corridorWidth; oy++) {
       for (let ox = 0; ox < corridorWidth; ox++) {
         tiles[Math.min(heightTiles - 2, cy + oy)][Math.min(widthTiles - 2, cx + ox)] = 2;
@@ -1636,9 +1664,28 @@ export function generateMineInstance(mineType = 'deep', seed = Date.now()) {
     if (rand() < 0.14) carveRoom(cx - 2, cy - 2, 5, 5);
   }
 
-  const bossRoomX = Math.max(4, widthTiles - 9);
-  const bossRoomY = Math.max(4, Math.floor(heightTiles / 2) - 4);
-  carveRoom(bossRoomX, bossRoomY, 7, 7);
+  // Relier proprement vers le fond le plus profond de la mine (Temple des Yeux)
+  const bossRoomX = Math.max(6, widthTiles - 11);
+  const bossRoomY = Math.max(6, Math.floor(heightTiles / 2) - 4);
+  let tx = cx, ty = cy;
+  while (tx < bossRoomX) {
+    tx++;
+    tiles[ty][tx] = 2;
+    if (ty + 1 < heightTiles - 2) tiles[ty + 1][tx] = 2;
+  }
+  while (ty !== bossRoomY + 3) {
+    ty += ty < bossRoomY + 3 ? 1 : -1;
+    tiles[ty][tx] = 2;
+    if (tx - 1 > 1) tiles[ty][tx - 1] = 2;
+  }
+
+  // Temple des Yeux au plus profond de la mine (dalles sacrees mt === 3 pour les mines profondes)
+  const templeTile = kind === 'deep' ? 3 : 2;
+  for (let yy = Math.max(2, bossRoomY); yy < Math.min(heightTiles - 2, bossRoomY + 8); yy++) {
+    for (let xx = Math.max(2, bossRoomX); xx < Math.min(widthTiles - 2, bossRoomX + 8); xx++) {
+      tiles[yy][xx] = templeTile;
+    }
+  }
 
   const objects = [], mobs = [];
   for (let y = 2; y < heightTiles - 2; y++) {
@@ -1677,7 +1724,7 @@ export function generateMineInstance(mineType = 'deep', seed = Date.now()) {
 
   return {
     id: 'mine_' + seed, isMine: true, kind, profileName: `Mine (${kind})`,
-    widthTiles, heightTiles, mineTiles: tiles, mineWallHp: {}, exitPos,
+    widthTiles, heightTiles, mineTiles: tiles, mineWallHp: {}, exitPos, templePos: kind === 'deep' ? { gx: bossRoomX + 4, gy: bossRoomY + 4 } : null,
     spawnX: exitPos.gx * TILE_SIZE + 24, spawnY: exitPos.gy * TILE_SIZE + 24,
     chunks: {}, floors: {}, roofs: {}, holes: {}, treasures: [], waypoints: [],
     saplings: [], droppedItems: [], tilledPlots: {}, mineEntrances: [], thrownSpears: [],

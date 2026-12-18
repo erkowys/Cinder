@@ -9,6 +9,10 @@ export function tickThrownSpears(dt) {
   if (!Array.isArray(world.thrownSpears)) world.thrownSpears = [];
 
   const dropSpearAt = (sp, x, y) => {
+    if (typeof sp.durability === 'number' && sp.durability <= 0) {
+      addFloatingText(x, y - 16, 'Lance brisee !', '#ff7675', true);
+      return;
+    }
     const slotObj = { id: sp.itemId, count: 1 };
     if (typeof sp.durability === 'number') slotObj.durability = sp.durability;
     world.droppedItems.push({
@@ -49,6 +53,7 @@ export function tickThrownSpears(dt) {
       const hitMob = world.mobs[hitMobIdx];
       hitMob.hp -= sp.dmg;
       hitMob.hurtTimer = 0.25;
+      if (typeof sp.durability === 'number') sp.durability -= 5;
       if (hitMob.isEyeman && hitMob.dormant) {
         hitMob.dormant = false;
         hitMob.state = 'chase';
@@ -70,6 +75,7 @@ export function tickThrownSpears(dt) {
       const hitAnimal = world.animals[hitAnimalIdx];
       hitAnimal.hp -= sp.dmg;
       hitAnimal.hurtTimer = 0.25;
+      if (typeof sp.durability === 'number') sp.durability -= 5;
       if (state.player.heldItemId !== 'feather') hitAnimal.state = 'flee';
       addParticles(sp.x, sp.y, '#f59e0b', 6);
       if (hitAnimal.hp <= 0) {

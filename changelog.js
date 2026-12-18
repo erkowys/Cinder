@@ -1,6 +1,15 @@
 // ==================== HISTORIQUE DES MISES A JOUR (EXTERNALISE DE index.html) ====================
 export const CHANGELOG = [
   {
+    versionHtml: 'v0.13.9 &mdash; Sprites Fer/Lances/Oeil, Temple des Yeux, Carte Mine &amp; Codex Refait',
+    itemsHtml: [
+      "Sprites entierement retravailles : toutes les Lances (Bois/Pierre/Silex/Fer), Pioche en Fer & Hache en Fer alignees sur la DA blanche eclatante de l Epee en Fer, et Epee de l Oeil avec l Oeil d Eyeman dans la garde et lame bleu cyan.",
+      "Mines : mine profonde agrandie avec vrai Temple des Yeux au plus profond, seed unique par entree, carte complete (touche U) fonctionnelle dans les mines, vitesse de cassage selon la pioche, et silence sur les murs indestructibles.",
+      "Gameplay : items jetes projetes beaucoup plus loin, regard par fenetre exterieure limite a la piece derriere la vitre, durabilite des lances (-1 melee / -5 au lancer sur cible), et Farine debloquee uniquement apres recolte de Ble.",
+      "Codex v0.13 reecrit en vrai guide de terrain sans pourcentages, avec les 3 Seaux regroupes sur une page et l Arrosoir multi-etats."
+    ]
+  },
+  {
     versionHtml: 'v0.13.8 &mdash; Mines Isolees, Parois Minables &amp; Fer Blanc-Rose/Blanc',
     itemsHtml: [
       "Mines 100% isolees de l Overworld : plus aucun chunk, arbre, buisson ou nuage de surface dans la mine, et vraie obscurite souterraine (niveau nuit).",

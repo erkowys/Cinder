@@ -1006,37 +1006,98 @@ export function drawItemSprite(ctx, itemId, size = 32, slotData = null) {
       break;
     }
     case 'iron_axe': {
-      ctx.strokeStyle = '#3b2210'; ctx.lineWidth = 4.6;
-      ctx.beginPath(); ctx.moveTo(-9, 11); ctx.lineTo(6, -7); ctx.stroke();
-      ctx.strokeStyle = '#8b5a2b'; ctx.lineWidth = 2.6;
-      ctx.beginPath(); ctx.moveTo(-9, 11); ctx.lineTo(6, -7); ctx.stroke();
-      ctx.fillStyle = '#d0dae4'; ctx.strokeStyle = '#1e242b'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(1, -10); ctx.lineTo(12, -8); ctx.lineTo(11, 2); ctx.lineTo(3, 0); ctx.closePath();
-      ctx.fill(); ctx.stroke();
+      // Hache en Fer dans la meme DA que l'Epee en Fer : fer blanc pur eclatant + virole acier/or + manche travaille
+      ctx.rotate(-0.7);
+      // Manche gaine cuir + pommeau metallique
+      ctx.fillStyle = '#5c381c'; ctx.strokeStyle = '#181412'; ctx.lineWidth = 1.5;
+      ctx.fillRect(-14.5, -2.1, 21.5, 4.2); ctx.strokeRect(-14.5, -2.1, 21.5, 4.2);
+      ctx.fillStyle = '#3b2414'; ctx.fillRect(-13.5, -1.8, 7.5, 3.6);
+      ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.arc(-15, 0, 2.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // Virole acier sombre + liseret dore
+      ctx.fillStyle = '#334155'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.4;
+      ctx.fillRect(3.2, -3.4, 5.2, 6.8); ctx.strokeRect(3.2, -3.4, 5.2, 6.8);
+      ctx.fillStyle = '#eab308'; ctx.fillRect(4.8, -2.6, 2.0, 5.2);
+      // Fer de hache large BLANC eclatant avec tranchant argente
+      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(2.5, -3.2); ctx.lineTo(8.5, -3.5);
+      ctx.quadraticCurveTo(13.8, -6.8, 12.2, -11.5);
+      ctx.quadraticCurveTo(6.5, -12.6, 1.5, -8.5);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath(); ctx.moveTo(3.2, -7.8); ctx.quadraticCurveTo(7.5, -10.8, 11.4, -10.4); ctx.lineTo(10.6, -7.2); ctx.closePath(); ctx.fill();
+      // Contre-marteau arriere
+      ctx.fillStyle = '#cbd5e1'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.3;
+      ctx.fillRect(4.0, 3.2, 4.2, 3.4); ctx.strokeRect(4.0, 3.2, 4.2, 3.4);
       break;
     }
     case 'iron_pick': {
-      ctx.strokeStyle = '#3b2210'; ctx.lineWidth = 4.6;
-      ctx.beginPath(); ctx.moveTo(-9, 11); ctx.lineTo(6, -7); ctx.stroke();
-      ctx.strokeStyle = '#8b5a2b'; ctx.lineWidth = 2.6;
-      ctx.beginPath(); ctx.moveTo(-9, 11); ctx.lineTo(6, -7); ctx.stroke();
-      ctx.fillStyle = '#d0dae4'; ctx.strokeStyle = '#1e242b'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(-2, -10); ctx.quadraticCurveTo(6, -13, 13, -3); ctx.lineTo(9, -2); ctx.quadraticCurveTo(5, -7, 0, -6); ctx.closePath();
-      ctx.fill(); ctx.stroke();
+      // Pioche en Fer dans la meme DA que l'Epee en Fer : double pointe blanche pure + virole acier/or + pommeau
+      ctx.rotate(-0.7);
+      ctx.fillStyle = '#5c381c'; ctx.strokeStyle = '#181412'; ctx.lineWidth = 1.5;
+      ctx.fillRect(-14.5, -2.1, 21.8, 4.2); ctx.strokeRect(-14.5, -2.1, 21.8, 4.2);
+      ctx.fillStyle = '#3b2414'; ctx.fillRect(-13.5, -1.8, 7.5, 3.6);
+      ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.arc(-15, 0, 2.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // Tete courbee en acier BLANC eclatant
+      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(4.2, -2.6);
+      ctx.quadraticCurveTo(7.5, -8.5, 3.0, -13.4);
+      ctx.quadraticCurveTo(10.5, -9.8, 10.6, 0);
+      ctx.quadraticCurveTo(10.5, 9.8, 3.0, 13.4);
+      ctx.quadraticCurveTo(7.5, 8.5, 4.2, 2.6);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      // Biseau argente + virole acier/or au centre
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath(); ctx.moveTo(6.8, -1.5); ctx.quadraticCurveTo(9.2, -6.5, 5.2, -11.4); ctx.quadraticCurveTo(9.4, -7.2, 9.5, 0); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#334155'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.4;
+      ctx.fillRect(3.6, -3.5, 5.0, 7.0); ctx.strokeRect(3.6, -3.5, 5.0, 7.0);
+      ctx.fillStyle = '#eab308'; ctx.fillRect(5.1, -2.4, 2.0, 4.8);
       break;
     }
     case 'wood_spear':
     case 'stone_spear':
     case 'flint_spear':
     case 'iron_spear': {
-      const tipCol = itemId.startsWith('wood_') ? '#c78b52'
-        : itemId.startsWith('stone_') ? '#b0bac5'
-        : itemId.startsWith('flint_') ? '#718096' : '#dce6f0';
-      ctx.strokeStyle = '#6b4226'; ctx.lineWidth = 2.8;
-      ctx.beginPath(); ctx.moveTo(-11, 11); ctx.lineTo(7, -7); ctx.stroke();
-      ctx.fillStyle = tipCol; ctx.strokeStyle = '#1f2933'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(4, -10); ctx.lineTo(12, -12); ctx.lineTo(10, -4); ctx.closePath();
-      ctx.fill(); ctx.stroke();
+      // Vraies lances soignees : longue hampe affinee, ligature cuir/metal, pointe travaillée par materiau
+      const isWood = itemId === 'wood_spear';
+      const isStone = itemId === 'stone_spear';
+      const isFlint = itemId === 'flint_spear';
+      const isIron = itemId === 'iron_spear';
+      const tipLight = isWood ? '#d49a5e' : (isStone ? '#b8c2cc' : (isFlint ? '#7a8899' : '#ffffff'));
+      const tipDark = isWood ? '#8f5928' : (isStone ? '#76828e' : (isFlint ? '#3c4654' : '#cbd5e1'));
+      ctx.rotate(-0.75);
+      // Longue hampe affinee
+      ctx.fillStyle = isIron ? '#4a2e18' : '#7c4d25';
+      ctx.strokeStyle = '#24140a'; ctx.lineWidth = 1.4;
+      ctx.fillRect(-16.5, -1.7, 23.0, 3.4); ctx.strokeRect(-16.5, -1.7, 23.0, 3.4);
+      // Embout arriere
+      ctx.fillStyle = isIron ? '#e2e8f0' : '#4a2e18';
+      ctx.fillRect(-17.2, -2.0, 2.6, 4.0);
+      // Ligature / collet sous la pointe
+      ctx.fillStyle = isIron ? '#334155' : '#a16207';
+      ctx.strokeStyle = '#181412'; ctx.lineWidth = 1.2;
+      ctx.fillRect(4.0, -2.6, 3.2, 5.2); ctx.strokeRect(4.0, -2.6, 3.2, 5.2);
+      if (isIron) { ctx.fillStyle = '#eab308'; ctx.fillRect(5.0, -2.2, 1.3, 4.4); }
+      // Fer de lance en losange allonge avec arete centrale
+      ctx.fillStyle = tipLight; ctx.strokeStyle = isIron ? '#334155' : '#1e242b'; ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(6.6, -2.2);
+      ctx.lineTo(10.5, -4.4);
+      ctx.lineTo(17.8, 0);
+      ctx.lineTo(10.5, 4.4);
+      ctx.lineTo(6.6, 2.2);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      // Facette inferieure ombree
+      ctx.fillStyle = tipDark;
+      ctx.beginPath();
+      ctx.moveTo(6.8, 0); ctx.lineTo(17.2, 0); ctx.lineTo(10.5, 3.9); ctx.lineTo(6.8, 1.9);
+      ctx.closePath(); ctx.fill();
+      // Reflet central lumineux
+      ctx.strokeStyle = isIron ? '#ffffff' : 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(7.8, 0); ctx.lineTo(15.2, 0); ctx.stroke();
       break;
     }
     case 'chicken_raw':
@@ -1131,12 +1192,37 @@ export function drawItemSprite(ctx, itemId, size = 32, slotData = null) {
       break;
     }
     case 'eye_sword': {
-      ctx.fillStyle = '#38bdf8';
-      ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(-3, 4); ctx.lineTo(9, -11); ctx.lineTo(11, -9); ctx.lineTo(-1, 6); ctx.closePath();
-      ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.4;
-      ctx.beginPath(); ctx.moveTo(-6, 1); ctx.lineTo(0, 7); ctx.moveTo(-8, 8); ctx.lineTo(-2, 2); ctx.stroke();
+      // Base d'Epee en Fer + Oeil de l'Eyeman incruste dans la garde/manche + lame bleu cyan lumineux
+      ctx.rotate(-0.7);
+      // Poignee sombre + pommeau cyan
+      ctx.fillStyle = '#1e1b4b'; ctx.strokeStyle = '#090d16'; ctx.lineWidth = 1.5;
+      ctx.fillRect(-14.5, -2.2, 8.2, 4.4); ctx.strokeRect(-14.5, -2.2, 8.2, 4.4);
+      ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(-15, 0, 3.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // Grande lame BLEU CYAN lumineuse (meme silhouette puissante que l'Epee en Fer)
+      ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-2.8, -4.8); ctx.lineTo(10.8, -3.8); ctx.lineTo(16.6, 0);
+      ctx.lineTo(10.8, 3.8); ctx.lineTo(-2.8, 4.8);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      // Reflet superieur blanc-cyan + gorge centrale eclatante
+      ctx.fillStyle = '#bae6fd';
+      ctx.beginPath(); ctx.moveTo(-2.4, -4.1); ctx.lineTo(10.6, -3.2); ctx.lineTo(15.4, 0); ctx.lineTo(10.6, -0.3); ctx.lineTo(-2.4, -0.3); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.moveTo(-1.0, 0); ctx.lineTo(12.2, 0); ctx.stroke();
+      // Garde croisee sombre renforcee
+      ctx.fillStyle = '#1e293b'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-6.8, -10.2); ctx.lineTo(-3.0, -8.8); ctx.lineTo(-2.2, 0);
+      ctx.lineTo(-3.0, 8.8); ctx.lineTo(-6.8, 10.2); ctx.lineTo(-7.8, 0);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      // Oeil de l'Eyeman incruste au coeur de la garde / manche
+      ctx.fillStyle = '#e0f2fe'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.ellipse(-5.0, 0, 3.6, 4.4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#0284c7';
+      ctx.beginPath(); ctx.arc(-5.0, 0, 2.3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#090d16';
+      ctx.beginPath(); ctx.ellipse(-5.0, 0, 0.9, 1.9, 0, 0, Math.PI * 2); ctx.fill();
       break;
     }
     case 'iron_helmet': {

@@ -401,7 +401,7 @@ export function createNewSurvivalRecord(name) {
     world: {
       seed: w.seed, profileIndex: w.profileIndex, profileName: w.profileName,
       isBasePlate: false, spawnX: w.spawnX, spawnY: w.spawnY,
-      chunks: w.chunks, floors: {}, roofs: {}, objects: w.objects, animals: w.animals, corpses: [], mobs: []
+      chunks: w.chunks, floors: {}, roofs: {}, mineEntrances: w.mineEntrances || [], objects: w.objects, animals: w.animals, corpses: [], mobs: []
     }
   };
 }

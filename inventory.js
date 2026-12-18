@@ -60,6 +60,7 @@ export function isRecipeUnlocked(r) {
     if (state.mode === 'playing') state.unlockedRecipes.add(rKey);
     return true;
   }
+  if (r.output === 'flour' && !state.seenMaterials.has('wheat')) return false;
   if (state.unlockedRecipes.has(rKey)) return true;
   if (state.mode !== 'playing') return false;
   const hasCanteen = !r.anyCanteen || CANTEEN_IDS_UNLOCK.some(id => state.seenMaterials.has(id));
@@ -619,8 +620,10 @@ export function spawnDroppedItemAt(slotData, originX, originY, fixedAngle = null
 
 export function spawnDroppedItem(slotData) {
   if (!slotData || !ITEMS[slotData.id] || !state.world || !state.player) return null;
-  const ang = (state.player.angle || 0) + (Math.random() - 0.5) * 0.45;
-  return spawnDroppedItemAt(slotData, state.player.x, state.player.y, ang, 28, 38);
+  const ang = (state.player.angle || 0) + (Math.random() - 0.5) * 0.28;
+  const entry = spawnDroppedItemAt(slotData, state.player.x, state.player.y, ang, 64, 82);
+  if (entry) entry.pickupDelay = 1.25;
+  return entry;
 }
 
 export function dropInventorySlot(slotIndex) {

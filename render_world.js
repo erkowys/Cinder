@@ -535,6 +535,13 @@ export function renderWorldGroundAndObjects(ctx, rCtx) {
           ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
           ctx.fillStyle = 'rgba(255,255,255,0.025)';
           ctx.fillRect(px + 3, py + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+        } else if (mt === 3) {
+          // Dalles sacrees du Temple des Yeux (bleu-ardoise grave avec filets cyan)
+          ctx.fillStyle = ((x + y) & 1) === 0 ? '#1b2234' : '#171d2c';
+          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+          ctx.lineWidth = 1.2;
+          ctx.strokeRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
         } else if (mt === 1) {
           ctx.fillStyle = '#161820';
           ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
@@ -560,6 +567,25 @@ export function renderWorldGroundAndObjects(ctx, rCtx) {
           ctx.strokeRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
         }
       }
+    }
+    if (world.templePos) {
+      const tx = world.templePos.gx * TILE_SIZE;
+      const ty = world.templePos.gy * TILE_SIZE;
+      const pulse = 0.72 + Math.sin(now * 0.004) * 0.28;
+      ctx.save();
+      ctx.translate(tx, ty);
+      const tg = ctx.createRadialGradient(0, 0, 12, 0, 0, 110);
+      tg.addColorStop(0, `rgba(56, 189, 248, ${0.26 * pulse})`);
+      tg.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = tg;
+      ctx.beginPath(); ctx.arc(0, 0, 110, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = `rgba(125, 211, 252, ${0.55 * pulse})`;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-48, 0); ctx.quadraticCurveTo(0, -34, 48, 0); ctx.quadraticCurveTo(0, 34, -48, 0);
+      ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
     }
     if (world.exitPos) {
       const ex = world.exitPos.gx * TILE_SIZE + 24;

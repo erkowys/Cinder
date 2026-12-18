@@ -9,7 +9,7 @@ import {
   getWindowOutwardAngle, buildSolidWallSet, isPointInWindowArc, computeDarkness,
   renderAmbientGlowsAndLife, renderScreenLightingOverlays
 } from './render_lighting.js';
-import { getConnectedRoofKeys } from './world.js';
+import { getRoomRoofKeys } from './world.js';
 import {
   renderHudCompassIndicators, renderMinimap, renderTreasureMap, renderWorldMap
 } from './render_ui.js';
@@ -62,11 +62,19 @@ export function renderGame(ctx, canvas, state) {
   let peekRoofKeys = null;
   if (!isMenu && !underRoof && nearGlassWindows.length > 0 && world.roofs) {
     for (const w of nearGlassWindows) {
-      if (Math.hypot(w.x - player.x, w.y - player.y) > 110) continue;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const rk = `${w.gx + dx},${w.gy + dy}`;
+      if (Math.hypot(w.x - player.x, w.y - player.y) > 105) continue;
+      // Regarder dans la direction opposee au joueur (l'interieur de la salle derriere la vitre)
+      const dxP = w.x - player.x;
+      const dyP = w.y - player.y;
+      const primaryDirs = Math.abs(dxP) >= Math.abs(dyP)
+        ? [[Math.sign(dxP) || 1, 0], [0, 1], [0, -1]]
+        : [[0, Math.sign(dyP) || 1], [1, 0], [-1, 0]];
+      for (const [dx, dy] of primaryDirs) {
+        const rx = w.gx + dx, ry = w.gy + dy;
+        const rk = `${rx},${ry}`;
         if (world.roofs[rk]) {
-          peekRoofKeys = getConnectedRoofKeys(world, w.gx + dx, w.gy + dy);
+          peekRoofKeys = getRoomRoofKeys(world, rx, ry);
+          peekRoofKeys.add(`${w.gx},${w.gy}`);
           break;
         }
       }

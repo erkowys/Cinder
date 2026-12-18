@@ -37,7 +37,8 @@ export function tryInteractMinePortal() {
   if (!Array.isArray(world.mineEntrances)) return false;
   for (const me of world.mineEntrances) {
     if (Math.hypot(state.player.x - me.x, state.player.y - me.y) <= 92) {
-      const mine = generateMineInstance(me.kind || 'deep', Date.now());
+      if (!me.mineSeed) me.mineSeed = Math.floor(Math.random() * 1000000000) + 101;
+      const mine = generateMineInstance(me.kind || 'deep', me.mineSeed);
       mine.returnX = me.x;
       mine.returnY = me.y;
       state.overworldBackup = state.world;

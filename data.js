@@ -1,4 +1,4 @@
-export const GAME_VERSION = '0.13.8';
+export const GAME_VERSION = '0.13.9';
 export const TILE_SIZE = 48;
 export const CHUNK_SIZE = 16;
 
@@ -141,8 +141,8 @@ export const ITEMS = {
   // --- v0.13 Fer, Outils/Armures en Fer, Eyeman, Eye & Eye Sword ---
   iron_ore: { id: 'iron_ore', name: 'Minerai de Fer', type: 'resource', sortGroup: 1, maxStack: 64, color: '#efd2d8', info: 'Minerai brut blanc-rose extrait dans les mines ou rarement en surface. Se fond dans une Fonderie / Four en Lingot de Fer.' },
   iron_ingot: { id: 'iron_ingot', name: 'Lingot de Fer', type: 'resource', sortGroup: 1, maxStack: 64, color: '#ffffff', info: 'Lingot de fer blanc pur forge pour outils, armes, armure, arrosoir et seau.' },
-  iron_axe: { id: 'iron_axe', name: 'Hache en Fer', type: 'tool', toolType: 'axe', tier: 4, power: 42, speedMult: 2.35, sortGroup: 2, maxStack: 1, durability: 340, maxDurability: 340, color: '#c9d3de', info: 'Abat rapidement tous les arbres et grands arbres.' },
-  iron_pick: { id: 'iron_pick', name: 'Pioche en Fer', type: 'tool', toolType: 'pick', tier: 4, power: 42, speedMult: 2.35, sortGroup: 2, maxStack: 1, durability: 340, maxDurability: 340, color: '#c9d3de', info: 'Mine rapidement la pierre, le charbon et le minerai de fer.' },
+  iron_axe: { id: 'iron_axe', name: 'Hache en Fer', type: 'tool', toolType: 'axe', tier: 4, power: 64, cooldown: 0.22, speedMult: 2.4, sortGroup: 2, maxStack: 1, durability: 340, maxDurability: 340, color: '#ffffff', info: 'Hache forgee en fer blanc tranchant rapidement tous les arbres.' },
+  iron_pick: { id: 'iron_pick', name: 'Pioche en Fer', type: 'tool', toolType: 'pick', tier: 4, power: 68, cooldown: 0.22, speedMult: 2.4, sortGroup: 2, maxStack: 1, durability: 340, maxDurability: 340, color: '#ffffff', info: 'Pioche en fer blanc brisant en un rien de temps pierre, charbon, fer et parois de mine.' },
   iron_sword: { id: 'iron_sword', name: 'Epee en Fer', type: 'weapon', toolType: 'sword', weaponKind: 'sword', dmg: 44, power: 44, knockback: 6.5, cooldown: 0.34, range: 56, sortGroup: 2, maxStack: 1, durability: 340, maxDurability: 340, color: '#d6e0ea', info: 'Epee solide en fer forge.' },
   iron_helmet: { id: 'iron_helmet', name: 'Casque en Fer', type: 'armor', slot: 'helmet', defense: 0.14, sortGroup: 2, maxStack: 1, durability: 260, maxDurability: 260, color: '#c4ced9', info: 'Casque en fer : -14% de degats recus.' },
   iron_chestplate: { id: 'iron_chestplate', name: 'Plastron en Fer', type: 'armor', slot: 'chestplate', defense: 0.24, sortGroup: 2, maxStack: 1, durability: 360, maxDurability: 360, color: '#c4ced9', info: 'Plastron en fer : -24% de degats recus.' },
@@ -347,7 +347,7 @@ export const CODEX_ENTITIES = [
     name: "Poulet",
     sprite: "entity_chicken",
     stats: "22 PV",
-    lore: "Oiseau vif qui evolue souvent en duo, trio ou groupe en picorant le sol. Il court environ 10% plus vite que vous lorsqu il fuit, mais le frapper avec une plume ne l effraie pas. Drop viande, plume (40%) et oeuf (5%)."
+    lore: "Petit oiseau terrestre au plumage blanc qui sillonne les clairieres et les abords des plaines en petits groupes bruyants. Toujours aux aguets entre deux coups de bec dans la terre, il detale a une allure nettement superieure a celle d un survivant des qu il sent le danger. Chasse avec patience ou a distance, il fournit une viande tendre, des plumes legeres et parfois un oeuf frais."
   },
   {
     id: "entity_eyeman",
@@ -355,23 +355,23 @@ export const CODEX_ENTITIES = [
     name: "Eyeman",
     sprite: "entity_eyeman",
     stats: "165 PV",
-    lore: "Gardien de la grande salle des mines profondes. Immobile jusqu a ce qu on l attaque, il se reveille alors et se teleporte pres de vous sans se coincer dans les murs. Sa defaite libere les Eyemen dans l Overworld et drop un Oeil d Eyeman."
+    lore: "Entite silencieuse tapie au coeur du Temple des Yeux, au plus profond des mines souterraines. Sa silhouette obscure est dominee par un unique oeil cyan lumineux qui semble sonder l obscurite. Tant que personne ne trouble son sanctuaire, il demeure fige ; une fois eveille, il se dematerialise dans une gerbe d etincelles sombres pour surgir dans le dos de sa proie. On raconte que la chute du premier gardien brise le sceau qui retenait ses semblables loin de la surface."
   },
   {
     id: "cake",
     tab: "gear",
     name: "Gateau",
     sprite: "cake",
-    stats: "45 Faim / +28 PV",
-    lore: "Gateau prepare sans sucre ajoute (farine, lait et oeuf). Bien qu il soit sans sucre ajoute, il reste riche et nourrissant."
+    stats: "Repas complet",
+    lore: "Patisserie rustique cuite a partir de farine moulue, de lait frais et d oeuf, sans le moindre grain de sucre ajoute. Sa mie dense et parfumee offre un reconfort durable apres une longue expedition souterraine."
   },
   {
     id: "eye_sword",
     tab: "gear",
     name: "Epee de l'Oeil",
     sprite: "eye_sword",
-    stats: "85 Degats / CD 30s",
-    lore: "Lame surpuissante assemblee au Combineur avec une Epee en Fer, 5 Yeux d Eyeman, du verre et du silex. Clic droit : teleportation aleatoire toutes les 30 secondes."
+    stats: "Lame de la Faille",
+    lore: "Forge d exception nee de l union d une Epee en Fer et des yeux cristallins d Eyemen au Combineur. Un oeil cyan enchasse dans sa garde pulse au rythme de son porteur : en canalisation, l arme dechire brievement l espace pour projeter le survivant hors d une impasse."
   },
   {
     id: "entity_tree",
@@ -456,42 +456,42 @@ export const CODEX_ENTITIES = [
 ];
 
 export const CODEX_BASE_INFO = {
-  wheat_seed: "Graine de ble obtenue dans 25% des trous creuses a la pelle. Se plante sur une parcelle labouree a la houe.",
-  wheat: "Cereale doree recoltee sur un champ de ble mur (clic droit). Trois epis permettent de moudre de la farine.",
-  flour: "Poudre fine obtenue a partir de 3 Ble. Indispensable pour preparer le Pain et le Gateau.",
-  bread: "Miche de pain doree offrant un apport nutritif moyen en faim et un soin eleve (34 PV), mais aucune hydratation.",
-  milk_bucket: "Seau rempli de lait frais recolte sur une vache via le mini-jeu de traite. Restaure faim/soif et sert au Gateau.",
-  cake: "Gateau moelleux prepare sans sucre ajoute avec farine, lait et oeuf. Restaure fortement faim et sante.",
-  watering_can: "Arrosoir en fer (8 charges). Se remplit pres de l eau ou via un seau. Clic droit sur une parcelle pour l arroser.",
-  bucket_empty: "Seau vide en fer. Permet de puiser de l eau ou de traire une vache (mini-jeu en 3 clics).",
-  bucket_water: "Seau rempli d eau. Clic droit pour transferer son eau dans un arrosoir ou une gourde.",
-  wood_hoe: "Houe en bois pour labourer la terre (clic droit sur l herbe) et preparer vos champs de ble.",
-  stone_hoe: "Houe en pierre plus rapide et durable que le bois. Debloquee des la premiere graine trouvee.",
-  flint_hoe: "Houe en silex taille tres vive. Debloquee des la premiere graine trouvee.",
-  iron_hoe: "Houe en fer forge offrant la meilleure resistance agricole.",
-  wood_spear: "Lance a deux mains en bois. Clic gauche : estoc a longue portee. Clic droit : lancer (reste plantee sur la cible).",
-  stone_spear: "Lance a deux mains en pierre. Efficace contre zombies, squelettes et chasse.",
-  flint_spear: "Lance a deux mains en silex, rapide au corps a corps et percutante au lancer.",
-  iron_spear: "Lance a deux mains en fer forge, longue allonge et degats eleves au lancer.",
-  chicken_raw: "Viande de poulet crue. A cuire dans un Four pour une meilleure nutrition.",
-  chicken_cooked: "Poulet roti croustillant restaurant efficacement faim et sante.",
-  feather: "Plume legere de poulet (40% de drop). Frapper un poulet avec ne l effraie pas. Sert a fabriquer un Livre.",
-  egg_raw: "Oeuf frais (5% de drop sur un poulet). Restaure un peu de faim et de soif.",
-  egg_cooked: "Oeuf cuit au Four : restaure integralement la jauge de faim (100 points).",
-  book_item: "Carnet/livre inscriptible et signable a la plume.",
-  iron_ore: "Minerai metallique brut extrait dans les mines ou rarement en surface. A fondre en Lingot de Fer.",
-  iron_ingot: "Lingot de fer forge indispensable pour les outils, armes, armures, seau et arrosoir.",
-  iron_axe: "Hache en fer forge abatant rapidement les arbres et grands arbres.",
-  iron_pick: "Pioche en fer forge extrayant la pierre, le charbon et le minerai de fer.",
-  iron_sword: "Epee en fer equilibree et resistante pour les combats nocturnes et les mines.",
-  iron_helmet: "Casque en fer reduisant les degats recus de 14%.",
-  iron_chestplate: "Plastron en fer reduisant les degats recus de 24%.",
-  iron_leggings: "Jambieres en fer reduisant les degats recus de 18%.",
-  eyeman_eye: "Oeil mystique drop par un Eyeman. Cinq yeux sont requis au Combineur pour forger l Epee de l Oeil.",
-  eye_sword: "Epee surpuissante forgee au Combineur. Clic droit : teleportation aleatoire toutes les 30 secondes.",
-  entity_chicken: "Oiseau vif vivant en groupe qui picore le sol et fuit 10% plus vite que vous.",
-  entity_eyeman: "Gardien teleporteur des mines profondes. Sa defaite libere les Eyemen dans l Overworld.",
-  entity_iron_ore_rock: "Filon de minerai de fer brut couleur rouille/ocre. Se mine a la pioche pour obtenir du Minerai de Fer a fondre en lingots.",
+  wheat_seed: "Petite graine rustique enfouie dans la terre meuble et parfois mise au jour en creusant a la pelle. Semee dans un sillon fraichement laboure, elle germe pour former un champ de ble dore.",
+  wheat: "Gerbe de ble mur recoltee a la main sur une parcelle arrivee a maturite. Ces epis dores constituent la base de l agriculture de l archipel et permettent de moudre de la farine.",
+  flour: "Poudre claire et fine obtenue en broyant des epis de ble. Elle ouvre l acces a la boulangerie de camp, permettant de petrir du pain nourrissant ou un gateau complet.",
+  bread: "Miche doree a la croute croustillante, preparee a partir de farine. Tres reconfortante pour la vitalite apres une nuit agitee, elle reste seche et ne remplace pas une bonne gourde d eau.",
+  milk_bucket: "Seau rempli de lait frais recolte patiemment sur une vache des prairies. Boisson douce et nourrissante, il entre egalement dans la confection des gateaux.",
+  cake: "Gateau moelleux prepare sans sucre ajoute a partir de farine, de lait et d oeuf. Sa richesse en fait une provision ideale avant de descendre explorer une mine profonde.",
+  watering_can: "Arrosoir en fer forge concu pour irriguer regulierement vos sillons. Rempli au bord d un point d eau ou a l aide d un seau, il maintient la terre humide et accelere nettement la pousse du ble.",
+  bucket_empty: "Recipient robuste en fer forge capable de transporter de l eau douce ou de recueillir le lait frais des vaches. Une fois rempli d eau, il permet de ravitailler directement vos gourdes et votre arrosoir.",
+  bucket_water: "Seau rempli d eau claire. Il sert de reserve mobile pour recharger votre arrosoir pres des champs ou remplir plusieurs gourdes sans retourner au rivage.",
+  wood_hoe: "Outil agricole leger taille dans le bois pour ouvrir vos premiers sillons dans l herbe des plaines et lancer une culture de ble pres de votre refuge.",
+  stone_hoe: "Houe dotee d une lame en pierre plus lourde qui retourne la terre avec aisance et encaisse de nombreuses saisons de labour.",
+  flint_hoe: "Houe fine armee d un eclat de silex tranchant, appreciee pour sa vivacite lorsque l on amenage rapidement de vastes champs.",
+  iron_hoe: "Houe en fer forge d une solidite remarquable, concue pour entretenir durablement les plus grandes exploitations agricoles.",
+  wood_spear: "Arme d hast a deux mains taillee dans une longue branche affutee. Son allonge permet de tenir les creatures a distance d un coup d estoc droit ou de la projeter en plein vol.",
+  stone_spear: "Lance equilibree coiffee d une pointe en pierre solide. Redoutable aussi bien pour chasser le gibier nerveux que pour repousser les rôdeurs nocturnes.",
+  flint_spear: "Lance vive a pointe de silex effilee, capable de frapper vite au corps a corps comme de se ficher profondement dans une cible en fuite.",
+  iron_spear: "Lance d elite a fer blanc forge, offrant une allonge redoutable et une force de penetration superieure lors des lancers de precision.",
+  chicken_raw: "Volaille fraichement prelevee sur un poulet sauvage. Sa chair legere gagne enormement a etre rotie au Four avant d etre consommee.",
+  chicken_cooked: "Poulet roti a la peau doree, offrant un repas savoureux qui restaure efficacement l energie et la sante.",
+  feather: "Plume legere et souple laissee par les poulets. Trop douce pour effrayer ses proprietaires si on les effleure avec, elle sert avant tout a confectionner un carnet pour consigner ses decouvertes.",
+  egg_raw: "Oeuf frais pondu ou recolte sur les poulets des plaines. Peut depanner cru en cas de faim, mais se revele bien plus utile cuit au Four ou incorpore dans un gateau.",
+  egg_cooked: "Oeuf cuit a point sur les braises d un Four. Malgre sa taille modeste, son apport nutritif exceptionnel suffit a rassasier completement un survivant affame.",
+  book_item: "Carnet relie de cuir accompagne d une plume, permettant de rediger vos notes d expedition, vos coordonnees de mines ou un journal signe que personne ne pourra alterer.",
+  iron_ore: "Fragment de roche sombre incruste de veines blanc-rose riches en fer brut. Rare a la surface mais present dans les galeries souterraines, il doit etre fondu pour reveler son metal.",
+  iron_ingot: "Lingot de fer blanc pur coule au Four ou au Fourneau. Ce metal resistant marque un tournant decisif dans la survie, ouvrant la voie aux meilleurs outils, armures et recipients.",
+  iron_axe: "Hache lourde a fer blanc brillant capable d abattre sans effort les plus grands arbres de l archipel.",
+  iron_pick: "Pioche forgee en fer blanc d une robustesse exceptionnelle, ideale pour briser rapidement la roche des mines et extraire les filons profonds.",
+  iron_sword: "Epee longue a lame blanche eclatante et garde renforcee. Bien plus tranchante et durable que la pierre, elle devient vite l alliee indispensable des nuits sauvages et des cavernes.",
+  iron_helmet: "Heaume en fer forge a visiere etroite qui protege efficacement la tete contre les coups violents et les fleches dans l obscurite.",
+  iron_chestplate: "Cuirasse d acier ajustee offrant la meilleure protection du torse face aux assauts repetes des creatures nocturnes et des gardiens souterrains.",
+  iron_leggings: "Jambieres articulees en fer qui renforcent la defense sans entraver vos deplacements lors des combats serres.",
+  eyeman_eye: "Globe cristallin d un bleu lumineux arrache a un Eyeman vaincu. Il degage une energie instable qui, rassemblee en nombre au Combineur, permet de forger une lame hors du commun.",
+  eye_sword: "Epee de fer transfiguree par l energie des Eyemen, reconnaissable a l oeil cyan serti dans sa garde et a sa lame bleu eclatant. Son pouvoir permet de se teleporter instantanement pour echapper au danger.",
+  entity_chicken: "Oiseau vif et craintif des plaines qui picore le sol en petits groupes et fuit plus vite qu un humain a la moindre alerte.",
+  entity_eyeman: "Gardien obscur a l unique oeil cyan qui veille au fond des mines profondes et se teleporte dans des gerbes d etincelles sombres.",
+  entity_iron_ore_rock: "Filon de roche sombre traverse de veines blanc-rose brillantes. Demande une pioche pour en detacher le minerai de fer brut.",
   wood: "Rondins de bois brut issus des arbres communs de l archipel. C est le materiau fondateur de toute survie : il sert a tailler les premiers manches d outils, a batir vos murs et toits de depart, ainsi qu a alimenter vos foyers et feux de camp.",
   birch_wood: "Bois pale au grain fin et regulier, recolte exclusivement sur les bouleaux et les Grands Bouleaux. Plus elastique et resistant aux fissures que le bois ordinaire, il est prise pour l artisanat de haute durabilite.",
   stone: "Blocs de granit gris extraits des rochers a l aide d une pioche. Bien plus solide et lourd que le bois, ce materiau constitue le passage oblige vers des outils performants, des fours resistants a la chaleur et des fortifications durables.",

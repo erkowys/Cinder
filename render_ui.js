@@ -38,8 +38,9 @@ export function renderMinimap(minimapCanvas, world, player) {
       for (let dx = -radiusTiles; dx <= radiusTiles; dx++) {
         const tx = pgxM + dx, ty = pgyM + dy;
         if (ty < 0 || ty >= world.heightTiles || tx < 0 || tx >= world.widthTiles) continue;
-        if (world.mineTiles[ty][tx] === 2) {
-          mctx.fillStyle = '#3a3f4b';
+        const mt = world.mineTiles[ty][tx];
+        if (mt === 2 || mt === 3) {
+          mctx.fillStyle = mt === 3 ? '#1e3a5f' : '#3a3f4b';
           mctx.fillRect(w / 2 + dx * cellSize, h / 2 + dy * cellSize, cellSize + 0.5, cellSize + 0.5);
         }
       }
@@ -337,6 +338,48 @@ export function renderWorldMap(canvas, world, player, wmState) {
   const zoom = wmState?.zoom || 5.5; // pixels par case
   const centerGx = wmState?.centerGx ?? (player.x / TILE_SIZE);
   const centerGy = wmState?.centerGy ?? (player.y / TILE_SIZE);
+
+  // Carte complete dediee (touche U) a l'interieur d'une mine (v0.13.9)
+  if (world.isMine && world.mineTiles) {
+    mctx.fillStyle = '#07080d';
+    mctx.fillRect(0, 0, w, h);
+    const mineZoom = Math.max(6, zoom * 1.4);
+    for (let ty = 0; ty < world.heightTiles; ty++) {
+      for (let tx = 0; tx < world.widthTiles; tx++) {
+        const mt = world.mineTiles[ty][tx];
+        const sx = w / 2 + (tx - centerGx) * mineZoom;
+        const sy = h / 2 + (ty - centerGy) * mineZoom;
+        if (sx + mineZoom < 0 || sx > w || sy + mineZoom < 0 || sy > h) continue;
+        if (mt === 2) mctx.fillStyle = '#3b404e';
+        else if (mt === 3) mctx.fillStyle = '#1e3a5f';
+        else if (mt === 1) mctx.fillStyle = '#161922';
+        else mctx.fillStyle = '#090a0f';
+        mctx.fillRect(sx, sy, mineZoom + 0.6, mineZoom + 0.6);
+      }
+    }
+    if (world.exitPos) {
+      const ex = w / 2 + (world.exitPos.gx + 0.5 - centerGx) * mineZoom;
+      const ey = h / 2 + (world.exitPos.gy + 0.5 - centerGy) * mineZoom;
+      mctx.fillStyle = '#ffd27a'; mctx.strokeStyle = '#140f0c'; mctx.lineWidth = 2;
+      mctx.beginPath(); mctx.arc(ex, ey, 6, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
+    }
+    for (const m of (world.mobs || [])) {
+      const mx = w / 2 + (m.x / TILE_SIZE - centerGx) * mineZoom;
+      const my = h / 2 + (m.y / TILE_SIZE - centerGy) * mineZoom;
+      mctx.fillStyle = m.isEyeman ? '#38bdf8' : '#ef4444';
+      mctx.beginPath(); mctx.arc(mx, my, m.isEyeman ? 5.5 : 3.2, 0, Math.PI * 2); mctx.fill();
+    }
+    const px = w / 2 + (player.x / TILE_SIZE - centerGx) * mineZoom;
+    const py = h / 2 + (player.y / TILE_SIZE - centerGy) * mineZoom;
+    mctx.save();
+    mctx.translate(px, py);
+    mctx.rotate(player.angle || 0);
+    mctx.fillStyle = '#ffffff'; mctx.strokeStyle = '#140f0c'; mctx.lineWidth = 2;
+    mctx.beginPath(); mctx.moveTo(9, 0); mctx.lineTo(-6, -5.5); mctx.lineTo(-3, 0); mctx.lineTo(-6, 5.5); mctx.closePath();
+    mctx.fill(); mctx.stroke();
+    mctx.restore();
+    return;
+  }
 
   mctx.fillStyle = '#0e1720';
   mctx.fillRect(0, 0, w, h);

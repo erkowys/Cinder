@@ -402,8 +402,7 @@ export function performAttack() {
       const cy = hgy * TILE_SIZE + 24;
       if (mt === 0) {
         playSfx('denied');
-        addParticles(cx, cy, '#334155', 4);
-        addFloatingText(cx, cy - 18, 'Limite de la mine (indestructible)', '#ff7675', true);
+        addParticles(cx, cy, '#334155', 3);
         return;
       }
       if (mt === 1) {
@@ -415,8 +414,8 @@ export function performAttack() {
         }
         if (!state.world.mineWallHp) state.world.mineWallHp = {};
         const wKey = `${hgx},${hgy}`;
-        const curHp = typeof state.world.mineWallHp[wKey] === 'number' ? state.world.mineWallHp[wKey] : 60;
-        const dmg = held.power || 24;
+        const curHp = typeof state.world.mineWallHp[wKey] === 'number' ? state.world.mineWallHp[wKey] : 72;
+        const dmg = held.id === 'iron_pick' ? 72 : (held.id === 'flint_pick' ? 36 : (held.id === 'stone_pick' || held.id === 'stone_pick_birch' ? 40 : 18));
         const nextHp = curHp - dmg;
         playSfx('stone');
         state.screenShake = Math.max(state.screenShake, 0.22);
@@ -607,7 +606,7 @@ export function useSelectedItem(allowBedClick = false) {
     const heldSlotObj = state.player.slots[state.player.selectedSlot];
     state.world.thrownSpears.push({
       id: Date.now() + Math.random(), itemId: item.id,
-      durability: heldSlotObj && typeof heldSlotObj.durability === 'number' ? Math.max(1, heldSlotObj.durability - 1) : (item.maxDurability || 85),
+      durability: heldSlotObj && typeof heldSlotObj.durability === 'number' ? heldSlotObj.durability : (item.maxDurability || 85),
       x: state.player.x + Math.cos(angle) * 18, y: state.player.y + Math.sin(angle) * 18,
       vx: Math.cos(angle) * 560, vy: Math.sin(angle) * 560, angle,
       dmg: item.throwDmg || item.dmg || 24, stuckTargetId: null, life: 10

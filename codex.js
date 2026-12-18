@@ -59,12 +59,16 @@ const CANTEEN_GROUP_MAP = {
   big_canteen_salt_1: 'big_canteen_0',
   big_canteen_salt_2: 'big_canteen_0',
   big_canteen_1: 'big_canteen_0',
-  big_canteen_2: 'big_canteen_0'
+  big_canteen_2: 'big_canteen_0',
+  bucket_empty: 'bucket_empty',
+  bucket_water: 'bucket_empty',
+  milk_bucket: 'bucket_empty'
 };
 
 const HIDDEN_FUSED_VARIANTS = new Set([
   'canteen_salt', 'canteen_full',
-  'big_canteen_salt_1', 'big_canteen_salt_2', 'big_canteen_1', 'big_canteen_2'
+  'big_canteen_salt_1', 'big_canteen_salt_2', 'big_canteen_1', 'big_canteen_2',
+  'bucket_water', 'milk_bucket'
 ]);
 
 const FUSED_CODEX_META = {
@@ -89,6 +93,21 @@ const FUSED_CODEX_META = {
       { id: 'purifying_canteen', fresh: 0, salt: 0 }
     ],
     labels: ['2 Doses Pures', '1 Pure / 1 Salee', 'Vide (0/2)']
+  },
+  bucket_empty: {
+    name: 'Seau en Fer',
+    stats: 'Transport d eau & traite des vaches',
+    sprites: ['bucket_empty', 'bucket_water', 'milk_bucket'],
+    labels: ['Vide', 'Eau', 'Lait']
+  },
+  watering_can: {
+    name: 'Arrosoir en Fer',
+    stats: '8 arrosages • Hydrate les parcelles',
+    sprites: [
+      { id: 'watering_can', waterCharges: 0 },
+      { id: 'watering_can', waterCharges: 8 }
+    ],
+    labels: ['Vide', 'Rempli']
   }
 };
 
