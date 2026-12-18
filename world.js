@@ -551,6 +551,7 @@ export function generateChunk(world, cx, cy) {
 }
 
 export function ensureChunksAround(world, px, py, radiusChunks = 1) {
+  if (!world || world.isMine) return;
   const gx = Math.floor(px / TILE_SIZE);
   const gy = Math.floor(py / TILE_SIZE);
   const [ccx, ccy] = getChunkCoords(gx, gy);
@@ -1647,11 +1648,11 @@ export function generateMineInstance(mineType = 'deep', seed = Date.now()) {
       if (x >= bossRoomX && x < bossRoomX + 7 && y >= bossRoomY && y < bossRoomY + 7) continue;
 
       const roll = rand();
-      if (roll < 0.085) {
-        objects.push({ id: nextObjId++, type: 'iron_ore_rock', gx: x, gy: y, x: x * TILE_SIZE + 24, y: y * TILE_SIZE + 24, hp: 70, maxHp: 70, radius: 18, solid: true });
-      } else if (roll < 0.15) {
-        objects.push({ id: nextObjId++, type: 'coal_rock', gx: x, gy: y, x: x * TILE_SIZE + 24, y: y * TILE_SIZE + 24, hp: 55, maxHp: 55, radius: 17, solid: true });
-      } else if (roll < 0.19 && mobs.length < 10) {
+      if (roll < 0.024) {
+        objects.push({ id: nextObjId++, type: 'iron_ore_rock', gx: x, gy: y, x: x * TILE_SIZE + 24, y: y * TILE_SIZE + 24, hp: 110, maxHp: 110, radius: 18, solid: true, drop: 'iron_ore', dropAmount: 2 });
+      } else if (roll < 0.044) {
+        objects.push({ id: nextObjId++, type: 'coal_rock', gx: x, gy: y, x: x * TILE_SIZE + 24, y: y * TILE_SIZE + 24, hp: 90, maxHp: 90, radius: 17, solid: true, drop: 'coal', dropAmount: 2 });
+      } else if (roll < 0.078 && mobs.length < 10) {
         const mobKind = rand() < 0.55 ? 'zombie' : 'skeleton';
         mobs.push({
           id: nextObjId++, mobType: mobKind, x: x * TILE_SIZE + 24, y: y * TILE_SIZE + 24,
@@ -1676,7 +1677,7 @@ export function generateMineInstance(mineType = 'deep', seed = Date.now()) {
 
   return {
     id: 'mine_' + seed, isMine: true, kind, profileName: `Mine (${kind})`,
-    widthTiles, heightTiles, mineTiles: tiles, exitPos,
+    widthTiles, heightTiles, mineTiles: tiles, mineWallHp: {}, exitPos,
     spawnX: exitPos.gx * TILE_SIZE + 24, spawnY: exitPos.gy * TILE_SIZE + 24,
     chunks: {}, floors: {}, roofs: {}, holes: {}, treasures: [], waypoints: [],
     saplings: [], droppedItems: [], tilledPlots: {}, mineEntrances: [], thrownSpears: [],

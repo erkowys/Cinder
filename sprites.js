@@ -478,9 +478,9 @@ export function drawItemSprite(ctx, itemId, size = 32, slotData = null) {
         ctx.fillStyle = '#141618';
         ctx.beginPath(); ctx.arc(-3, -2, 3, 0, Math.PI * 2); ctx.arc(4, 2, 3.2, 0, Math.PI * 2); ctx.fill();
       } else if (isIron) {
-        ctx.fillStyle = '#9c4722';
+        ctx.fillStyle = '#e5b8c2';
         ctx.beginPath(); ctx.arc(-3.5, -2.5, 3, 0, Math.PI * 2); ctx.arc(4, 2, 3.2, 0, Math.PI * 2); ctx.arc(1, -5, 2.2, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#d47c48';
+        ctx.fillStyle = '#fff3f6';
         ctx.fillRect(-4.5, -3.5, 2, 2); ctx.fillRect(3, 1, 2, 2);
       }
       break;
@@ -1072,47 +1072,70 @@ export function drawItemSprite(ctx, itemId, size = 32, slotData = null) {
       break;
     }
     case 'iron_ore': {
-      // Vrai bloc de minerai de fer brut : pierre sombre + pepites brun-rouille / ocre-orange + eclats metalliques
-      ctx.fillStyle = '#4e555e'; ctx.strokeStyle = '#1c1f24'; ctx.lineWidth = 1.6;
+      // Bloc de minerai de fer blanc-rose eclatant
+      ctx.fillStyle = '#5a5f68'; ctx.strokeStyle = '#20242b'; ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(-10, 3); ctx.lineTo(-7, -8); ctx.lineTo(3, -10);
       ctx.lineTo(10, -3); ctx.lineTo(8, 8); ctx.lineTo(-5, 9);
       ctx.closePath(); ctx.fill(); ctx.stroke();
-      for (const [ox, oy, orad] of [[-4, -3, 3.3], [4, -2, 2.8], [2, 4, 3.4], [-4, 4, 2.5]]) {
-        ctx.fillStyle = '#9c4722';
+      for (const [ox, oy, orad] of [[-4, -3, 3.4], [4, -2, 3.0], [2, 4, 3.5], [-4, 4, 2.6]]) {
+        ctx.fillStyle = '#e5b8c2';
         ctx.beginPath(); ctx.arc(ox, oy, orad, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#d47c48';
-        ctx.beginPath(); ctx.arc(ox - 0.7, oy - 0.7, orad * 0.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fcebef';
+        ctx.beginPath(); ctx.arc(ox - 0.7, oy - 0.7, orad * 0.56, 0, Math.PI * 2); ctx.fill();
       }
-      ctx.fillStyle = '#e5e7eb';
-      ctx.fillRect(-5, -4, 1.8, 1.5); ctx.fillRect(3, 3, 1.8, 1.5);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-5, -4, 2.0, 1.6); ctx.fillRect(2.5, 3, 2.0, 1.6);
       break;
     }
     case 'iron_ingot': {
-      // Vrai lingot d'acier 3D biseaute avec reflets metalliques
-      ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.6;
-      ctx.fillStyle = '#64748b';
+      // Lingot de fer blanc pur / blanc brillant 3D biseaute
+      ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.6;
+      ctx.fillStyle = '#cbd5e1';
       ctx.beginPath(); ctx.moveTo(-11, 5); ctx.lineTo(-6, -1); ctx.lineTo(11, -1); ctx.lineTo(9, 7); ctx.lineTo(-9, 7); ctx.closePath();
       ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#e2e8f0';
+      ctx.fillStyle = '#ffffff';
       ctx.beginPath(); ctx.moveTo(-10, 3); ctx.lineTo(-6, -6); ctx.lineTo(9, -6); ctx.lineTo(11, 1); ctx.lineTo(-7, 3); ctx.closePath();
       ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#94a3b8';
+      ctx.fillStyle = '#e2e8f0';
       ctx.beginPath(); ctx.moveTo(9, -6); ctx.lineTo(11, 1); ctx.lineTo(9, 7); ctx.lineTo(7, 2); ctx.closePath();
       ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.moveTo(-5, -4.5); ctx.lineTo(5, -4.5); ctx.lineTo(3, -2); ctx.lineTo(-6, -2); ctx.closePath();
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath(); ctx.moveTo(-5, -4.8); ctx.lineTo(6, -4.8); ctx.lineTo(4, -1.8); ctx.lineTo(-6, -1.8); ctx.closePath();
       ctx.fill();
       break;
     }
-    case 'iron_sword':
+    case 'iron_sword': {
+      // Epee en Fer bien distincte de l'epee en pierre : longue lame blanche eclatante + gorge + garde renforcee + pommeau travaille
+      ctx.rotate(-0.7);
+      ctx.fillStyle = '#3b2414'; ctx.strokeStyle = '#181412'; ctx.lineWidth = 1.5;
+      ctx.fillRect(-14.5, -2.2, 8.2, 4.4); ctx.strokeRect(-14.5, -2.2, 8.2, 4.4);
+      ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(-15, 0, 3.0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#334155'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-6.8, -9.8); ctx.lineTo(-3.2, -8.5); ctx.lineTo(-2.5, 0);
+      ctx.lineTo(-3.2, 8.5); ctx.lineTo(-6.8, 9.8); ctx.lineTo(-7.6, 0);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(-6.2, -2.2, 2.8, 4.4);
+      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-2.8, -4.6); ctx.lineTo(10.5, -3.6); ctx.lineTo(16.2, 0);
+      ctx.lineTo(10.5, 3.6); ctx.lineTo(-2.8, 4.6);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath(); ctx.moveTo(-2.4, 0.4); ctx.lineTo(10.5, 0.4); ctx.lineTo(15.2, 0); ctx.lineTo(10.5, 3.2); ctx.lineTo(-2.4, 4.1); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(-1.2, 0); ctx.lineTo(11.5, 0); ctx.stroke();
+      break;
+    }
     case 'eye_sword': {
-      const isEye = itemId === 'eye_sword';
-      ctx.fillStyle = isEye ? '#38bdf8' : '#d6e0ea';
+      ctx.fillStyle = '#38bdf8';
       ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.moveTo(-3, 4); ctx.lineTo(9, -11); ctx.lineTo(11, -9); ctx.lineTo(-1, 6); ctx.closePath();
       ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = isEye ? '#fde047' : '#92400e'; ctx.lineWidth = 2.4;
+      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.4;
       ctx.beginPath(); ctx.moveTo(-6, 1); ctx.lineTo(0, 7); ctx.moveTo(-8, 8); ctx.lineTo(-2, 2); ctx.stroke();
       break;
     }

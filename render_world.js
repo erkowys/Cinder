@@ -211,7 +211,8 @@ export function renderWorldGroundAndObjects(ctx, rCtx) {
   } = rCtx;
   const tileCache = graphicsUltra ? getTileCache() : null;
 
-  // 1. Tuiles + Sols + herbes animees par le vent
+  // 1. Tuiles + Sols + herbes animees par le vent (uniquement dans l'Overworld, jamais dans une mine)
+  if (!world.isMine) {
   for (let y = startY; y <= endY; y++) {
     for (let x = startX; x <= endX; x++) {
       const { tile: t, decor: d } = getTileAndDecor(world, x, y);
@@ -521,21 +522,41 @@ export function renderWorldGroundAndObjects(ctx, rCtx) {
     drawCorpse(ctx, corpse, now);
   }
 
-  // Sol & portail de sortie si le joueur est dans une mine instanciee (v0.13.5)
+  } // fin rendu sol Overworld
+
+  // Sol, parois cassables & limites indestructibles si le joueur est dans une mine instanciee (v0.13.8)
   if (world.isMine && world.mineTiles) {
     for (let y = Math.max(0, startY); y <= Math.min(world.heightTiles - 1, endY); y++) {
       for (let x = Math.max(0, startX); x <= Math.min(world.widthTiles - 1, endX); x++) {
         const mt = world.mineTiles[y][x];
         const px = x * TILE_SIZE, py = y * TILE_SIZE;
         if (mt === 2) {
-          ctx.fillStyle = '#2d3038';
+          ctx.fillStyle = ((x + y) & 1) === 0 ? '#242730' : '#21242d';
           ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-          ctx.fillStyle = 'rgba(255,255,255,0.03)';
-          ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+          ctx.fillStyle = 'rgba(255,255,255,0.025)';
+          ctx.fillRect(px + 3, py + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+        } else if (mt === 1) {
+          ctx.fillStyle = '#161820';
+          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+          ctx.fillStyle = '#20232e';
+          ctx.fillRect(px + 3, py + 3, TILE_SIZE - 6, TILE_SIZE - 10);
+          ctx.strokeStyle = '#2d3240';
+          ctx.lineWidth = 1.4;
+          ctx.strokeRect(px + 1.5, py + 1.5, TILE_SIZE - 3, TILE_SIZE - 3);
+          const hp = world.mineWallHp && world.mineWallHp[`${x},${y}`];
+          if (typeof hp === 'number' && hp < 60) {
+            ctx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(px + 10, py + 10); ctx.lineTo(px + 24, py + 22); ctx.lineTo(px + 36, py + 16);
+            if (hp < 32) { ctx.moveTo(px + 24, py + 22); ctx.lineTo(px + 18, py + 38); }
+            ctx.stroke();
+          }
         } else {
-          ctx.fillStyle = '#15161b';
+          ctx.fillStyle = '#090a0f';
           ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-          ctx.strokeStyle = '#23262e';
+          ctx.strokeStyle = '#141620';
+          ctx.lineWidth = 1;
           ctx.strokeRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
         }
       }
@@ -575,6 +596,8 @@ export function renderWorldGroundAndObjects(ctx, rCtx) {
       const isDeep = me.kind === 'deep';
       ctx.save();
       ctx.translate(me.x, me.y);
+      ctx.save();
+      ctx.scale(1.38, 1.38);
 
       // Ombre portee massive au sol
       ctx.fillStyle = 'rgba(6, 9, 14, 0.44)';
@@ -643,19 +666,21 @@ export function renderWorldGroundAndObjects(ctx, rCtx) {
       ctx.fillStyle = isDeep ? '#38bdf8' : '#fbbf24';
       ctx.beginPath(); ctx.arc(14, -5, 3.2, 0, Math.PI * 2); ctx.fill();
 
-      // Invite [E] quand le joueur s'approche de la mine
-      if (!isMenu && player && Math.hypot(player.x - me.x, player.y - me.y) <= 78) {
+      ctx.restore();
+
+      // Invite [E] quand le joueur s'approche de la mine (texte net hors echelle)
+      if (!isMenu && player && Math.hypot(player.x - me.x, player.y - me.y) <= 92) {
         const label = isDeep ? '[E] Entrer : Mine Profonde' : (me.kind === 'large' ? '[E] Entrer : Grande Mine' : '[E] Entrer : Mine');
-        ctx.font = 'bold 11px sans-serif';
+        ctx.font = 'bold 11.5px sans-serif';
         ctx.textAlign = 'center';
-        const tw = ctx.measureText(label).width + 16;
-        ctx.fillStyle = 'rgba(10, 14, 22, 0.88)';
-        ctx.fillRect(-tw / 2, -56, tw, 19);
+        const tw = ctx.measureText(label).width + 18;
+        ctx.fillStyle = 'rgba(10, 14, 22, 0.90)';
+        ctx.fillRect(-tw / 2, -74, tw, 20);
         ctx.strokeStyle = isDeep ? '#38bdf8' : '#ffd27a';
-        ctx.lineWidth = 1.3;
-        ctx.strokeRect(-tw / 2, -56, tw, 19);
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(-tw / 2, -74, tw, 20);
         ctx.fillStyle = isDeep ? '#bae6fd' : '#fef08a';
-        ctx.fillText(label, 0, -43);
+        ctx.fillText(label, 0, -60);
       }
       ctx.restore();
     }
@@ -863,7 +888,7 @@ export function renderWorldRoofsAndClouds(ctx, rCtx) {
   if (!isMenu && preview && preview.layer === 'roof') drawPreview(ctx, preview);
 
   // 12. Ombres de nuages legeres le jour (uniquement dehors et jamais a l'interieur des maisons ni la nuit)
-  const showClouds = !underRoof && roofAlpha > 0.92 && darkness < 0.22 && enclosedAlpha < 0.05;
+  const showClouds = !world.isMine && !underRoof && roofAlpha > 0.92 && darkness < 0.22 && enclosedAlpha < 0.05;
   if (showClouds) {
     const cloudAlpha = (1 - darkness / 0.22) * 0.085;
     ctx.save();
@@ -1168,16 +1193,16 @@ function drawObject(ctx, obj, now, spawnBedId, sun = { sx: 5, sy: 12, alpha: 0.2
         ctx.fillStyle = '#484f57'; ctx.fillRect(vx - 1.5, vy - 1.5, 2, 1.5); ctx.fillStyle = '#181a1c';
       }
     } else if (isIron) {
-      // Veines de minerai de fer brut (vrai brun-rouille / ocre-orange d'oxyde de fer + eclats metalliques)
+      // Veines de minerai de fer blanc-rose brillant
       for (const [vx, vy, vr] of [[-8, -4, 4.6], [6, -6, 4.2], [7, 5, 4.8], [-4, 6, 4.0], [0, -1, 3.4]]) {
-        ctx.fillStyle = '#8c3f1d';
-        ctx.strokeStyle = '#3d1909';
+        ctx.fillStyle = '#e5b8c2';
+        ctx.strokeStyle = '#73505a';
         ctx.lineWidth = 1.1;
         ctx.beginPath(); ctx.arc(vx, vy, vr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#cf723e';
-        ctx.beginPath(); ctx.arc(vx - 1, vy - 1, vr * 0.52, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#e5e7eb';
-        ctx.fillRect(vx - 1.8, vy - 1.8, 1.8, 1.4);
+        ctx.fillStyle = '#f8e2e7';
+        ctx.beginPath(); ctx.arc(vx - 0.8, vy - 0.8, vr * 0.58, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(vx - 1.8, vy - 1.8, 2.0, 1.6);
       }
     } else {
       ctx.fillStyle = '#38424a'; ctx.beginPath(); ctx.ellipse(5, 6, 4.5, 2.5, -0.4, 0, Math.PI * 2); ctx.fill();

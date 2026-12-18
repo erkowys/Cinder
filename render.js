@@ -25,7 +25,7 @@ export function renderGame(ctx, canvas, state) {
 
   const sun = graphicsUltra ? getSunShadow(timeOfDay) : { sx: 4, sy: 8, alpha: 0.24 };
 
-  ctx.fillStyle = '#143c57';
+  ctx.fillStyle = world.isMine ? '#07080c' : '#143c57';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   const shakeX = shake > 0 ? (Math.random() - 0.5) * shake * 8 : 0;
@@ -53,7 +53,7 @@ export function renderGame(ctx, canvas, state) {
   const visibleObjects = renderWorldGroundAndObjects(ctx, rCtx);
   rCtx.visibleObjects = visibleObjects;
 
-  const isNightTime = timeOfDay >= 0.72 && timeOfDay < 0.92;
+  const isNightTime = Boolean(world.isMine) || (timeOfDay >= 0.72 && timeOfDay < 0.92);
   const windowArcRadius = isNightTime ? 225 : 440;
   const windowArcHalfSpread = isNightTime ? 0.88 : 1.15;
   const nearGlassWindows = (!isMenu)
@@ -97,7 +97,7 @@ export function renderGame(ctx, canvas, state) {
     return false;
   };
 
-  const darkness = isMenu ? 0.34 : computeDarkness(timeOfDay);
+  const darkness = isMenu ? 0.34 : (world.isMine ? 0.84 : computeDarkness(timeOfDay));
   Object.assign(rCtx, {
     isNightTime, windowArcRadius, windowArcHalfSpread, nearGlassWindows, windowWallSet,
     seenThroughWindow, activeLightSources, hasLightNear, darkness, peekRoofKeys,

@@ -1,6 +1,15 @@
 // ==================== HISTORIQUE DES MISES A JOUR (EXTERNALISE DE index.html) ====================
 export const CHANGELOG = [
   {
+    versionHtml: 'v0.13.8 &mdash; Mines Isolees, Parois Minables &amp; Fer Blanc-Rose/Blanc',
+    itemsHtml: [
+      "Mines 100% isolees de l Overworld : plus aucun chunk, arbre, buisson ou nuage de surface dans la mine, et vraie obscurite souterraine (niveau nuit).",
+      "Parois de mine cassables a la pioche (+1 Pierre par bloc casse) avec bordure exterieure indestructible pour delimiter la grotte.",
+      "Densite des minerais dans les mines reduite et equilibree, et arche d entree de mine agrandie (~38% plus imposante).",
+      "Fer refait : minerai blanc-rose, lingot blanc pur brillant, et Epee en Fer a longue lame blanche + garde renforcee bien distincte de l Epee en Pierre."
+    ]
+  },
+  {
     versionHtml: 'v0.13.7 &mdash; Entree de Mine Arche Rocheuse [E] &amp; Refonte Complete du Fer',
     itemsHtml: [
       "Entree de mine refaite : vrai massif rocheux en arche facon ARK avec poutres en bois, gravats, lanterne et lueur cyan pour les mines profondes. Interaction manuelle avec la touche [E] pour entrer et sortir.",

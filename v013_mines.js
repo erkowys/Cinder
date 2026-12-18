@@ -36,7 +36,7 @@ export function tryInteractMinePortal() {
   // Entree dans une mine (touche E devant l'arche rocheuse)
   if (!Array.isArray(world.mineEntrances)) return false;
   for (const me of world.mineEntrances) {
-    if (Math.hypot(state.player.x - me.x, state.player.y - me.y) <= 78) {
+    if (Math.hypot(state.player.x - me.x, state.player.y - me.y) <= 92) {
       const mine = generateMineInstance(me.kind || 'deep', Date.now());
       mine.returnX = me.x;
       mine.returnY = me.y;

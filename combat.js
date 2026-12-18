@@ -379,7 +379,7 @@ export function performAttack() {
 
       obj.hp -= dmg; obj.shakeTimer = 0.18; state.screenShake = Math.max(state.screenShake, 0.24);
       if (held && held.maxDurability) damageHeldTool(1);
-      if (obj.type === 'rock' || obj.type === 'coal_rock' || isStoneStruct) playSfx('stone');
+      if (obj.type === 'rock' || obj.type === 'coal_rock' || obj.type === 'iron_ore_rock' || isStoneStruct) playSfx('stone');
       else if (obj.type === 'bush') playSfx('bush');
       else playSfx('wood');
 
@@ -390,6 +390,49 @@ export function performAttack() {
         breakWorldObjectAtIndex(i);
       }
       return;
+    }
+  }
+  // 4. Parois cassables dans une mine (mt === 1 -> +1 Pierre ; bordure mt === 0 indestructible)
+  if (state.world.isMine && state.world.mineTiles) {
+    const hgx = Math.floor(hitX / TILE_SIZE);
+    const hgy = Math.floor(hitY / TILE_SIZE);
+    if (hgy >= 0 && hgy < state.world.heightTiles && hgx >= 0 && hgx < state.world.widthTiles) {
+      const mt = state.world.mineTiles[hgy][hgx];
+      const cx = hgx * TILE_SIZE + 24;
+      const cy = hgy * TILE_SIZE + 24;
+      if (mt === 0) {
+        playSfx('denied');
+        addParticles(cx, cy, '#334155', 4);
+        addFloatingText(cx, cy - 18, 'Limite de la mine (indestructible)', '#ff7675', true);
+        return;
+      }
+      if (mt === 1) {
+        if (!held || held.toolType !== 'pick') {
+          playSfx('denied');
+          addParticles(cx, cy, '#64748b', 4);
+          addFloatingText(cx, cy - 18, 'Pioche requise', '#ff7675', true);
+          return;
+        }
+        if (!state.world.mineWallHp) state.world.mineWallHp = {};
+        const wKey = `${hgx},${hgy}`;
+        const curHp = typeof state.world.mineWallHp[wKey] === 'number' ? state.world.mineWallHp[wKey] : 60;
+        const dmg = held.power || 24;
+        const nextHp = curHp - dmg;
+        playSfx('stone');
+        state.screenShake = Math.max(state.screenShake, 0.22);
+        addParticles(cx, cy, '#94a3b8', 7);
+        if (held.maxDurability) damageHeldTool(1);
+        if (nextHp <= 0) {
+          state.world.mineTiles[hgy][hgx] = 2;
+          delete state.world.mineWallHp[wKey];
+          addItem('stone', 1);
+          addFloatingText(cx, cy - 14, '+1 Pierre', '#ffeaa7');
+          state.zombieFlowField = null;
+        } else {
+          state.world.mineWallHp[wKey] = nextHp;
+        }
+        return;
+      }
     }
   }
   playSfx(isDagger ? 'dagger' : 'slash');

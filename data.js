@@ -1,4 +1,4 @@
-export const GAME_VERSION = '0.13.7';
+export const GAME_VERSION = '0.13.8';
 export const TILE_SIZE = 48;
 export const CHUNK_SIZE = 16;
 
@@ -139,8 +139,8 @@ export const ITEMS = {
   book_item: { id: 'book_item', name: 'Livre', type: 'tool', toolType: 'book', sortGroup: 2, maxStack: 8, color: '#8f5934', writtenTitle: '', writtenAuthor: '', writtenPages: [''], signed: false, info: 'Clic droit pour ouvrir, ecrire et signer votre livre.' },
 
   // --- v0.13 Fer, Outils/Armures en Fer, Eyeman, Eye & Eye Sword ---
-  iron_ore: { id: 'iron_ore', name: 'Minerai de Fer', type: 'resource', sortGroup: 1, maxStack: 64, color: '#b35a2e', info: 'Minerai brut couleur rouille/ocre extrait dans les mines ou en surface. Se fond dans une Fonderie / Four en Lingot de Fer.' },
-  iron_ingot: { id: 'iron_ingot', name: 'Lingot de Fer', type: 'resource', sortGroup: 1, maxStack: 64, color: '#c9d3de', info: 'Metal forge polyvalent pour outils, armes, armure, arrosoir et seau.' },
+  iron_ore: { id: 'iron_ore', name: 'Minerai de Fer', type: 'resource', sortGroup: 1, maxStack: 64, color: '#efd2d8', info: 'Minerai brut blanc-rose extrait dans les mines ou rarement en surface. Se fond dans une Fonderie / Four en Lingot de Fer.' },
+  iron_ingot: { id: 'iron_ingot', name: 'Lingot de Fer', type: 'resource', sortGroup: 1, maxStack: 64, color: '#ffffff', info: 'Lingot de fer blanc pur forge pour outils, armes, armure, arrosoir et seau.' },
   iron_axe: { id: 'iron_axe', name: 'Hache en Fer', type: 'tool', toolType: 'axe', tier: 4, power: 42, speedMult: 2.35, sortGroup: 2, maxStack: 1, durability: 340, maxDurability: 340, color: '#c9d3de', info: 'Abat rapidement tous les arbres et grands arbres.' },
   iron_pick: { id: 'iron_pick', name: 'Pioche en Fer', type: 'tool', toolType: 'pick', tier: 4, power: 42, speedMult: 2.35, sortGroup: 2, maxStack: 1, durability: 340, maxDurability: 340, color: '#c9d3de', info: 'Mine rapidement la pierre, le charbon et le minerai de fer.' },
   iron_sword: { id: 'iron_sword', name: 'Epee en Fer', type: 'weapon', toolType: 'sword', weaponKind: 'sword', dmg: 44, power: 44, knockback: 6.5, cooldown: 0.34, range: 56, sortGroup: 2, maxStack: 1, durability: 340, maxDurability: 340, color: '#d6e0ea', info: 'Epee solide en fer forge.' },
@@ -443,7 +443,7 @@ export const CODEX_ENTITIES = [
     name: "Filon de Fer",
     sprite: "entity_iron_ore_rock",
     stats: "110 PV",
-    lore: "Roche sombre traversee de veines brun-rouille et ocre-orange riches en oxyde de fer naturel. Rare en surface mais abondant dans les mines, il exige une pioche pour en extraire le minerai de fer brut a fondre en lingots."
+    lore: "Roche sombre traversee de veines blanc-rose brillantes riches en minerai de fer brut. Rare en surface mais present dans les mines, il exige une pioche pour en extraire le minerai a fondre en lingots."
   },
   {
     id: "entity_bush",
