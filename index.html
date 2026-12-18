@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>CINDER v0.13.4 - Eye of the Rift Update</title>
+  <title>CINDER v0.13.6 - Eye of the Rift Update</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%231c130d%27/%3E%3Cpath d=%27M16 4c3 5 8 8 8 14a8 8 0 1 1-16 0c0-3 1.5-6 3.5-8-.2 2.2 1 3.5 2.5 3.5C13.5 10 14.5 7 16 4z%27 fill=%27%23ff8c38%27/%3E%3Cpath d=%27M16 12c1.8 2.8 4 4.5 4 7.5a4 4 0 1 1-8 0c0-2.5 1.8-4.8 4-7.5z%27 fill=%27%23ffd166%27/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -35,10 +35,10 @@
           <button class="btn" id="btn-settings" type="button">Paramètres</button>
           <button class="btn" id="btn-changelog" type="button">Update log</button>
         </nav>
-        <div class="foot"><span>v0.13.2 · Base Plate Poulets/Mine, Lances & Sillons de Houe</span><span class="hint">↑ ↓ naviguer · Entrée valider · Échap fermer</span></div>
+        <div class="foot"><span>v0.13.6 · Eye of the Rift Update (Mines, Eyeman, Poulets &amp; Agriculture)</span><span class="hint">↑ ↓ naviguer · Entrée valider · Échap fermer</span></div>
       </div>
       <aside class="right">
-        <div class="card"><h3>NOUVEAUTÉS</h3><h2>v0.13.2 — Base Plate Poulets/Mine, Lances & Sillons de Houe</h2><ul><li>Scène feu de camp animée la nuit</li><li>Bouton Continuer direct</li><li>Navigation clavier ↑ ↓</li></ul></div>
+        <div class="card"><h3>NOUVEAUTÉS</h3><h2>v0.13.6 — Eye of the Rift Update</h2><ul><li>Mines instanciées, Fer &amp; Boss Eyeman</li><li>Agriculture, Seau modal, Traite &amp; Livre</li><li>Poulets, Lances 2 mains &amp; Regard fenêtres</li></ul></div>
         <div class="card"><h3>ASTUCE</h3><p>Maintiens le clic gauche sur un arbre proche pour récolter du bois.</p></div>
       </aside>
     </div>
@@ -130,7 +130,7 @@
           <div class="settings-diag-head">
             <div>
               <strong>CEPA &mdash; Controleur d Erreurs &amp; Playtest Automatique</strong>
-              <span>IA interne de detection de bugs en direct (v0.12.15)</span>
+              <span>IA interne de detection de bugs en direct (v0.13.6)</span>
             </div>
             <div class="settings-diag-actions">
               <button id="setting-rerun-tests-btn" class="hud-btn secondary">Relancer</button>
@@ -717,6 +717,41 @@
         <button class="craft-tab" data-btab="settings">Parametres</button>
       </div>
       <div id="bestiary-content" class="bestiary-content"></div>
+    </div>
+  </div>
+
+  <!-- MODAL TRANSFERT D'EAU (SEAU v0.13.5) -->
+  <div id="bucket-transfer-overlay" class="modal-overlay hidden">
+    <div id="bucket-transfer-window" class="modal-card" style="max-width:420px;width:92%;">
+      <div class="panel-header">
+        <span>TRANSFERT D'EAU &mdash; SEAU</span>
+        <button id="bucket-transfer-close" class="close-btn">X</button>
+      </div>
+      <div style="padding:12px 14px 6px;font-size:0.86rem;color:#cbd5e1;">Choisissez le recipient dans lequel transferer l'eau du seau :</div>
+      <div id="bucket-transfer-list" class="modal-body" style="display:flex;flex-direction:column;gap:8px;max-height:300px;overflow-y:auto;padding:8px 14px 14px;"></div>
+    </div>
+  </div>
+
+  <!-- MODAL LIVRE INSCRIPTIBLE (v0.13.5) -->
+  <div id="book-overlay" class="modal-overlay hidden">
+    <div id="book-window" class="modal-card" style="max-width:460px;width:92%;background:#2b2118;border:2px solid #8f5934;">
+      <div class="panel-header">
+        <span id="book-modal-header">CARNET / LIVRE</span>
+        <button id="book-close" class="close-btn">X</button>
+      </div>
+      <div style="padding:12px 14px;display:flex;flex-direction:column;gap:10px;">
+        <input id="book-title-input" type="text" maxlength="40" placeholder="Titre du livre..." style="padding:8px 10px;border-radius:6px;border:1px solid #6b472b;background:#f5ebd6;color:#24160a;font-weight:700;" />
+        <textarea id="book-page-input" rows="8" maxlength="600" placeholder="Ecrivez vos notes, coordonnees ou recits..." style="padding:10px;border-radius:6px;border:1px solid #6b472b;background:#f9f1df;color:#24160a;resize:vertical;font-family:inherit;line-height:1.45;"></textarea>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <button id="book-prev-btn" class="btn-secondary" style="padding:6px 12px;">Page prec.</button>
+          <span id="book-page-label" style="font-size:0.85rem;color:#e6d5bc;font-weight:700;">Page 1 / 1</span>
+          <button id="book-next-btn" class="btn-secondary" style="padding:6px 12px;">Page suiv.</button>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+          <button id="book-save-btn" class="btn-secondary" style="padding:7px 14px;">Enregistrer</button>
+          <button id="book-sign-btn" class="btn-primary" style="padding:7px 14px;">Signer le livre</button>
+        </div>
+      </div>
     </div>
   </div>
 

@@ -139,6 +139,19 @@ export const dom = {
   bestiaryOverlay: document.getElementById('bestiary-overlay'),
   bestiaryTitle: document.getElementById('bestiary-title'),
   bestiaryContent: document.getElementById('bestiary-content'),
+  bucketTransferOverlay: document.getElementById('bucket-transfer-overlay'),
+  bucketTransferList: document.getElementById('bucket-transfer-list'),
+  bucketTransferClose: document.getElementById('bucket-transfer-close'),
+  bookOverlay: document.getElementById('book-overlay'),
+  bookModalHeader: document.getElementById('book-modal-header'),
+  bookTitleInput: document.getElementById('book-title-input'),
+  bookPageInput: document.getElementById('book-page-input'),
+  bookPageLabel: document.getElementById('book-page-label'),
+  bookPrevBtn: document.getElementById('book-prev-btn'),
+  bookNextBtn: document.getElementById('book-next-btn'),
+  bookSaveBtn: document.getElementById('book-save-btn'),
+  bookSignBtn: document.getElementById('book-sign-btn'),
+  bookClose: document.getElementById('book-close'),
   toastContainer: document.getElementById('toast-container'),
   gamepadCursorEl: document.getElementById('gamepad-cursor'),
   hudArmor: document.getElementById('hud-armor'),
@@ -210,10 +223,13 @@ export const state = {
   lastExportAt: 0,
   playTimeSinceExport: 0,
   eyemenUnleashed: false,
+  eyemanDeathAnimTimer: 0,
   eyeSwordCooldownEnd: 0,
   activeMine: null,
+  overworldBackup: null,
   bucketTransferOpen: false,
   bookModalItemSlot: null,
+  bookPageIdx: 0,
   milkGame: null,
   storageQuotaError: null,
   cabinChestFixV01211: true,
@@ -385,6 +401,10 @@ export function closeAllModals() {
   dom.chestOverlay.classList.add('hidden');
   dom.corpseOverlay.classList.add('hidden');
   dom.bestiaryOverlay.classList.add('hidden');
+  if (dom.bucketTransferOverlay) dom.bucketTransferOverlay.classList.add('hidden');
+  if (dom.bookOverlay) dom.bookOverlay.classList.add('hidden');
+  state.bucketTransferOpen = false;
+  state.bookModalItemSlot = null;
   state.worldMapOpen = false;
   if (dom.mapOverlay) dom.mapOverlay.classList.add('hidden');
   if (dom.worldmapOverlay) dom.worldmapOverlay.classList.add('hidden');

@@ -237,8 +237,10 @@ export function updatePauseExportStatus() {
 
 export function buildCurrentSurvivalRecord() {
   if (!state.world || !state.player || !state.currentSurvivalId) return null;
+  const targetWorld = state.overworldBackup || state.world;
   return {
     id: state.currentSurvivalId,
+    eyemenUnleashed: Boolean(state.eyemenUnleashed),
     name: state.currentSurvivalName,
     isBasePlate: state.isCurrentBasePlate,
     version: GAME_VERSION,
@@ -259,11 +261,12 @@ export function buildCurrentSurvivalRecord() {
       spawnX: state.player.spawnX, spawnY: state.player.spawnY, spawnBedId: state.player.spawnBedId
     },
     world: {
-      seed: state.world.seed, profileIndex: state.world.profileIndex ?? 0, profileName: state.world.profileName,
-      isBasePlate: state.isCurrentBasePlate, spawnX: state.world.spawnX, spawnY: state.world.spawnY,
-      chunks: state.world.chunks, floors: state.world.floors, roofs: state.world.roofs,
-      holes: state.world.holes || {}, treasures: state.world.treasures || [], waypoints: state.world.waypoints || [], saplings: state.world.saplings || [], droppedItems: state.world.droppedItems || [],
-      objects: state.world.objects, animals: state.world.animals, corpses: state.world.corpses, mobs: state.world.mobs
+      seed: targetWorld.seed, profileIndex: targetWorld.profileIndex ?? 0, profileName: targetWorld.profileName,
+      isBasePlate: state.isCurrentBasePlate, spawnX: targetWorld.spawnX, spawnY: targetWorld.spawnY,
+      chunks: targetWorld.chunks, floors: targetWorld.floors, roofs: targetWorld.roofs,
+      holes: targetWorld.holes || {}, treasures: targetWorld.treasures || [], waypoints: targetWorld.waypoints || [], saplings: targetWorld.saplings || [], droppedItems: targetWorld.droppedItems || [],
+      tilledPlots: targetWorld.tilledPlots || {}, mineEntrances: targetWorld.mineEntrances || [], thrownSpears: targetWorld.thrownSpears || [],
+      objects: targetWorld.objects, animals: targetWorld.animals, corpses: targetWorld.corpses, mobs: targetWorld.mobs
     }
   };
 }
@@ -347,9 +350,11 @@ export function createBasePlateRecord() {
   slots[22] = { id: 'watering_can', count: 1 };
   slots[23] = { id: 'bucket_water', count: 1 };
 
+  const allDiscovered = [...Object.keys(ITEMS), ...CODEX_ENTITIES.map(e => e.id)];
+  const allRecipes = RECIPES.map(r => `${r.station}:${r.output}`);
   return {
     id: BASEPLATE_ID,
-    name: `Base Plate — Test (v${GAME_VERSION})`,
+    name: `Base Plate Villa (v${GAME_VERSION})`,
     isBasePlate: true,
     cabinChestFixV01211: true,
     version: GAME_VERSION,
@@ -357,6 +362,8 @@ export function createBasePlateRecord() {
     dayCount: 1,
     timeOfDay: 0.08,
     isDead: false,
+    discovered: allDiscovered,
+    unlockedRecipes: allRecipes,
     player: {
       x: bpWorld.spawnX, y: bpWorld.spawnY,
       hp: 100, hunger: 100, thirst: 100,
@@ -367,6 +374,9 @@ export function createBasePlateRecord() {
       seed: bpWorld.seed, profileIndex: bpWorld.profileIndex, profileName: bpWorld.profileName,
       isBasePlate: true, spawnX: bpWorld.spawnX, spawnY: bpWorld.spawnY,
       chunks: bpWorld.chunks, floors: bpWorld.floors, roofs: bpWorld.roofs,
+      holes: bpWorld.holes || {}, treasures: bpWorld.treasures || [], waypoints: bpWorld.waypoints || [],
+      saplings: bpWorld.saplings || [], droppedItems: bpWorld.droppedItems || [],
+      tilledPlots: bpWorld.tilledPlots || {}, mineEntrances: bpWorld.mineEntrances || [], thrownSpears: bpWorld.thrownSpears || [],
       objects: bpWorld.objects, animals: bpWorld.animals, corpses: [], mobs: []
     }
   };
@@ -425,17 +435,12 @@ export function launchSurvivalRecord(rec) {
   state.currentSurvivalId = rec.id;
   state.currentSurvivalName = rec.name;
   state.isCurrentBasePlate = Boolean(rec.isBasePlate);
-  if (state.isCurrentBasePlate) {
-    for (const r of RECIPES) {
-      state.unlockedRecipes.add(`${r.station}:${r.output}`);
-    }
-    for (const k of Object.keys(ITEMS)) {
-      state.discoveredSet.add(k);
-    }
-    for (const e of CODEX_ENTITIES) {
-      state.discoveredSet.add(e.id);
-    }
-  }
+  state.eyemenUnleashed = Boolean(rec.eyemenUnleashed);
+  state.activeMine = null;
+  state.overworldBackup = null;
+  state.milkGame = null;
+  state.eyemanDeathAnimTimer = 0;
+
 
   let sourceWorld = rec.world;
   const hasChunks = sourceWorld && sourceWorld.chunks && Object.keys(sourceWorld.chunks).length > 0;
@@ -548,6 +553,11 @@ export function launchSurvivalRecord(rec) {
   state.discoveredSet = new Set(Array.isArray(rec.discovered) ? rec.discovered : []);
   state.seenMaterials = new Set(Array.isArray(rec.seenMaterials) ? rec.seenMaterials : []);
   state.unlockedRecipes = new Set(Array.isArray(rec.unlockedRecipes) ? rec.unlockedRecipes : []);
+  if (state.isCurrentBasePlate) {
+    for (const r of RECIPES) state.unlockedRecipes.add(`${r.station}:${r.output}`);
+    for (const k of Object.keys(ITEMS)) state.discoveredSet.add(k);
+    for (const e of CODEX_ENTITIES) state.discoveredSet.add(e.id);
+  }
   for (const s of (state.player?.slots || [])) {
     if (s && s.id) state.seenMaterials.add(s.id);
   }

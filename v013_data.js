@@ -1,7 +1,7 @@
 // ==================== CONSTANTES & EQUILIBRAGE v0.13 (EYE OF THE RIFT UPDATE) ====================
 export const V013_META = {
   updateName: 'EYE OF THE RIFT UPDATE',
-  version: '0.13.4',
+  version: '0.13.6',
   seedDropChanceOnDig: 0.25,
   chickenFeatherDropChance: 0.40,
   chickenEggDropChance: 0.05,

@@ -1146,3 +1146,163 @@ export function tickAllSmelters(dt) {
     }
   }
 }
+
+// ==================== MODAL TRANSFERT D'EAU (SEAU v0.13.5) ====================
+export function openBucketTransferModal() {
+  if (!dom.bucketTransferOverlay || !dom.bucketTransferList) return;
+  closeAllModals();
+  state.bucketTransferOpen = true;
+  dom.bucketTransferOverlay.classList.remove('hidden');
+  renderBucketTransferUI();
+}
+
+export function closeBucketTransferModal() {
+  state.bucketTransferOpen = false;
+  if (dom.bucketTransferOverlay) dom.bucketTransferOverlay.classList.add('hidden');
+  refreshInventoryUI();
+}
+
+export function renderBucketTransferUI() {
+  if (!dom.bucketTransferList) return;
+  dom.bucketTransferList.innerHTML = '';
+  const targets = [];
+  for (let i = 0; i < state.player.slots.length; i++) {
+    const s = state.player.slots[i];
+    if (!s) continue;
+    if (s.id === 'watering_can' || s.id === 'canteen_empty' || s.id === 'purifying_canteen' || s.id === 'big_canteen_0' || s.id === 'big_canteen_1' || s.id === 'big_canteen_2') {
+      targets.push({ slotIdx: i, slot: s });
+    }
+  }
+  if (targets.length === 0) {
+    dom.bucketTransferList.innerHTML = '<div style="color:#94a3b8;font-size:0.86rem;">Aucun recipient compatible trouve.</div>';
+    return;
+  }
+  for (const t of targets) {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:8px;background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.28);';
+    const left = document.createElement('div');
+    left.style.cssText = 'display:flex;align-items:center;gap:10px;';
+    const iconBox = document.createElement('div');
+    iconBox.style.cssText = 'width:34px;height:34px;position:relative;';
+    renderSlotContent(iconBox, t.slot);
+    const meta = document.createElement('div');
+    const nm = ITEMS[t.slot.id]?.name || t.slot.id;
+    let statusTxt = '';
+    if (t.slot.id === 'watering_can') statusTxt = `Charges : ${t.slot.waterCharges || 0}/${ITEMS.watering_can.maxWaterCharges || 8}`;
+    else if (t.slot.id === 'purifying_canteen') statusTxt = `Eau douce : ${t.slot.fresh || 0}/2`;
+    else if (t.slot.id === 'big_canteen_0') statusTxt = 'Vide (0/2)';
+    else if (t.slot.id === 'big_canteen_1') statusTxt = 'Mi-pleine (1/2)';
+    else if (t.slot.id === 'big_canteen_2') statusTxt = 'Pleine (2/2)';
+    else statusTxt = 'Vide';
+    meta.innerHTML = `<div style="font-weight:700;font-size:0.9rem;color:#f8fafc;">${nm}</div><div style="font-size:0.78rem;color:#94a3b8;">${statusTxt}</div>`;
+    left.appendChild(iconBox);
+    left.appendChild(meta);
+
+    const btn = document.createElement('button');
+    btn.className = 'btn-primary';
+    btn.style.cssText = 'padding:6px 12px;font-size:0.82rem;';
+    btn.textContent = 'Transferer';
+    btn.onclick = () => {
+      const s = state.player.slots[t.slotIdx];
+      if (!s) return;
+      if (s.id === 'watering_can') {
+        s.waterCharges = ITEMS.watering_can.maxWaterCharges || 8;
+      } else if (s.id === 'canteen_empty') {
+        s.id = 'canteen_full';
+      } else if (s.id === 'purifying_canteen') {
+        s.fresh = 2; s.salt = 0;
+      } else if (s.id === 'big_canteen_0' || s.id === 'big_canteen_1') {
+        s.id = 'big_canteen_2';
+      }
+      consumeItem('bucket_water', 1, state.player.selectedSlot);
+      addItem('bucket_empty', 1);
+      playSfx('drink');
+      addFloatingText(state.player.x, state.player.y - 24, `Eau transferee -> ${nm}`, '#7dd3fc', true);
+      closeBucketTransferModal();
+      saveCurrentSurvival();
+    };
+    row.appendChild(left);
+    row.appendChild(btn);
+    dom.bucketTransferList.appendChild(row);
+  }
+}
+
+// ==================== MODAL LIVRE INSCRIPTIBLE (v0.13.5) ====================
+export function openBookModal(slotIdx) {
+  const slot = state.player.slots[slotIdx];
+  if (!slot || slot.id !== 'book_item' || !dom.bookOverlay) return;
+  closeAllModals();
+  state.bookModalItemSlot = slotIdx;
+  state.bookPageIdx = 0;
+  if (!Array.isArray(slot.writtenPages) || slot.writtenPages.length === 0) slot.writtenPages = [''];
+  dom.bookOverlay.classList.remove('hidden');
+  renderBookModalUI();
+}
+
+export function closeBookModal() {
+  state.bookModalItemSlot = null;
+  if (dom.bookOverlay) dom.bookOverlay.classList.add('hidden');
+  refreshInventoryUI();
+}
+
+export function renderBookModalUI() {
+  const slot = state.bookModalItemSlot !== null ? state.player.slots[state.bookModalItemSlot] : null;
+  if (!slot) return;
+  const pages = Array.isArray(slot.writtenPages) && slot.writtenPages.length > 0 ? slot.writtenPages : [''];
+  slot.writtenPages = pages;
+  const idx = Math.max(0, Math.min(pages.length - 1, state.bookPageIdx || 0));
+  state.bookPageIdx = idx;
+  if (dom.bookModalHeader) dom.bookModalHeader.textContent = slot.signed ? `LIVRE SIGNE — ${slot.writtenTitle || 'Sans titre'}` : 'CARNET / LIVRE';
+  if (dom.bookTitleInput) {
+    dom.bookTitleInput.value = slot.writtenTitle || '';
+    dom.bookTitleInput.disabled = Boolean(slot.signed);
+  }
+  if (dom.bookPageInput) {
+    dom.bookPageInput.value = pages[idx] || '';
+    dom.bookPageInput.disabled = Boolean(slot.signed);
+  }
+  if (dom.bookPageLabel) dom.bookPageLabel.textContent = `Page ${idx + 1} / ${pages.length}`;
+  if (dom.bookSaveBtn) dom.bookSaveBtn.classList.toggle('hidden', Boolean(slot.signed));
+  if (dom.bookSignBtn) dom.bookSignBtn.classList.toggle('hidden', Boolean(slot.signed));
+}
+
+if (dom.bucketTransferClose) dom.bucketTransferClose.onclick = () => closeBucketTransferModal();
+if (dom.bookClose) dom.bookClose.onclick = () => closeBookModal();
+if (dom.bookPrevBtn) dom.bookPrevBtn.onclick = () => {
+  const slot = state.bookModalItemSlot !== null ? state.player.slots[state.bookModalItemSlot] : null;
+  if (!slot) return;
+  if (!slot.signed && dom.bookPageInput) slot.writtenPages[state.bookPageIdx] = dom.bookPageInput.value;
+  state.bookPageIdx = Math.max(0, (state.bookPageIdx || 0) - 1);
+  renderBookModalUI();
+};
+if (dom.bookNextBtn) dom.bookNextBtn.onclick = () => {
+  const slot = state.bookModalItemSlot !== null ? state.player.slots[state.bookModalItemSlot] : null;
+  if (!slot) return;
+  if (!slot.signed && dom.bookPageInput) slot.writtenPages[state.bookPageIdx] = dom.bookPageInput.value;
+  if (state.bookPageIdx + 1 >= slot.writtenPages.length && !slot.signed && slot.writtenPages.length < 12) {
+    slot.writtenPages.push('');
+  }
+  state.bookPageIdx = Math.min(slot.writtenPages.length - 1, (state.bookPageIdx || 0) + 1);
+  renderBookModalUI();
+};
+if (dom.bookSaveBtn) dom.bookSaveBtn.onclick = () => {
+  const slot = state.bookModalItemSlot !== null ? state.player.slots[state.bookModalItemSlot] : null;
+  if (!slot || slot.signed) return;
+  slot.writtenTitle = (dom.bookTitleInput?.value || '').trim();
+  slot.writtenPages[state.bookPageIdx] = dom.bookPageInput?.value || '';
+  playSfx('craft');
+  addFloatingText(state.player.x, state.player.y - 24, 'Livre enregistre', '#e6d5bc', true);
+  saveCurrentSurvival();
+  closeBookModal();
+};
+if (dom.bookSignBtn) dom.bookSignBtn.onclick = () => {
+  const slot = state.bookModalItemSlot !== null ? state.player.slots[state.bookModalItemSlot] : null;
+  if (!slot || slot.signed) return;
+  slot.writtenTitle = (dom.bookTitleInput?.value || '').trim() || 'Journal de Cinder';
+  slot.writtenPages[state.bookPageIdx] = dom.bookPageInput?.value || '';
+  slot.signed = true;
+  playSfx('craft');
+  addFloatingText(state.player.x, state.player.y - 24, `Livre signe : ${slot.writtenTitle}`, '#ffd27a', true);
+  saveCurrentSurvival();
+  renderBookModalUI();
+};

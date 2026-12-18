@@ -1,11 +1,24 @@
-// ==================== MODULE LANCES LANCEES & PLANTEES v0.13 ====================
+// ==================== MODULE LANCES LANCEES & PLANTEES v0.13.5 ====================
 import { state, addFloatingText, addParticles } from './state.js';
 import { isBlocked } from './world.js';
+import { handleMobDeath, handleAnimalDeath } from './ai.js';
 
 export function tickThrownSpears(dt) {
   const world = state.world;
   if (!world) return;
   if (!Array.isArray(world.thrownSpears)) world.thrownSpears = [];
+
+  const dropSpearAt = (sp, x, y) => {
+    const slotObj = { id: sp.itemId, count: 1 };
+    if (typeof sp.durability === 'number') slotObj.durability = sp.durability;
+    world.droppedItems.push({
+      item: slotObj,
+      x, y,
+      life: 24,
+      pickupDelay: 0.2,
+      bobPhase: Math.random() * Math.PI * 2
+    });
+  };
 
   for (let i = world.thrownSpears.length - 1; i >= 0; i--) {
     const sp = world.thrownSpears[i];
@@ -13,14 +26,7 @@ export function tickThrownSpears(dt) {
       const target = (world.mobs || []).find(m => m.id === sp.stuckTargetId)
         || (world.animals || []).find(a => a.id === sp.stuckTargetId);
       if (!target || (target.hp !== undefined && target.hp <= 0)) {
-        world.droppedItems.push({
-          item: { id: sp.itemId, count: 1 },
-          x: target ? target.x : sp.x,
-          y: target ? target.y : sp.y,
-          life: 24,
-          pickupDelay: 0.2,
-          bobPhase: Math.random() * Math.PI * 2
-        });
+        dropSpearAt(sp, target ? target.x : sp.x, target ? target.y : sp.y);
         world.thrownSpears.splice(i, 1);
         continue;
       }
@@ -31,18 +37,16 @@ export function tickThrownSpears(dt) {
 
     sp.life -= dt;
     if (sp.life <= 0) {
-      world.droppedItems.push({
-        item: { id: sp.itemId, count: 1 },
-        x: sp.x, y: sp.y, life: 24, pickupDelay: 0.15, bobPhase: Math.random() * Math.PI * 2
-      });
+      dropSpearAt(sp, sp.x, sp.y);
       world.thrownSpears.splice(i, 1);
       continue;
     }
 
     sp.x += sp.vx * dt;
     sp.y += sp.vy * dt;
-    const hitMob = (world.mobs || []).find(m => m.hp > 0 && Math.hypot(m.x - sp.x, m.y - sp.y) < (m.radius || 16) + 10);
-    if (hitMob) {
+    const hitMobIdx = (world.mobs || []).findIndex(m => m.hp > 0 && Math.hypot(m.x - sp.x, m.y - sp.y) < (m.radius || 16) + 10);
+    if (hitMobIdx !== -1) {
+      const hitMob = world.mobs[hitMobIdx];
       hitMob.hp -= sp.dmg;
       hitMob.hurtTimer = 0.25;
       if (hitMob.isEyeman && hitMob.dormant) {
@@ -50,24 +54,36 @@ export function tickThrownSpears(dt) {
         hitMob.state = 'chase';
         addFloatingText(hitMob.x, hitMob.y - 28, "L'Eyeman s'eveille !", '#7dd3fc', true);
       }
-      sp.stuckTargetId = hitMob.id;
       addParticles(sp.x, sp.y, '#ef4444', 7);
+      if (hitMob.hp <= 0) {
+        const mx = hitMob.x, my = hitMob.y;
+        handleMobDeath(hitMob, hitMobIdx);
+        dropSpearAt(sp, mx, my);
+        world.thrownSpears.splice(i, 1);
+      } else {
+        sp.stuckTargetId = hitMob.id;
+      }
       continue;
     }
-    const hitAnimal = (world.animals || []).find(a => a.hp > 0 && Math.hypot(a.x - sp.x, a.y - sp.y) < (a.radius || 14) + 10);
-    if (hitAnimal) {
+    const hitAnimalIdx = (world.animals || []).findIndex(a => a.hp > 0 && Math.hypot(a.x - sp.x, a.y - sp.y) < (a.radius || 14) + 10);
+    if (hitAnimalIdx !== -1) {
+      const hitAnimal = world.animals[hitAnimalIdx];
       hitAnimal.hp -= sp.dmg;
       hitAnimal.hurtTimer = 0.25;
       if (state.player.heldItemId !== 'feather') hitAnimal.state = 'flee';
-      sp.stuckTargetId = hitAnimal.id;
       addParticles(sp.x, sp.y, '#f59e0b', 6);
+      if (hitAnimal.hp <= 0) {
+        const ax = hitAnimal.x, ay = hitAnimal.y;
+        handleAnimalDeath(hitAnimal, hitAnimalIdx);
+        dropSpearAt(sp, ax, ay);
+        world.thrownSpears.splice(i, 1);
+      } else {
+        sp.stuckTargetId = hitAnimal.id;
+      }
       continue;
     }
     if (isBlocked(world, sp.x, sp.y, 6, false)) {
-      world.droppedItems.push({
-        item: { id: sp.itemId, count: 1 },
-        x: sp.x, y: sp.y, life: 24, pickupDelay: 0.2, bobPhase: Math.random() * Math.PI * 2
-      });
+      dropSpearAt(sp, sp.x, sp.y);
       world.thrownSpears.splice(i, 1);
     }
   }

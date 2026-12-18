@@ -521,6 +521,39 @@ export function renderWorldGroundAndObjects(ctx, rCtx) {
     drawCorpse(ctx, corpse, now);
   }
 
+  // Sol & portail de sortie si le joueur est dans une mine instanciee (v0.13.5)
+  if (world.isMine && world.mineTiles) {
+    for (let y = Math.max(0, startY); y <= Math.min(world.heightTiles - 1, endY); y++) {
+      for (let x = Math.max(0, startX); x <= Math.min(world.widthTiles - 1, endX); x++) {
+        const mt = world.mineTiles[y][x];
+        const px = x * TILE_SIZE, py = y * TILE_SIZE;
+        if (mt === 2) {
+          ctx.fillStyle = '#2d3038';
+          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+          ctx.fillStyle = 'rgba(255,255,255,0.03)';
+          ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+        } else {
+          ctx.fillStyle = '#15161b';
+          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+          ctx.strokeStyle = '#23262e';
+          ctx.strokeRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+        }
+      }
+    }
+    if (world.exitPos) {
+      const ex = world.exitPos.gx * TILE_SIZE + 24;
+      const ey = world.exitPos.gy * TILE_SIZE + 24;
+      ctx.save();
+      ctx.translate(ex, ey);
+      ctx.fillStyle = '#1e293b'; ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffd27a';
+      ctx.fillRect(-6, -10, 3, 20); ctx.fillRect(3, -10, 3, 20);
+      for (const ry of [-6, 0, 6]) ctx.fillRect(-5, ry, 10, 2.2);
+      ctx.restore();
+    }
+  }
+
   // Entrees de mines
   if (Array.isArray(world.mineEntrances)) {
     for (const me of world.mineEntrances) {
@@ -586,7 +619,8 @@ export function renderWorldRoofsAndClouds(ctx, rCtx) {
       const rf = world.roofs[key];
       if (!rf) continue;
       const isInsideCluster = activeRoofKeys && activeRoofKeys.has(key);
-      const alpha = isInsideCluster ? roofAlpha : 1;
+      const isPeekCluster = rCtx.peekRoofKeys && rCtx.peekRoofKeys.has(key);
+      const alpha = isInsideCluster ? roofAlpha : (isPeekCluster ? 0.16 : 1);
       const rType = typeof rf === 'string' ? rf : rf.type;
 
       if (alpha > 0.02) {
@@ -1026,23 +1060,30 @@ function drawObject(ctx, obj, now, spawnBedId, sun = { sx: 5, sy: 12, alpha: 0.2
         ctx.beginPath(); ctx.arc(ax - 1.3 + wind, ay - 1.3, 1.3, 0, Math.PI * 2); ctx.fill();
       }
     }
-  } else if (obj.type === 'rock' || obj.type === 'coal_rock') {
+  } else if (obj.type === 'rock' || obj.type === 'coal_rock' || obj.type === 'iron_ore_rock') {
     const isCoal = obj.type === 'coal_rock';
+    const isIron = obj.type === 'iron_ore_rock';
     ctx.fillStyle = `rgba(8, 10, 12, ${sun.alpha})`;
     ctx.beginPath(); ctx.ellipse(sun.sx * 0.7, 9 + sun.sy * 0.45, 20, 10, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = isCoal ? '#4b5257' : '#626c73';
+    ctx.fillStyle = isCoal ? '#4b5257' : (isIron ? '#58626e' : '#626c73');
     ctx.strokeStyle = '#202426'; ctx.lineWidth = 1.8;
     ctx.beginPath();
     ctx.moveTo(-19, 6); ctx.lineTo(-13, -14); ctx.lineTo(7, -17);
     ctx.lineTo(19, 1); ctx.lineTo(10, 14); ctx.lineTo(-12, 14);
     ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = isCoal ? '#656e75' : '#8d99a1';
+    ctx.fillStyle = isCoal ? '#656e75' : (isIron ? '#778494' : '#8d99a1');
     ctx.beginPath(); ctx.moveTo(-11, -11); ctx.lineTo(6, -14); ctx.lineTo(12, -2); ctx.lineTo(-4, 1); ctx.closePath(); ctx.fill();
     if (isCoal) {
       ctx.fillStyle = '#181a1c'; ctx.strokeStyle = '#0a0b0c'; ctx.lineWidth = 1;
       for (const [vx, vy, vr] of [[-7, -5, 4.5], [5, -6, 4.2], [7, 4, 4.8], [-5, 6, 4.2]]) {
         ctx.beginPath(); ctx.arc(vx, vy, vr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#484f57'; ctx.fillRect(vx - 1.5, vy - 1.5, 2, 1.5); ctx.fillStyle = '#181a1c';
+      }
+    } else if (isIron) {
+      ctx.fillStyle = '#d8dee9'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 1;
+      for (const [vx, vy, vr] of [[-8, -4, 4.2], [6, -6, 3.8], [6, 5, 4.6], [-4, 6, 3.6]]) {
+        ctx.beginPath(); ctx.arc(vx, vy, vr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(vx - 1.5, vy - 1.5, 2, 1.5); ctx.fillStyle = '#d8dee9';
       }
     } else {
       ctx.fillStyle = '#38424a'; ctx.beginPath(); ctx.ellipse(5, 6, 4.5, 2.5, -0.4, 0, Math.PI * 2); ctx.fill();

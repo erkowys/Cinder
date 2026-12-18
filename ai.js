@@ -49,14 +49,16 @@ export function handleMobDeath(mob, idx) {
   state.world.mobs.splice(idx, 1);
   state.screenShake = Math.max(state.screenShake, 0.55);
   discoverCodexEntry(mob.mobType === 'eyeman' ? 'entity_eyeman' : (mob.mobType === 'skeleton' ? 'entity_skeleton' : 'entity_zombie'));
-  if (mob.mobType === 'eyeman') {
+  if (mob.mobType === 'eyeman' || mob.isEyeman) {
     unlockAchievement('slay_eyeman');
-    addParticles(mob.x, mob.y, '#38bdf8', 18);
+    state.eyemanDeathAnimTimer = 1.6;
+    addParticles(mob.x, mob.y, '#38bdf8', 22, true);
+    addParticles(mob.x, mob.y, '#312e81', 14, true);
     addItem('eyeman_eye', 1);
     addFloatingText(mob.x, mob.y - 28, "+1 Oeil d'Eyeman", '#7dd3fc');
     if (!state.eyemenUnleashed) {
       state.eyemenUnleashed = true;
-      addFloatingText(state.player.x, state.player.y - 44, "LES EYEMEN ONT ETE DELIVRES !", '#38bdf8');
+      addFloatingText(state.player.x, state.player.y - 44, "LES EYEMEN ONT ETE DELIVRES DANS L'OVERWORLD !", '#38bdf8');
     }
     return;
   }

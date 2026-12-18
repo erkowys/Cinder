@@ -719,18 +719,25 @@ function update(dt, now) {
     }
   }
 
-  // ==================== SPAWN & IA MONSTRES (PATHFINDING AMELIORE) ====================
-  if (isNight) {
+  // ==================== SPAWN & IA MONSTRES (PATHFINDING AMELIORE + MINE SAFE) ====================
+  if (isNight && !state.world.isMine) {
     state.spawnTimer -= dt;
     if (state.spawnTimer <= 0 && state.world.mobs.length < 14) {
       const spawned = spawnMobAroundPlayer(state.world, state.player);
       if (spawned) {
-        addParticles(spawned.x, spawned.y + 6, '#5c3c20', 10, true);
+        if (state.eyemenUnleashed && Math.random() < 0.22) {
+          spawned.mobType = 'eyeman';
+          spawned.isEyeman = true;
+          spawned.dormant = false;
+          spawned.hp = 165; spawned.maxHp = 165;
+          spawned.speed = 145; spawned.dmg = 22; spawned.tpCooldown = 1.5;
+        }
+        addParticles(spawned.x, spawned.y + 6, spawned.isEyeman ? '#38bdf8' : '#5c3c20', 10, true);
         if (Math.hypot(spawned.x - state.player.x, spawned.y - state.player.y) < 380) playSfx('emerge');
       }
       state.spawnTimer = 3.2;
     }
-  } else {
+  } else if (!isNight && !state.world.isMine) {
     for (let i = state.world.mobs.length - 1; i >= 0; i--) {
       state.world.mobs[i].hp -= dt * 25;
       if (state.world.mobs[i].hp <= 0) state.world.mobs.splice(i, 1);
@@ -1374,40 +1381,22 @@ function loop(now) {
   update(dt, now);
 
 
-  // --- v0.13.2 Entree / sortie automatique en approchant d'une mine profonde ---
-  if (state.world && state.mode === 'playing' && !state.paused && !state.isDead && Array.isArray(state.world.mineEntrances)) {
-    state.mineTpCooldown = Math.max(0, (state.mineTpCooldown || 0) - dt);
-    if (state.mineTpCooldown <= 0) {
-      if (state.activeMine) {
-        const ex = state.activeMine.exitPos.gx * TILE_SIZE + 24;
-        const ey = state.activeMine.exitPos.gy * TILE_SIZE + 24;
-        if (Math.hypot(state.player.x - ex, state.player.y - ey) < 28) {
-          state.player.x = state.activeMine.returnX;
-          state.player.y = state.activeMine.returnY + 46;
-          state.activeMine = null;
-          state.mineTpCooldown = 1.6;
-          playSfx('place');
-          addFloatingText(state.player.x, state.player.y - 24, 'Sortie de la mine', '#ffd27a', true);
-        }
-      } else {
-        for (const me of state.world.mineEntrances) {
-          if (Math.hypot(state.player.x - me.x, state.player.y - me.y) < 34) {
-            const mine = generateMineInstance(me.kind || 'deep', Date.now());
-            mine.returnX = me.x;
-            mine.returnY = me.y;
-            state.activeMine = mine;
-            state.player.x = mine.spawnX;
-            state.player.y = mine.spawnY + 32;
-            state.mineTpCooldown = 1.8;
-            playSfx('craft');
-            addFloatingText(state.player.x, state.player.y - 24, `Entree : Mine (${mine.kind})`, '#7dd3fc', true);
-            break;
-          }
-        }
+  if (state.eyemanDeathAnimTimer > 0) state.eyemanDeathAnimTimer = Math.max(0, state.eyemanDeathAnimTimer - dt);
+  if (state.milkGame && state.mode === 'playing' && !state.paused && !state.isDead) {
+    state.milkGame.cursorPos += state.milkGame.dir * state.milkGame.speed * dt;
+    if (state.milkGame.cursorPos >= 1) { state.milkGame.cursorPos = 1; state.milkGame.dir = -1; }
+    else if (state.milkGame.cursorPos <= 0) { state.milkGame.cursorPos = 0; state.milkGame.dir = 1; }
+  }
+  if (state.world && Array.isArray(state.world.animals) && state.mode === 'playing' && !state.paused && !state.isDead) {
+    for (const a of state.world.animals) {
+      if (a.animalType !== 'chicken') continue;
+      a.peckTimer = (a.peckTimer || 1.2) - dt;
+      if (a.peckTimer <= 0) {
+        a.pecking = !a.pecking;
+        a.peckTimer = a.pecking ? (0.35 + Math.random() * 0.45) : (1.2 + Math.random() * 2.2);
       }
     }
   }
-
   updateV013Systems(dt);
   const pv = getBuildPreview();
   renderGame(dom.ctx, dom.canvas, {

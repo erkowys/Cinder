@@ -29,6 +29,38 @@ export function renderMinimap(minimapCanvas, world, player) {
   const radiusTiles = 18;
   const cellSize = w / (radiusTiles * 2);
 
+  if (world.isMine && world.mineTiles) {
+    mctx.fillStyle = '#0b0c10';
+    mctx.fillRect(0, 0, w, h);
+    const pgxM = Math.floor(player.x / TILE_SIZE);
+    const pgyM = Math.floor(player.y / TILE_SIZE);
+    for (let dy = -radiusTiles; dy <= radiusTiles; dy++) {
+      for (let dx = -radiusTiles; dx <= radiusTiles; dx++) {
+        const tx = pgxM + dx, ty = pgyM + dy;
+        if (ty < 0 || ty >= world.heightTiles || tx < 0 || tx >= world.widthTiles) continue;
+        if (world.mineTiles[ty][tx] === 2) {
+          mctx.fillStyle = '#3a3f4b';
+          mctx.fillRect(w / 2 + dx * cellSize, h / 2 + dy * cellSize, cellSize + 0.5, cellSize + 0.5);
+        }
+      }
+    }
+    if (world.exitPos) {
+      const ex = w / 2 + (world.exitPos.gx - pgxM) * cellSize;
+      const ey = h / 2 + (world.exitPos.gy - pgyM) * cellSize;
+      mctx.fillStyle = '#ffd27a';
+      mctx.beginPath(); mctx.arc(ex, ey, 4.2, 0, Math.PI * 2); mctx.fill();
+    }
+    for (const m of (world.mobs || [])) {
+      const mx = w / 2 + (m.x / TILE_SIZE - pgxM) * cellSize;
+      const my = h / 2 + (m.y / TILE_SIZE - pgyM) * cellSize;
+      mctx.fillStyle = m.isEyeman ? '#38bdf8' : '#ef4444';
+      mctx.beginPath(); mctx.arc(mx, my, m.isEyeman ? 4 : 2.5, 0, Math.PI * 2); mctx.fill();
+    }
+    mctx.fillStyle = '#ffffff';
+    mctx.beginPath(); mctx.arc(w / 2, h / 2, 3.5, 0, Math.PI * 2); mctx.fill();
+    return;
+  }
+
   mctx.fillStyle = '#184461';
   mctx.fillRect(0, 0, w, h);
 
@@ -422,6 +454,28 @@ export function renderWorldMap(canvas, world, player, wmState) {
     mctx.beginPath(); mctx.moveTo(sx - 8, sy - 8); mctx.lineTo(sx + 8, sy + 8); mctx.moveTo(sx + 8, sy - 8); mctx.lineTo(sx - 8, sy + 8); mctx.stroke();
     mctx.strokeStyle = '#ff2e2e'; mctx.lineWidth = 3.5;
     mctx.beginPath(); mctx.moveTo(sx - 8, sy - 8); mctx.lineTo(sx + 8, sy + 8); mctx.moveTo(sx + 8, sy - 8); mctx.lineTo(sx - 8, sy + 8); mctx.stroke();
+  }
+
+  if (Array.isArray(world.mineEntrances)) {
+    for (const me of world.mineEntrances) {
+      const sx = w / 2 + (me.x / TILE_SIZE - centerGx) * zoom;
+      const sy = h / 2 + (me.y / TILE_SIZE - centerGy) * zoom;
+      if (sx >= -12 && sx <= w + 12 && sy >= -12 && sy <= h + 12) {
+        mctx.fillStyle = '#090706'; mctx.strokeStyle = '#ffd27a'; mctx.lineWidth = 2;
+        mctx.beginPath(); mctx.arc(sx, sy, 6, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
+      }
+    }
+  }
+  if (Array.isArray(world.animals)) {
+    mctx.fillStyle = '#38bdf8';
+    for (const a of world.animals) {
+      if (a.animalType !== 'chicken') continue;
+      const sx = w / 2 + (a.x / TILE_SIZE - centerGx) * zoom;
+      const sy = h / 2 + (a.y / TILE_SIZE - centerGy) * zoom;
+      if (sx >= -6 && sx <= w + 6 && sy >= -6 && sy <= h + 6) {
+        mctx.beginPath(); mctx.arc(sx, sy, 3.5, 0, Math.PI * 2); mctx.fill();
+      }
+    }
   }
 
   // Fleche du joueur

@@ -14,7 +14,7 @@ import { discoverCodexEntry, unlockAchievement, checkShelterAchievement, openBes
 import { saveCurrentSurvival } from './saves.js';
 import { countItem, addItem, consumeItem, damageHeldTool, spawnDroppedItemAt } from './inventory.js';
 import { openInventory, refreshInventoryUI } from './crafting.js';
-import { openFurnaceModal, openSmelterModal, openPurifierModal, openChestModal, openCorpseModal } from './stations.js';
+import { openFurnaceModal, openSmelterModal, openPurifierModal, openChestModal, openCorpseModal, openBucketTransferModal, openBookModal } from './stations.js';
 import { alertHerd, handleAnimalDeath, handleMobDeath } from './ai.js';
 
 export function getRepairCostsForStructure(type, fortified) {
@@ -326,7 +326,8 @@ export function performAttack() {
       state.screenShake = Math.max(state.screenShake, 0.25);
       if (!isTorch && !isClub) playSfx('animal');
 
-      alertHerd(animal.herdId);
+      const hitChickenWithFeather = animal.animalType === 'chicken' && state.player.heldItemId === 'feather';
+      if (!hitChickenWithFeather) alertHerd(animal.herdId);
 
       if (!(animal.trappedTimer > 0)) {
         const kbAngle = Math.atan2(animal.y - state.player.y, animal.x - state.player.x);
@@ -559,8 +560,10 @@ export function useSelectedItem(allowBedClick = false) {
     const wm = screenToWorld(mouse.x, mouse.y);
     const angle = Math.atan2(wm.y - state.player.y, wm.x - state.player.x);
     if (!state.world.thrownSpears) state.world.thrownSpears = [];
+    const heldSlotObj = state.player.slots[state.player.selectedSlot];
     state.world.thrownSpears.push({
       id: Date.now() + Math.random(), itemId: item.id,
+      durability: heldSlotObj && typeof heldSlotObj.durability === 'number' ? Math.max(1, heldSlotObj.durability - 1) : (item.maxDurability || 85),
       x: state.player.x + Math.cos(angle) * 18, y: state.player.y + Math.sin(angle) * 18,
       vx: Math.cos(angle) * 560, vy: Math.sin(angle) * 560, angle,
       dmg: item.throwDmg || item.dmg || 24, stuckTargetId: null, life: 10
@@ -570,9 +573,35 @@ export function useSelectedItem(allowBedClick = false) {
     return;
   }
 
+  if (allowBedClick && itemId === 'book_item') {
+    openBookModal(state.player.selectedSlot);
+    return;
+  }
+
+  if (allowBedClick && state.world.tilledPlots) {
+    const wm = screenToWorld(mouse.x, mouse.y);
+    const gx = Math.floor(wm.x / TILE_SIZE); const gy = Math.floor(wm.y / TILE_SIZE);
+    const plot = state.world.tilledPlots[`${gx},${gy}`];
+    if (plot && plot.crop === 'wheat' && plot.growth >= 1) {
+      plot.crop = null;
+      plot.growth = 0;
+      addItem('wheat', 2);
+      unlockAchievement('first_wheat_harvest');
+      playSfx('craft');
+      addFloatingText(gx * TILE_SIZE + 24, gy * TILE_SIZE - 16, '+2 Ble recolte', '#f2c94c', true);
+      return;
+    }
+  }
+
   if (allowBedClick && item && item.toolType === 'hoe') {
     const wm = screenToWorld(mouse.x, mouse.y);
     const gx = Math.floor(wm.x / TILE_SIZE); const gy = Math.floor(wm.y / TILE_SIZE);
+    const tile = getTileAtGrid(state.world, gx, gy);
+    if (tile !== 2 && tile !== 3 && tile !== 4) {
+      playSfx('denied');
+      addFloatingText(gx * TILE_SIZE + 24, gy * TILE_SIZE - 12, 'Labour possible sur herbe uniquement', '#ff7675', true);
+      return;
+    }
     const key = `${gx},${gy}`;
     if (!state.world.tilledPlots) state.world.tilledPlots = {};
     if (!state.world.tilledPlots[key]) {
@@ -580,13 +609,6 @@ export function useSelectedItem(allowBedClick = false) {
       playSfx('place');
       addParticles(gx * TILE_SIZE + 24, gy * TILE_SIZE + 24, '#8b5a2b', 7);
       addFloatingText(gx * TILE_SIZE + 24, gy * TILE_SIZE - 12, 'Parcelle labouree', '#e6be45', true);
-    } else if (state.world.tilledPlots[key].crop === 'wheat' && state.world.tilledPlots[key].growth >= 1) {
-      state.world.tilledPlots[key].crop = null;
-      state.world.tilledPlots[key].growth = 0;
-      addItem('wheat', 2);
-      unlockAchievement('first_wheat_harvest');
-      playSfx('craft');
-      addFloatingText(gx * TILE_SIZE + 24, gy * TILE_SIZE - 16, '+2 Ble recolte', '#f2c94c', true);
     }
     return;
   }
@@ -635,22 +657,30 @@ export function useSelectedItem(allowBedClick = false) {
     const nearbyCow = (state.world.animals || []).find(a => a.animalType === 'cow' && Math.hypot(a.x - state.player.x, a.y - state.player.y) < 76 && Math.hypot(a.x - wm.x, a.y - wm.y) < 56);
     if (nearbyCow) {
       if (!state.milkGame || state.milkGame.cowId !== nearbyCow.id) {
-        state.milkGame = { cowId: nearbyCow.id, clicksDone: 1, targetClicks: 3, cursorPos: 0.1, dir: 1, speed: 1.15 };
-        addFloatingText(nearbyCow.x, nearbyCow.y - 26, 'Traite 1/3 !', '#f8fafc', true);
+        state.milkGame = { cowId: nearbyCow.id, clicksDone: 0, targetClicks: 3, cursorPos: 0.05, dir: 1, speed: 1.15 };
+        addFloatingText(nearbyCow.x, nearbyCow.y - 30, 'Traite : clique dans le vert (0/3)', '#f8fafc', true);
         playSfx('place');
         return;
       }
+      const inGreen = state.milkGame.cursorPos >= 0.32 && state.milkGame.cursorPos <= 0.68;
+      if (!inGreen) {
+        state.milkGame = null;
+        playSfx('denied');
+        addFloatingText(nearbyCow.x, nearbyCow.y - 30, 'Rate ! Reessaie', '#ff7675', true);
+        return;
+      }
       state.milkGame.clicksDone += 1;
+      state.milkGame.speed += 0.55;
       if (state.milkGame.clicksDone >= state.milkGame.targetClicks) {
         state.milkGame = null;
         consumeItem('bucket_empty', 1, state.player.selectedSlot);
         addItem('milk_bucket', 1);
         playSfx('drink');
-        addFloatingText(nearbyCow.x, nearbyCow.y - 26, '+1 Seau de Lait !', '#f8fafc', true);
+        addFloatingText(nearbyCow.x, nearbyCow.y - 30, '+1 Seau de Lait !', '#72e69b', true);
         refreshInventoryUI();
       } else {
-        playSfx('place');
-        addFloatingText(nearbyCow.x, nearbyCow.y - 26, `Traite ${state.milkGame.clicksDone}/3 !`, '#f8fafc', true);
+        playSfx('craft');
+        addFloatingText(nearbyCow.x, nearbyCow.y - 30, `Reussi ${state.milkGame.clicksDone}/3 ! Plus vite !`, '#fde047', true);
       }
       return;
     }
@@ -667,8 +697,7 @@ export function useSelectedItem(allowBedClick = false) {
     const hasCan = state.player.slots.some(s => s && s.id === 'watering_can');
     const canteens = state.player.slots.filter(s => s && (s.id === 'canteen_empty' || s.id === 'purifying_canteen' || s.id === 'big_canteen_0' || s.id === 'big_canteen_1' || s.id === 'big_canteen_2'));
     if ((hasCan ? 1 : 0) + canteens.length > 1) {
-      state.bucketTransferOpen = true;
-      addFloatingText(state.player.x, state.player.y - 24, 'Choisissez la destination (Touche 1/2 ou Clic)', '#7dd3fc', true);
+      openBucketTransferModal();
       return;
     }
     if (hasCan) {

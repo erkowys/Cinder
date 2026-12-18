@@ -9,6 +9,7 @@ import {
   getWindowOutwardAngle, buildSolidWallSet, isPointInWindowArc, computeDarkness,
   renderAmbientGlowsAndLife, renderScreenLightingOverlays
 } from './render_lighting.js';
+import { getConnectedRoofKeys } from './world.js';
 import {
   renderHudCompassIndicators, renderMinimap, renderTreasureMap, renderWorldMap
 } from './render_ui.js';
@@ -55,9 +56,23 @@ export function renderGame(ctx, canvas, state) {
   const isNightTime = timeOfDay >= 0.72 && timeOfDay < 0.92;
   const windowArcRadius = isNightTime ? 225 : 440;
   const windowArcHalfSpread = isNightTime ? 0.88 : 1.15;
-  const nearGlassWindows = (!isMenu && enclosedAlpha > 0.04)
-    ? visibleObjects.filter(o => (o.type === 'wood_glass_wall' || o.type === 'stone_glass_wall') && Math.hypot(o.x - player.x, o.y - player.y) <= 140)
+  const nearGlassWindows = (!isMenu)
+    ? visibleObjects.filter(o => (o.type === 'wood_glass_wall' || o.type === 'stone_glass_wall') && Math.hypot(o.x - player.x, o.y - player.y) <= 145)
     : [];
+  let peekRoofKeys = null;
+  if (!isMenu && !underRoof && nearGlassWindows.length > 0 && world.roofs) {
+    for (const w of nearGlassWindows) {
+      if (Math.hypot(w.x - player.x, w.y - player.y) > 110) continue;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const rk = `${w.gx + dx},${w.gy + dy}`;
+        if (world.roofs[rk]) {
+          peekRoofKeys = getConnectedRoofKeys(world, w.gx + dx, w.gy + dy);
+          break;
+        }
+      }
+      if (peekRoofKeys) break;
+    }
+  }
   const windowWallSet = nearGlassWindows.length > 0
     ? buildSolidWallSet(world, Math.floor(player.x / TILE_SIZE), Math.floor(player.y / TILE_SIZE), 12)
     : null;
@@ -85,7 +100,8 @@ export function renderGame(ctx, canvas, state) {
   const darkness = isMenu ? 0.34 : computeDarkness(timeOfDay);
   Object.assign(rCtx, {
     isNightTime, windowArcRadius, windowArcHalfSpread, nearGlassWindows, windowWallSet,
-    seenThroughWindow, activeLightSources, hasLightNear, darkness
+    seenThroughWindow, activeLightSources, hasLightNear, darkness, peekRoofKeys,
+    milkGame: state.milkGame || null
   });
 
   renderWorldEntitiesAndFx(ctx, rCtx);
@@ -97,4 +113,32 @@ export function renderGame(ctx, canvas, state) {
 
   renderScreenLightingOverlays(ctx, canvas, rCtx);
   renderHudCompassIndicators(ctx, canvas, rCtx);
+
+  if (state.eyemanDeathAnimTimer > 0) {
+    const t = Math.min(1, state.eyemanDeathAnimTimer / 1.6);
+    const openAmt = Math.sin(t * Math.PI);
+    ctx.save();
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.globalAlpha = Math.min(0.88, openAmt * 1.15);
+    const rad = 110 + (1 - t) * 45;
+    const g = ctx.createRadialGradient(0, 0, 10, 0, 0, rad * 1.4);
+    g.addColorStop(0, 'rgba(56, 189, 248, 0.55)');
+    g.addColorStop(1, 'rgba(15, 23, 42, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, rad * 1.4, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = '#e0f2fe';
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-rad, 0);
+    ctx.quadraticCurveTo(0, -rad * 0.72 * openAmt, rad, 0);
+    ctx.quadraticCurveTo(0, rad * 0.72 * openAmt, -rad, 0);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = '#0284c7';
+    ctx.beginPath(); ctx.arc(0, 0, rad * 0.28 * openAmt, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#090d16';
+    ctx.beginPath(); ctx.ellipse(0, 0, rad * 0.09, rad * 0.24 * openAmt, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
 }

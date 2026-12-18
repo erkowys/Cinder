@@ -486,7 +486,9 @@ export function generateChunk(world, cx, cy) {
       } else if (roll < treeChance + rockChance) {
         world.objects.push(makeObject('rock', gx, gy));
       } else if (roll < treeChance + rockChance + coalChance) {
-        world.objects.push(makeObject('coal_rock', gx, gy));
+        const ironSurfaceRoll = seededRand(world.seed, gx, gy, 91);
+        if (ironSurfaceRoll < 0.16) world.objects.push(makeObject('iron_ore_rock', gx, gy));
+        else world.objects.push(makeObject('coal_rock', gx, gy));
       } else if (roll < treeChance + rockChance + coalChance + bushChance) {
         world.objects.push(makeObject('bush', gx, gy));
       }
@@ -508,6 +510,25 @@ export function generateChunk(world, cx, cy) {
         if (dryArea) {
           buildAbandonedCabin(world, cx * CHUNK_SIZE + 8, cy * CHUNK_SIZE + 8);
           spawnedCabin = true;
+        }
+      }
+    }
+    if (!spawnedCabin && Math.hypot(cx, cy) >= 2.2 && seededRand(world.seed, cx, cy, 819) < 0.036) {
+      const mlx = 4 + Math.floor(seededRand(world.seed, cx, cy, 820) * (CHUNK_SIZE - 8));
+      const mly = 4 + Math.floor(seededRand(world.seed, cx, cy, 821) * (CHUNK_SIZE - 8));
+      const mt = tiles[mly][mlx];
+      if (mt === 2 || mt === 3 || mt === 4) {
+        const mgx = cx * CHUNK_SIZE + mlx;
+        const mgy = cy * CHUNK_SIZE + mly;
+        if (!world.mineEntrances) world.mineEntrances = [];
+        if (!world.objects.some(o => Math.hypot(o.gx - mgx, o.gy - mgy) < 3)) {
+          const kindRoll = seededRand(world.seed, cx, cy, 822);
+          const kind = kindRoll < 0.34 ? 'tight' : (kindRoll < 0.67 ? 'large' : 'deep');
+          world.mineEntrances.push({
+            id: `mine_${mgx}_${mgy}`,
+            kind, gx: mgx, gy: mgy,
+            x: mgx * TILE_SIZE + 24, y: mgy * TILE_SIZE + 24
+          });
         }
       }
     }
@@ -755,13 +776,28 @@ export function createBasePlateWorld() {
       };
     }
   }
-  // Cabanon + biome bouleaux + entree de mine profonde PLACEE EXACTEMENT ENTRE la cabane et le biome bouleaux
-  buildAbandonedCabin(world, -14, -12, { gx: 16, gy: 10 });
-  for (const [bx, by] of [[-18, -4], [-20, -6], [-19, -2]]) {
-    world.objects.push(makeObject('birch_tree', bx, by));
+  ensureChunksAround(world, 0, 0, 2);
+
+  // Vrai biome Foret de Bouleaux au nord-est (autour de gx=15, gy=-10), loin du lac (-16, 0)
+  for (const [bx, by] of [[12, -10], [14, -12], [16, -9], [18, -11], [15, -7], [13, -8], [17, -13]]) {
+    if (getTileAtGrid(world, bx, by) !== 0) {
+      world.objects.push(makeObject('birch_tree', bx, by));
+    }
   }
-  const mineGx = -16;
-  const mineGy = -7;
+  if (getTileAtGrid(world, 15, -10) !== 0) {
+    world.objects.push(makeObject('big_birch_tree', 15, -10));
+  }
+
+  // Ressources de test (arbres, rochers, charbon, minerai de fer, buissons) sur sol sec
+  for (const [gx, gy] of [[-5, -11], [-2, -11], [1, -11]]) world.objects.push(makeObject('rock', gx, gy));
+  for (const [gx, gy] of [[4, -11], [6, -11]]) world.objects.push(makeObject('coal_rock', gx, gy));
+  for (const [gx, gy] of [[8, -11], [9, -9]]) world.objects.push(makeObject('iron_ore_rock', gx, gy));
+  for (const [gx, gy] of [[-4, 10], [-2, 10], [2, 10], [4, 10]]) world.objects.push(makeObject('bush', gx, gy));
+
+  // Cabanon abandonne + entree de mine profonde juste a cote du cabanon (sur sol sec, loin du lac)
+  buildAbandonedCabin(world, -14, -12, { gx: 16, gy: 10 });
+  const mineGx = -10;
+  const mineGy = -12;
   world.mineEntrances.push({
     id: 'bp_mine_deep',
     kind: 'deep',
@@ -794,10 +830,13 @@ export function createBasePlateWorld() {
     ['pig', 14 * TILE_SIZE + 10, 7 * TILE_SIZE + 14],
     ['pig', 15 * TILE_SIZE + 22, 6 * TILE_SIZE + 24]
   ];
+  // Purger tout objet qui se serait retrouve sur une tuile d'eau (lac 100% propre)
+  world.objects = world.objects.filter(o => getTileAtGrid(world, o.gx, o.gy) !== 0);
+
   for (let i = 0; i < roster.length; i++) {
     const [kind, ax, ay] = roster[i];
-    if (getTileAt(world, ax, ay) !== 0 && !isBlocked(world, ax, ay, 12, false)) {
-      const an = makeAnimal(kind, ax, ay, 'bp_all_animals_v0132', i % 2 === 0 ? 'male' : 'female');
+    if (getTileAt(world, ax, ay) !== 0) {
+      const an = makeAnimal(kind, ax, ay, `bp_${kind}_v0136`, i % 2 === 0 ? 'male' : 'female');
       if (kind === 'chicken') {
         an.hp = 22; an.maxHp = 22; an.radius = 10;
         an.fleeSpeed = Math.round(175 * 1.10);
@@ -851,6 +890,7 @@ export function makeObject(type, gx, gy, rotation = 0) {
   if (type === 'apple_big_tree') return { id: nextObjId++, type, gx, gy, x, y, hp: 155, maxHp: 155, radius: 22, solid: true, drop: 'wood', dropAmount: 5, shakeTimer: 0 };
   if (type === 'rock') return { id: nextObjId++, type, gx, gy, x, y, hp: 75, maxHp: 75, radius: 18, solid: true, drop: 'stone', dropAmount: 3, shakeTimer: 0 };
   if (type === 'coal_rock') return { id: nextObjId++, type, gx, gy, x, y, hp: 90, maxHp: 90, radius: 18, solid: true, drop: 'coal', dropAmount: 2, shakeTimer: 0 };
+  if (type === 'iron_ore_rock') return { id: nextObjId++, type, gx, gy, x, y, hp: 110, maxHp: 110, radius: 18, solid: true, drop: 'iron_ore', dropAmount: 2, shakeTimer: 0 };
   if (type === 'bush') return { id: nextObjId++, type, gx, gy, x, y, hp: 25, maxHp: 25, radius: 14, solid: false, drop: 'berry', dropAmount: 2, shakeTimer: 0 };
   if (type === 'sand_pile') return { id: nextObjId++, type, gx, gy, x, y, hp: 40, maxHp: 40, radius: 15, solid: false, drop: 'sand', dropAmount: 2, shakeTimer: 0 };
   if (type === 'wood_glass_wall') return { id: nextObjId++, type, gx, gy, x, y, hp: 95, maxHp: 95, radius: 22, solid: true, rotation, drop: 'wood_glass_wall', dropAmount: 1, shakeTimer: 0 };
@@ -1155,6 +1195,20 @@ export function checkEnclosedIndoors(world, startGx, startGy) {
 }
 
 export function isBlocked(world, px, py, radius, allowWater = true) {
+  if (world && world.isMine && world.mineTiles) {
+    const pts = [
+      [px - radius * 0.72, py - radius * 0.72],
+      [px + radius * 0.72, py - radius * 0.72],
+      [px - radius * 0.72, py + radius * 0.72],
+      [px + radius * 0.72, py + radius * 0.72]
+    ];
+    for (const [cxp, cyp] of pts) {
+      const gx = Math.floor(cxp / TILE_SIZE);
+      const gy = Math.floor(cyp / TILE_SIZE);
+      if (gy < 0 || gy >= world.heightTiles || gx < 0 || gx >= world.widthTiles) return true;
+      if (world.mineTiles[gy][gx] !== 2) return true;
+    }
+  }
   if (!allowWater) {
     const checks = [
       [px - radius, py - radius], [px + radius, py - radius],
@@ -1632,8 +1686,12 @@ export function generateMineInstance(mineType = 'deep', seed = Date.now()) {
   }
 
   return {
-    id: 'mine_' + seed, kind, widthTiles, heightTiles, tiles, exitPos,
+    id: 'mine_' + seed, isMine: true, kind, profileName: `Mine (${kind})`,
+    widthTiles, heightTiles, mineTiles: tiles, exitPos,
     spawnX: exitPos.gx * TILE_SIZE + 24, spawnY: exitPos.gy * TILE_SIZE + 24,
-    objects, mobs, droppedItems: []
+    chunks: {}, floors: {}, roofs: {}, holes: {}, treasures: [], waypoints: [],
+    saplings: [], droppedItems: [], tilledPlots: {}, mineEntrances: [], thrownSpears: [],
+    objects, mobs, animals: [], corpses: [], projectiles: [], footprints: [],
+    particles: [], slashes: [], floatingTexts: []
   };
 }

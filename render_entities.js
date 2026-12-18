@@ -55,6 +55,22 @@ export function renderWorldEntitiesAndFx(ctx, rCtx) {
       if ((!interiorKeys || !interiorKeys.has(`${agx},${agy}`)) && !seenThroughWindow(animal.x, animal.y)) continue;
     }
     drawAnimal(ctx, animal, now, world);
+    if (rCtx.milkGame && rCtx.milkGame.cowId === animal.id) {
+      const mg = rCtx.milkGame;
+      const bw = 64, bh = 10;
+      const bx = animal.x - bw / 2, by = animal.y - 36;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(bx + bw * 0.34, by, bw * 0.32, bh);
+      const cx = bx + Math.max(0, Math.min(1, mg.cursorPos)) * bw;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(cx - 2, by - 2, 4, bh + 4);
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(`TRAITE ${mg.clicksDone}/${mg.targetClicks}`, animal.x, by - 6);
+    }
   }
 
   // 7. Monstres (Caches dehors en maison close la nuit)
@@ -245,6 +261,20 @@ function drawAnimal(ctx, a, now, world) {
       ctx.moveTo(10, 4 + bob); ctx.quadraticCurveTo(15, 9 + bob, 12, 10 + bob);
       ctx.stroke();
     }
+  } else if (a.animalType === 'chicken') {
+    const peckShift = a.pecking ? 3.5 : 0;
+    ctx.fillStyle = a.hurtTimer > 0 ? '#ffd6d6' : '#f8fafc';
+    ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.ellipse(-1, bob, 8.5, 6.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = a.hurtTimer > 0 ? '#ffc7c7' : '#e2e8f0';
+    ctx.beginPath(); ctx.ellipse(-2, -5.5 + bob, 4.5, 2.2, -0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-2, 5.5 + bob, 4.5, 2.2, 0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = a.hurtTimer > 0 ? '#ffd6d6' : '#ffffff';
+    ctx.beginPath(); ctx.arc(6.5 + peckShift, bob, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(4.5 + peckShift, -2 + bob, 3.5, 4);
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath(); ctx.moveTo(10.5 + peckShift, -1.8 + bob); ctx.lineTo(14.5 + peckShift, bob); ctx.lineTo(10.5 + peckShift, 1.8 + bob); ctx.closePath(); ctx.fill();
   } else if (a.animalType === 'pig') {
     ctx.fillStyle = a.hurtTimer > 0 ? '#ffd6d6' : '#f0a6b4';
     ctx.strokeStyle = '#5c2e38'; ctx.lineWidth = 1.6;
@@ -390,17 +420,20 @@ function drawPlayer(ctx, player, now, world) {
   const hasHelm = Boolean(player.armor?.helmet);
   const hasChest = Boolean(player.armor?.chestplate);
   const hasLegs = Boolean(player.armor?.leggings);
+  const isIronHelm = player.armor?.helmet?.id === 'iron_helmet';
+  const isIronChest = player.armor?.chestplate?.id === 'iron_chestplate';
+  const isIronLegs = player.armor?.leggings?.id === 'iron_leggings';
 
   if (hasLegs) {
-    ctx.fillStyle = '#75411c'; ctx.strokeStyle = '#241206'; ctx.lineWidth = 1.4;
+    ctx.fillStyle = isIronLegs ? '#94a3b8' : '#75411c'; ctx.strokeStyle = isIronLegs ? '#1e293b' : '#241206'; ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.ellipse(-4, -9, 6.5, 4.2, 0.25, 0, Math.PI * 2);
     ctx.ellipse(-4, 9, 6.5, 4.2, -0.25, 0, Math.PI * 2);
     ctx.fill(); ctx.stroke();
   }
 
-  ctx.fillStyle = player.hurtTimer > 0 ? '#e74c3c' : (hasChest ? '#854b22' : '#355c7d');
-  ctx.strokeStyle = hasChest ? '#291408' : '#182b3b'; ctx.lineWidth = 2;
+  ctx.fillStyle = player.hurtTimer > 0 ? '#e74c3c' : (hasChest ? (isIronChest ? '#cbd5e1' : '#854b22') : '#355c7d');
+  ctx.strokeStyle = hasChest ? (isIronChest ? '#334155' : '#291408') : '#182b3b'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.ellipse(0, 0, 13.5, 15.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
   if (hasChest) {
@@ -415,7 +448,7 @@ function drawPlayer(ctx, player, now, world) {
   ctx.beginPath(); ctx.arc(2, 0, 8.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
   if (hasHelm) {
-    ctx.fillStyle = '#8c5228'; ctx.strokeStyle = '#241206'; ctx.lineWidth = 1.6;
+    ctx.fillStyle = isIronHelm ? '#cbd5e1' : '#8c5228'; ctx.strokeStyle = isIronHelm ? '#334155' : '#241206'; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.arc(1, 0, 9.6, Math.PI * 0.42, Math.PI * 1.58); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.strokeStyle = '#d49a62'; ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.arc(1, 0, 6.5, Math.PI * 0.55, Math.PI * 1.45); ctx.stroke();
@@ -482,7 +515,34 @@ function drawMob(ctx, mob, now, world) {
   ctx.save();
   ctx.rotate(mob.angle || 0);
 
-  if (mob.mobType === 'skeleton') {
+  if (mob.mobType === 'eyeman' || mob.isEyeman) {
+    const pulse = 0.78 + Math.sin(now * 0.008) * 0.22;
+    ctx.save();
+    const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
+    aura.addColorStop(0, `rgba(56, 189, 248, ${0.34 * pulse})`);
+    aura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = mob.hurtTimer > 0 ? '#ffffff' : '#120f24';
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.ellipse(10, -11, 5.5, 3.2, 0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(10, 11, 5.5, 3.2, -0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = mob.hurtTimer > 0 ? '#e0f2fe' : '#110e21';
+    ctx.strokeStyle = mob.dormant ? '#475569' : '#38bdf8'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(0, bob, mob.radius || 16, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = '#e0f2fe';
+    ctx.beginPath(); ctx.ellipse(3, bob, 6.2, 8.2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = mob.dormant ? '#0284c7' : '#38bdf8';
+    ctx.beginPath(); ctx.arc(4, bob, 4.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#090d16';
+    ctx.beginPath(); ctx.ellipse(4.6, bob, 1.8, 3.4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(2.5, -2.5 + bob, 1.5, 0, Math.PI * 2); ctx.fill();
+  } else if (mob.mobType === 'skeleton') {
     ctx.fillStyle = mob.hurtTimer > 0 ? '#ff9999' : '#e8e0d0';
     ctx.strokeStyle = '#2b2620'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(10, -9, 3.6, 0, Math.PI * 2); ctx.arc(11, 9, 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();

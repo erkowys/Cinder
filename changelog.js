@@ -1,6 +1,26 @@
 // ==================== HISTORIQUE DES MISES A JOUR (EXTERNALISE DE index.html) ====================
 export const CHANGELOG = [
   {
+    versionHtml: 'v0.13.6 &mdash; Base Plate Villa Propre, Codex 100% Debloque &amp; Menu v0.13.6',
+    itemsHtml: [
+      "Base Plate Villa : lac 100% propre (fini les bouleaux dans l eau), vrai biome bouleaux rempli au nord-est (15, -10), entree de mine profonde juste a cote du cabanon (-10, -12), et tous les animaux passifs reunis (poulets, cochons, vaches, moutons) a cote de la villa.",
+      "Correction critique dans createBasePlateRecord() : tilledPlots et mineEntrances sont maintenant bien conserves a la generation de la Base Plate.",
+      "Base Plate Villa : tout le Codex (creatures, nature, equipement) et toutes les recettes sont desormais 100% debloques des le lancement.",
+      "Menu principal mis a jour en v0.13.6 (pied de page, carte Nouveautes Eye of the Rift et badge CEPA)."
+    ]
+  },
+  {
+    versionHtml: 'v0.13.5 &mdash; Eye of the Rift Complete (Sprites, Mines, Seau, Traite, Livre &amp; Fenetres)',
+    itemsHtml: [
+      "Eyeman : silhouette sombre + grand oeil cyan brillant, particules de teleportation style Enderman, animation d oeil a l ecran a sa mort, et spawn Overworld persistant une fois libere.",
+      "Poulets : vrai sprite de poulet avec picorage anime, et restent calmes quand frappes avec une plume.",
+      "Mines instanciees 100% jouables : suppression du crash doublon, spawn naturel en survie, rendu de grotte dedie, collisions rocheuses, mobs proteges du soleil et minimap de mine dediee + repere sortie.",
+      "Minerai de fer (surface rare + mines) et armure en fer avec vrai rendu metallique (joueur + mannequin).",
+      "Seau d eau : vraie fenetre modale de transfert vers arrosoir/gourdes ; traite des vaches avec barre visuelle 3 clics de plus en plus rapide ; editeur/lecteur de Livre signable.",
+      "Fenetres : regarder l interieur d une maison depuis l exterieur en s approchant d une vitre ; Base Plate Villa purgee de tout bouleau dans l eau."
+    ]
+  },
+  {
     versionHtml: 'v0.13.4 &mdash; Refactorisation 40 Fichiers &amp; Audit Complet Combat/Lance/Fer/Lait',
     itemsHtml: [
       "Refactoring modulaire en 40 fichiers : separation des systemes v0.13 en modules legers (v013_data.js, v013_farming.js, v013_spears.js, v013_mines.js, v013_eyeman.js, world_utils.js).",

@@ -1350,6 +1350,9 @@ export function drawArmorPaperdoll(canvas, armor = {}) {
   const hasHelmet = Boolean(armor?.helmet);
   const hasChest = Boolean(armor?.chestplate);
   const hasLegs = Boolean(armor?.leggings);
+  const ironHelm = armor?.helmet?.id === 'iron_helmet';
+  const ironChest = armor?.chestplate?.id === 'iron_chestplate';
+  const ironLegs = armor?.leggings?.id === 'iron_leggings';
   const offhandTorch = armor?.offhand && (armor.offhand.id === 'torch' || armor.offhand.id === 'bone_torch') ? armor.offhand.id : null;
 
   ctx.fillStyle = '#5c361a'; ctx.strokeStyle = '#241206'; ctx.lineWidth = 2;
@@ -1408,9 +1411,9 @@ export function drawArmorPaperdoll(canvas, armor = {}) {
 
   if (hasChest) {
     const chestGrad = ctx.createLinearGradient(-21, -29, 21, 22);
-    chestGrad.addColorStop(0, '#9c5c2c');
-    chestGrad.addColorStop(0.5, '#7f461e');
-    chestGrad.addColorStop(1, '#5c3012');
+    chestGrad.addColorStop(0, ironChest ? '#e2e8f0' : '#9c5c2c');
+    chestGrad.addColorStop(0.5, ironChest ? '#cbd5e1' : '#7f461e');
+    chestGrad.addColorStop(1, ironChest ? '#64748b' : '#5c3012');
     ctx.fillStyle = chestGrad;
     ctx.strokeStyle = '#241206'; ctx.lineWidth = 2.2;
     ctx.beginPath();
@@ -1444,8 +1447,8 @@ export function drawArmorPaperdoll(canvas, armor = {}) {
 
   if (hasHelmet) {
     const helmGrad = ctx.createLinearGradient(-19, -72, 19, -46);
-    helmGrad.addColorStop(0, '#a36030');
-    helmGrad.addColorStop(1, '#633414');
+    helmGrad.addColorStop(0, ironHelm ? '#e2e8f0' : '#a36030');
+    helmGrad.addColorStop(1, ironHelm ? '#64748b' : '#633414');
     ctx.fillStyle = helmGrad;
     ctx.strokeStyle = '#241206'; ctx.lineWidth = 2.2;
     ctx.beginPath();
