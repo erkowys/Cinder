@@ -2,6 +2,7 @@ import { getWaterSpeedMultiplier, isBlocked , computeChaseOrBreachPath, computeF
 import { playSfx } from './audio.js';
 import { state, addParticles, addFloatingText } from './state.js';
 import { discoverCodexEntry, unlockAchievement } from './codex.js';
+import { unsealTempleDoor } from './v013_eyeman.js';
 import { addItem } from './inventory.js';
 
 export function alertHerd(herdId) {
@@ -56,6 +57,7 @@ export function handleMobDeath(mob, idx) {
     addParticles(mob.x, mob.y, '#312e81', 14, true);
     addItem('eyeman_eye', 1);
     addFloatingText(mob.x, mob.y - 28, "+1 Oeil d'Eyeman", '#7dd3fc');
+    unsealTempleDoor(state.world);
     if (!state.eyemenUnleashed) {
       state.eyemenUnleashed = true;
       addFloatingText(state.player.x, state.player.y - 44, "LES EYEMEN ONT ETE DELIVRES DANS L'OVERWORLD !", '#38bdf8');

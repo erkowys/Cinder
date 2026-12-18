@@ -482,46 +482,6 @@ export function renderWorldGroundAndObjects(ctx, rCtx) {
     }
   }
 
-  // 3d. Objets jetes au sol (flottent dans les airs + clignotent avant despawn a 10s)
-  if (Array.isArray(world.droppedItems) && world.droppedItems.length > 0) {
-    for (const d of world.droppedItems) {
-      if (d.x < camera.x - halfW - 40 || d.x > camera.x + halfW + 40 || d.y < camera.y - halfH - 40 || d.y > camera.y + halfH + 40) continue;
-      if (d.life < 2.2 && Math.floor(now / 120) % 2 === 0) continue;
-      const itemObj = d.item || (d.id ? { id: d.id, count: d.count || 1 } : null);
-      if (!itemObj || !itemObj.id) continue;
-      const bob = Math.sin(now * 0.006 + (d.bobPhase || 0)) * 4.2;
-      ctx.save();
-      ctx.translate(d.x, d.y);
-      const shScale = 1 - (bob + 4.2) * 0.03;
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
-      ctx.beginPath(); ctx.ellipse(0, 9, 10 * shScale, 4.5 * shScale, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 224, 150, 0.35)'; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.arc(0, -4 + bob, 13, 0, Math.PI * 2); ctx.stroke();
-      ctx.save();
-      ctx.translate(-12, -16 + bob);
-      drawItemSprite(ctx, itemObj.id, 24, itemObj);
-      ctx.restore();
-      if (itemObj.count > 1) {
-        ctx.font = '900 10px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#120c08';
-        ctx.fillText(`x${itemObj.count}`, 10, 6 + bob);
-        ctx.fillStyle = '#ffeaa7';
-        ctx.fillText(`x${itemObj.count}`, 9, 5 + bob);
-      }
-      ctx.restore();
-    }
-  }
-
-  // 4. Cadavres
-  for (const corpse of world.corpses) {
-    if (
-      corpse.x < camera.x - halfW - 50 || corpse.x > camera.x + halfW + 50 ||
-      corpse.y < camera.y - halfH - 50 || corpse.y > camera.y + halfH + 50
-    ) continue;
-    drawCorpse(ctx, corpse, now);
-  }
-
   } // fin rendu sol Overworld
 
   // Sol, parois cassables & limites indestructibles si le joueur est dans une mine instanciee (v0.13.8)
@@ -542,23 +502,49 @@ export function renderWorldGroundAndObjects(ctx, rCtx) {
           ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
           ctx.lineWidth = 1.2;
           ctx.strokeRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
-        } else if (mt === 1) {
+        } else if (mt === 1 || mt === 4 || mt === 5) {
           ctx.fillStyle = '#161820';
           ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-          ctx.fillStyle = '#20232e';
+          ctx.fillStyle = mt === 4 ? '#232633' : '#20232e';
           ctx.fillRect(px + 3, py + 3, TILE_SIZE - 6, TILE_SIZE - 10);
           ctx.strokeStyle = '#2d3240';
           ctx.lineWidth = 1.4;
           ctx.strokeRect(px + 1.5, py + 1.5, TILE_SIZE - 3, TILE_SIZE - 3);
+          if (mt === 4) {
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.42)';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(px + 12, py + 8); ctx.lineTo(px + 23, py + 20); ctx.lineTo(px + 35, py + 18);
+            ctx.moveTo(px + 23, py + 20); ctx.lineTo(px + 16, py + 34);
+            ctx.stroke();
+          } else if (mt === 5) {
+            ctx.fillStyle = '#efd2d8';
+            ctx.fillRect(px + 12, py + 14, 4, 3);
+            ctx.fillRect(px + 29, py + 24, 4, 3);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(px + 13, py + 14, 1.5, 1.5);
+          }
           const hp = world.mineWallHp && world.mineWallHp[`${x},${y}`];
-          if (typeof hp === 'number' && hp < 60) {
-            ctx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
+          if (typeof hp === 'number' && hp < 72) {
+            ctx.strokeStyle = 'rgba(226, 232, 240, 0.65)';
             ctx.lineWidth = 1.6;
             ctx.beginPath();
             ctx.moveTo(px + 10, py + 10); ctx.lineTo(px + 24, py + 22); ctx.lineTo(px + 36, py + 16);
-            if (hp < 32) { ctx.moveTo(px + 24, py + 22); ctx.lineTo(px + 18, py + 38); }
+            if (hp < 36) { ctx.moveTo(px + 24, py + 22); ctx.lineTo(px + 18, py + 38); }
             ctx.stroke();
           }
+        } else if (mt === 6) {
+          ctx.fillStyle = '#0c1d30';
+          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 2.4;
+          ctx.strokeRect(px + 3, py + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+          ctx.strokeStyle = 'rgba(186, 230, 253, 0.75)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(px + 8, py + 8); ctx.lineTo(px + TILE_SIZE - 8, py + TILE_SIZE - 8);
+          ctx.moveTo(px + TILE_SIZE - 8, py + 8); ctx.lineTo(px + 8, py + TILE_SIZE - 8);
+          ctx.stroke();
         } else {
           ctx.fillStyle = '#090a0f';
           ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
@@ -615,82 +601,125 @@ export function renderWorldGroundAndObjects(ctx, rCtx) {
     }
   }
 
-  // Entrees de mines monumentales (arche rocheuse facon ARK + poutres + invite [E])
+  // 3d. Objets jetes au sol (flottent dans les airs + clignotent avant despawn a 10s)
+  if (Array.isArray(world.droppedItems) && world.droppedItems.length > 0) {
+    for (const d of world.droppedItems) {
+      if (d.x < camera.x - halfW - 40 || d.x > camera.x + halfW + 40 || d.y < camera.y - halfH - 40 || d.y > camera.y + halfH + 40) continue;
+      if (d.life < 2.2 && Math.floor(now / 120) % 2 === 0) continue;
+      const itemObj = d.item || (d.id ? { id: d.id, count: d.count || 1 } : null);
+      if (!itemObj || !itemObj.id) continue;
+      const bob = Math.sin(now * 0.006 + (d.bobPhase || 0)) * 4.2;
+      ctx.save();
+      ctx.translate(d.x, d.y);
+      const shScale = 1 - (bob + 4.2) * 0.03;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+      ctx.beginPath(); ctx.ellipse(0, 9, 10 * shScale, 4.5 * shScale, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 224, 150, 0.35)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(0, -4 + bob, 13, 0, Math.PI * 2); ctx.stroke();
+      ctx.save();
+      ctx.translate(-12, -16 + bob);
+      drawItemSprite(ctx, itemObj.id, 24, itemObj);
+      ctx.restore();
+      if (itemObj.count > 1) {
+        ctx.font = '900 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#120c08';
+        ctx.fillText(`x${itemObj.count}`, 10, 6 + bob);
+        ctx.fillStyle = '#ffeaa7';
+        ctx.fillText(`x${itemObj.count}`, 9, 5 + bob);
+      }
+      ctx.restore();
+    }
+  }
+
+  // 4. Cadavres
+  for (const corpse of world.corpses) {
+    if (
+      corpse.x < camera.x - halfW - 50 || corpse.x > camera.x + halfW + 50 ||
+      corpse.y < camera.y - halfH - 50 || corpse.y > camera.y + halfH + 50
+    ) continue;
+    drawCorpse(ctx, corpse, now);
+  }
+
+
+  // 3 types d'entrees de mines bien distinctes (Profonde, Standard, Etroite) + invite [E]
   if (Array.isArray(world.mineEntrances)) {
     for (const me of world.mineEntrances) {
       if (me.x < camera.x - halfW - 90 || me.x > camera.x + halfW + 90 || me.y < camera.y - halfH - 90 || me.y > camera.y + halfH + 90) continue;
       const isDeep = me.kind === 'deep';
+      const isTight = me.kind === 'tight';
       ctx.save();
       ctx.translate(me.x, me.y);
       ctx.save();
-      ctx.scale(1.38, 1.38);
+      ctx.scale(isTight ? 1.2 : 1.42, isTight ? 1.15 : 1.42);
 
-      // Ombre portee massive au sol
-      ctx.fillStyle = 'rgba(6, 9, 14, 0.44)';
-      ctx.beginPath(); ctx.ellipse(2, 16, 40, 15, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(6, 9, 14, 0.45)';
+      ctx.beginPath(); ctx.ellipse(2, 16, isTight ? 32 : 42, 15, 0, 0, Math.PI * 2); ctx.fill();
 
-      // Gravats / sol de pierre devant l'entree
       ctx.fillStyle = '#525861'; ctx.strokeStyle = '#1e2126'; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.ellipse(0, 14, 30, 11, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      for (const [rx, ry, rr] of [[-24, 18, 4.5], [22, 17, 5], [-13, 21, 3.2], [11, 22, 3.5]]) {
-        ctx.fillStyle = '#6c737d';
-        ctx.beginPath(); ctx.arc(rx, ry, rr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      }
+      ctx.beginPath(); ctx.ellipse(0, 14, isTight ? 24 : 32, 11, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-      // Massif rocheux exterieur (arche de grotte qui sort du sol)
-      ctx.fillStyle = '#484f57'; ctx.strokeStyle = '#181b20'; ctx.lineWidth = 2.2;
+      ctx.fillStyle = isDeep ? '#363d4a' : (isTight ? '#524b44' : '#57606a');
+      ctx.strokeStyle = '#181b20'; ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.moveTo(-36, 14);
-      ctx.lineTo(-33, -10);
-      ctx.lineTo(-22, -28);
-      ctx.lineTo(-4, -35);
-      ctx.lineTo(18, -30);
-      ctx.lineTo(32, -13);
-      ctx.lineTo(36, 14);
-      ctx.lineTo(22, 16);
-      ctx.lineTo(-22, 16);
-      ctx.closePath();
+      if (isTight) {
+        ctx.moveTo(-28, 14); ctx.lineTo(-26, -4); ctx.lineTo(-14, -22); ctx.lineTo(2, -25);
+        ctx.lineTo(16, -20); ctx.lineTo(26, -2); ctx.lineTo(28, 14); ctx.closePath();
+      } else if (isDeep) {
+        ctx.moveTo(-38, 14); ctx.lineTo(-35, -12); ctx.lineTo(-23, -32); ctx.lineTo(-3, -38);
+        ctx.lineTo(19, -32); ctx.lineTo(34, -14); ctx.lineTo(38, 14); ctx.closePath();
+      } else {
+        ctx.moveTo(-36, 14); ctx.lineTo(-33, -10); ctx.lineTo(-20, -26); ctx.lineTo(0, -30);
+        ctx.lineTo(20, -26); ctx.lineTo(33, -10); ctx.lineTo(36, 14); ctx.closePath();
+      }
       ctx.fill(); ctx.stroke();
 
-      // Facettes rocheuses eclairees en haut de l'arche
-      ctx.fillStyle = '#68717c';
-      ctx.beginPath();
-      ctx.moveTo(-26, -12); ctx.lineTo(-18, -25); ctx.lineTo(-3, -31); ctx.lineTo(14, -26); ctx.lineTo(18, -14);
-      ctx.closePath(); ctx.fill();
-
-      // Ouverture sombre profonde de la caverne
       const cavGrad = ctx.createRadialGradient(0, 6, 3, 0, 2, 24);
-      cavGrad.addColorStop(0, isDeep ? '#072133' : '#050507');
-      cavGrad.addColorStop(0.6, '#090a0e');
+      cavGrad.addColorStop(0, isDeep ? '#082d46' : '#050507');
+      cavGrad.addColorStop(0.65, '#090a0e');
       cavGrad.addColorStop(1, '#181a20');
       ctx.fillStyle = cavGrad;
       ctx.beginPath();
-      ctx.moveTo(-20, 15);
-      ctx.lineTo(-19, -4);
-      ctx.quadraticCurveTo(0, -24, 19, -4);
-      ctx.lineTo(20, 15);
-      ctx.closePath();
-      ctx.fill();
+      if (isTight) {
+        ctx.moveTo(-11, 15); ctx.lineTo(-9, -4); ctx.quadraticCurveTo(0, -15, 9, -4); ctx.lineTo(11, 15);
+      } else {
+        ctx.moveTo(-21, 15); ctx.lineTo(-20, -5); ctx.quadraticCurveTo(0, -24, 20, -5); ctx.lineTo(21, 15);
+      }
+      ctx.closePath(); ctx.fill();
 
-      // Lueur cyan mystique au fond des mines profondes
       if (isDeep) {
         const pulse = 0.65 + Math.sin(now * 0.005) * 0.35;
-        const deepGlow = ctx.createRadialGradient(0, 2, 1, 0, 2, 16);
-        deepGlow.addColorStop(0, `rgba(56, 189, 248, ${0.42 * pulse})`);
+        const deepGlow = ctx.createRadialGradient(0, 2, 2, 0, 2, 22);
+        deepGlow.addColorStop(0, `rgba(56, 189, 248, ${0.52 * pulse})`);
         deepGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
         ctx.fillStyle = deepGlow;
-        ctx.beginPath(); ctx.arc(0, 2, 16, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, 2, 22, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath(); ctx.ellipse(0, -24, 6, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#090d16';
+        ctx.beginPath(); ctx.arc(0, -24, 1.8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#4a3525'; ctx.strokeStyle = '#1c120a'; ctx.lineWidth = 1.5;
+        ctx.fillRect(-24, -10, 6, 26); ctx.strokeRect(-24, -10, 6, 26);
+        ctx.fillRect(18, -10, 6, 26); ctx.strokeRect(18, -10, 6, 26);
+        ctx.fillRect(-27, -15, 54, 6); ctx.strokeRect(-27, -15, 54, 6);
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath(); ctx.arc(14, -5, 3.6, 0, Math.PI * 2); ctx.fill();
+      } else if (isTight) {
+        ctx.fillStyle = '#6b4226'; ctx.strokeStyle = '#2b180a'; ctx.lineWidth = 1.4;
+        ctx.save(); ctx.rotate(-0.18); ctx.fillRect(-15, -10, 4.5, 24); ctx.strokeRect(-15, -10, 4.5, 24); ctx.restore();
+        ctx.save(); ctx.rotate(0.14); ctx.fillRect(10, -10, 4.5, 24); ctx.strokeRect(10, -10, 4.5, 24); ctx.restore();
+        ctx.fillStyle = '#6c737d'; ctx.strokeStyle = '#1e2126';
+        ctx.beginPath(); ctx.arc(-14, 14, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(15, 13, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      } else {
+        ctx.fillStyle = '#8b5a2b'; ctx.strokeStyle = '#331d0c'; ctx.lineWidth = 1.6;
+        ctx.fillRect(-23, -10, 6, 26); ctx.strokeRect(-23, -10, 6, 26);
+        ctx.fillRect(17, -10, 6, 26); ctx.strokeRect(17, -10, 6, 26);
+        ctx.fillRect(-26, -14, 52, 6); ctx.strokeRect(-26, -14, 52, 6);
+        ctx.fillStyle = '#a06a34'; ctx.fillRect(-31, 6, 9, 9); ctx.strokeRect(-31, 6, 9, 9);
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath(); ctx.arc(14, -5, 3.5, 0, Math.PI * 2); ctx.fill();
       }
-
-      // Poutres de soutenement en bois a l'entree de la mine
-      ctx.fillStyle = '#7c4d25'; ctx.strokeStyle = '#2e1a0a'; ctx.lineWidth = 1.6;
-      ctx.fillRect(-23, -10, 6, 26); ctx.strokeRect(-23, -10, 6, 26);
-      ctx.fillRect(17, -10, 6, 26); ctx.strokeRect(17, -10, 6, 26);
-      ctx.fillRect(-26, -14, 52, 6); ctx.strokeRect(-26, -14, 52, 6);
-
-      // Lanterne suspendue a la poutre
-      ctx.fillStyle = isDeep ? '#38bdf8' : '#fbbf24';
-      ctx.beginPath(); ctx.arc(14, -5, 3.2, 0, Math.PI * 2); ctx.fill();
 
       ctx.restore();
 

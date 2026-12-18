@@ -1,4 +1,4 @@
-export const GAME_VERSION = '0.13.9';
+export const GAME_VERSION = '0.13.9.1';
 export const TILE_SIZE = 48;
 export const CHUNK_SIZE = 16;
 
@@ -567,6 +567,42 @@ export const CODEX_BASE_INFO = {
 };
 
 export const CODEX_BONUS_INFO = {
+  entity_chicken: "Bien plus vif qu un humain a la course, le poulet s eparpille aussitot qu on le menace avec une arme classique. Utiliser une lance a distance, un arc ou le gourdin permet d eviter une poursuite sans fin. Fait etonnant releve par les fermiers : l effleurer avec une simple plume ne declenche aucune panique chez lui.",
+  entity_eyeman: "Tant que vous n engagez pas le combat, le gardien reste accroupi au centre du Temple de l Oeil, ce qui vous laisse le temps de poser des torches, manger et preparer votre arme. Des le premier coup, la porte du sanctuaire se scelle et il se teleporte regulierement dans votre dos : restez mobile, gardez votre endurance et frappez juste apres ses apparitions.",
+  entity_iron_ore_rock: "Meme si quelques affleurements blanc-rose se rencontrent parfois a l air libre dans les zones rocheuses, la maniere la plus fiable de faire le plein de fer reste d explorer les mines souterraines et d observer les parois rocheuses ou brillent de discrets filons enfouis.",
+  wheat_seed: "Une seule pelle suffit a mettre au jour vos premieres graines en retournant la terre des plaines. Pensez a en garder toujours quelques-unes en reserve dans un coffre afin de pouvoir relancer vos champs apres un hiver ou une attaque.",
+  wheat: "Des que vos epis virent au dore lumineux, vous pouvez les recolter directement a mains nues sans user votre houe. Maintenir les sillons arroses raccourcit nettement l attente entre deux moissons.",
+  flour: "Moudre votre ble des la recolte libere de la place dans vos coffres et vous permet de cuisiner rapidement du pain ou des gateaux avant de partir explorer une mine profonde.",
+  bread: "Excellent soin de secours en pleine exploration grace a sa forte recuperation de vitalite, le pain reste tres sec : gardez toujours une gourde d eau douce ou un seau de lait a portee de main.",
+  milk_bucket: "Pour remplir un seau de lait sans effrayer le troupeau, approchez-vous calmement d une vache avec un seau vide et suivez le rythme de plus en plus vif de la barre de traite. Une fois rempli, le lait desaltère autant qu il nourrit.",
+  cake: "Bien qu il ne contienne aucun sucre ajoute, ce gateau figure parmi les rations les plus completes de l archipel. Preparez-en avant d affronter le Temple de l Oeil pour encaisser le combat sur la duree.",
+  watering_can: "Un seul plein d arrosoir permet d irriguer plusieurs parcelles d affilee sans retourner au lac. En emportant un seau d eau a la ceinture, vous pouvez recharger votre arrosoir directement au milieu de vos champs.",
+  bucket_empty: "Indispensable des que votre camp s eloigne du rivage : lorsqu il est plein d eau et que vous portez plusieurs gourdes ou un arrosoir, le seau ouvre un menu dedie pour choisir exactement quel recipient ravitailler.",
+  bucket_water: "Utiliser le seau comme citerne portable evite de multiplier les allers-retours vers les points d eau, en particulier pour entretenir un grand potager ou recharger la gourde purificatrice.",
+  wood_hoe: "Parfaite pour ouvrir vos premiers sillons pres du camp sans consommer de pierre ni de fer. Son usure reste moderee tant que vous recoltez les epis murs a la main.",
+  stone_hoe: "Nettement plus endurante que le bois, elle suffit largement a tracer un grand champ de ble capable de nourrir durablement votre base.",
+  flint_hoe: "Sa legerete en fait l outil prefere des cultivateurs qui veulent labourer une vaste plaine en quelques secondes avant la tombee de la nuit.",
+  iron_hoe: "Concue pour durer des dizaines de recoltes, elle accompagne les grandes exploitations agricoles sans jamais vous lacher en plein labour.",
+  wood_spear: "Son allonge vous permet de piquer un zombie avant qu il n entre dans sa zone de frappe. Attention toutefois : la lancer use bien davantage la pointe qu un simple coup d estoc au corps a corps.",
+  stone_spear: "Tres efficace pour chasser les poulets ou les moutons sans courir derriere eux. Si votre lancer manque sa cible, la lance finit par retomber au sol devant vous ou vous pouvez la ramasser.",
+  flint_spear: "Sa pointe aceree excelle dans les couloirs etroits des mines ou l espace manque pour esquiver. N oubliez pas que manier une lance mobilise vos deux mains et range la torche secondaire.",
+  iron_spear: "L arme d hast la plus redoutable de l archipel : elle combine portee securisante dans les cavernes et lancer devastateur contre les ennemis a distance comme les squelettes.",
+  chicken_raw: "La volaille crue n apporte qu un faible sursis en cas d urgence ; passez-la toujours au Four pour obtenir un roti nettement plus nourrissant.",
+  chicken_cooked: "Leger a empiler dans le sac et rapide a preparer, le poulet roti est un excellent compagnon des premieres explorations souterraines.",
+  feather: "Conservez vos plumes dans votre coffre d atelier : elles servent a fabriquer des carnets pour noter les coordonnees des mines profondes ou des biomes rares.",
+  egg_raw: "Meme s il peut depanner cru, mieux vaut le reserver au Four ou a la confection d un gateau pour en tirer toute la valeur nutritive.",
+  egg_cooked: "Malgre sa simplicite, l oeuf cuit comble entierement la faim d un seul coup : gardez-en toujours quelques-uns en reserve pour les situations critiques.",
+  book_item: "Une fois signe, un livre devient definitivement protege contre toute modification. Ideal pour archiver un journal de survie ou laisser un recit dans un coffre de base.",
+  iron_ore: "Ne laissez jamais votre minerai brut dormir au fond d un sac : passez-le au Fourneau ou au Four avec du charbon pour obtenir des lingots blancs prets a forger.",
+  iron_ingot: "Priorisez d abord une Pioche en Fer pour creuser rapidement les parois des mines et decouvrir des salles secretes, puis forgez votre Epee et votre armure avant de defier l Eyeman.",
+  iron_axe: "Sa lame blanche coupe les plus gros troncs en un temps record, ce qui reduit grandement le temps passe en foret a la tombee du soir.",
+  iron_pick: "Dans les galeries souterraines, la Pioche en Fer pulverise les parois rocheuses cassables d un seul coup net, transformant les murs en raccourcis tactiques et ouvrant vite les passages secrets.",
+  iron_sword: "Sa puissance et sa longevite surpassent largement la pierre. Elle constitue egalement la piece maitresse requise au Combineur pour forger la legendaire Epee de l Oeil.",
+  iron_helmet: "Combine au plastron et aux jambieres, le heaume en fer encaisse sans faiblir les volees de fleches des squelettes dans les couloirs serres des mines.",
+  iron_chestplate: "Piece centrale de votre defense souterraine, la cuirasse d acier fait toute la difference face aux coups lourds de l Eyeman dans le Temple de l Oeil.",
+  iron_leggings: "Complete idealement l armure de fer tout en preservant votre mobilite pour esquiver les teleportations dans le sanctuaire.",
+  eyeman_eye: "Conservez precieusement chaque oeil recupere sur un Eyeman. Une fois les Eyemen liberes dans l Overworld, traquez-les de nuit jusqu a reunir cinq yeux pour le Combineur.",
+  eye_sword: "Utilisez sa teleportation au clic droit pour vous extraire d un encerclement de zombies ou franchir une impasse en un clin d oeil, tout en gardant un oeil sur son temps de recharge.",
   entity_zombie: "Les observations prouvent que ces creatures sont capables de contourner intelligemment les obstacles et les arbres pour vous encercler. Si vous vous retranchez derriere des murs, elles concentrent instinctivement leurs coups sur les portes avant d attaquer le reste de la structure. Aux premieres lueurs de l aube, le rayonnement solaire embrase leurs tissus et les reduit rapidement en cendres.",
   entity_skeleton: "Comportement tactique tres inhabituel releve par les anciens explorateurs : lorsqu un squelette vous repere a l abri dans une maison close, il ne perd pas son temps a frapper la porte. Il part chercher le zombie le plus proche pour le guider en raid directement contre votre entree. Les arbres et les rochers restent vos meilleurs boucliers naturels pour briser sa ligne de tir.",
   entity_sheep: "Un couple de moutons ne se separe jamais : si l un des deux est attaque, son partenaire s enfuit immediatement avec lui jusqu a sortir completement de votre champ de vision. Les chasseurs experimentes utilisent un gourdin pour etourdir brievement leur proie, ou privilegient le tir a l arc a distance afin d eviter une poursuite interminable.",

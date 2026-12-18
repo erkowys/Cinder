@@ -39,8 +39,8 @@ export function renderMinimap(minimapCanvas, world, player) {
         const tx = pgxM + dx, ty = pgyM + dy;
         if (ty < 0 || ty >= world.heightTiles || tx < 0 || tx >= world.widthTiles) continue;
         const mt = world.mineTiles[ty][tx];
-        if (mt === 2 || mt === 3) {
-          mctx.fillStyle = mt === 3 ? '#1e3a5f' : '#3a3f4b';
+        if (mt === 2 || mt === 3 || mt === 6) {
+          mctx.fillStyle = mt === 6 ? '#38bdf8' : (mt === 3 ? '#1e3a5f' : '#3a3f4b');
           mctx.fillRect(w / 2 + dx * cellSize, h / 2 + dy * cellSize, cellSize + 0.5, cellSize + 0.5);
         }
       }
@@ -352,7 +352,8 @@ export function renderWorldMap(canvas, world, player, wmState) {
         if (sx + mineZoom < 0 || sx > w || sy + mineZoom < 0 || sy > h) continue;
         if (mt === 2) mctx.fillStyle = '#3b404e';
         else if (mt === 3) mctx.fillStyle = '#1e3a5f';
-        else if (mt === 1) mctx.fillStyle = '#161922';
+        else if (mt === 6) mctx.fillStyle = '#38bdf8';
+        else if (mt === 1 || mt === 4 || mt === 5) mctx.fillStyle = '#161922';
         else mctx.fillStyle = '#090a0f';
         mctx.fillRect(sx, sy, mineZoom + 0.6, mineZoom + 0.6);
       }

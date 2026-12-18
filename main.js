@@ -46,6 +46,7 @@ import { runCepaDiagnostics, renderCepaDiagnosticsInto, getCepaReportText, broad
 import { initClaudeMenuScene } from './menu_scene.js';
 import { pollGamepad, bindInputEvents } from './input.js';
 import { updateV013Systems } from './v013_systems.js';
+import { wakeEyemanAndSealTemple } from './v013_eyeman.js';
 
 function resize() {
   dom.canvas.width = window.innerWidth;
@@ -560,6 +561,7 @@ function update(dt, now) {
         if (mob.spawnTimer > 0) continue;
         if (Math.hypot(p.x - mob.x, p.y - mob.y) < mob.radius + 6) {
           mob.hp -= p.damage; mob.hurtTimer = 0.14; mob.aiState = 'chase'; mob.loseAggroTimer = 0;
+          if (mob.isEyeman && mob.dormant && mob.hp > 0) wakeEyemanAndSealTemple(mob);
           playSfx(mob.mobType === 'skeleton' ? 'bone' : 'hitMob');
           addParticles(mob.x, mob.y, mob.mobType === 'skeleton' ? '#e8e0d0' : '#e74c3c', 7);
           addFloatingText(mob.x, mob.y - 20, `-${p.damage}`, '#ffd166');
@@ -796,9 +798,10 @@ function update(dt, now) {
       }
     }
 
+    if (mob.isEyeman && mob.dormant) continue;
     const oldMx = mob.x; const oldMy = mob.y;
     const distToPlayer = Math.hypot(state.player.x - mob.x, state.player.y - mob.y);
-    if (distToPlayer > 1150) { state.world.mobs.splice(mIdx, 1); continue; }
+    if (!state.world.isMine && distToPlayer > 1150) { state.world.mobs.splice(mIdx, 1); continue; }
     const wallBlocksSight = hasWallBetween(state.world, mob.x, mob.y, state.player.x, state.player.y);
 
     if (mob.aiState !== 'chase') {

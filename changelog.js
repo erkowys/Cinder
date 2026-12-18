@@ -1,6 +1,15 @@
 // ==================== HISTORIQUE DES MISES A JOUR (EXTERNALISE DE index.html) ====================
 export const CHANGELOG = [
   {
+    versionHtml: 'v0.13.9.1 &mdash; 3 Mines, Temple Scelle, Salles Secretes &amp; Audit Bugs',
+    itemsHtml: [
+      "3 types de mines sur la Base Plate avec 3 entrees distinctes (Profonde a lueur bleue, Standard a charpente bois, Etroite en crevasse) et generation beaucoup plus grande, aleatoire et difficile.",
+      "Temple de l Oeil : correction du bug de despawn en mine, Eyeman accroupi jusqu au 1er coup, teleportation immediate et porte du Temple scellee jusqu a sa defaite.",
+      "3 mecaniques de parois minables : salles secretes derriere parois fissurees (coffres rares), filons de minerais enfouis dans la roche et raccourcis tactiques.",
+      "Corrections bugs : items droppes & cadavres visibles dans les mines, lances ratees qui tombent au sol recuperables, et vraies infos bonus distinctes dans tout le Codex v0.13."
+    ]
+  },
+  {
     versionHtml: 'v0.13.9 &mdash; Sprites Fer/Lances/Oeil, Temple des Yeux, Carte Mine &amp; Codex Refait',
     itemsHtml: [
       "Sprites entierement retravailles : toutes les Lances (Bois/Pierre/Silex/Fer), Pioche en Fer & Hache en Fer alignees sur la DA blanche eclatante de l Epee en Fer, et Epee de l Oeil avec l Oeil d Eyeman dans la garde et lame bleu cyan.",

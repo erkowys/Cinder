@@ -7,6 +7,7 @@ import { playSfx } from './audio.js';
 import { drawItemSprite } from './sprites.js';
 import { findNearestOpenHole, tryShovelDig, tryShovelRefill, tryCollectHoleLootAt } from './holes.js';
 import { tryInteractMinePortal } from './v013_mines.js';
+import { wakeEyemanAndSealTemple } from './v013_eyeman.js';
 import { openTreasureMapModal, closeTreasureMapModal } from './treasure.js';
 import {
   dom, state, mouse, screenToWorld, addFloatingText, addParticles, spawnArrow, closeAllModals
@@ -296,6 +297,7 @@ export function performAttack() {
       addFloatingText(mob.x, mob.y - 20, `-${dmg}`, isClub ? '#ffe066' : (isTorch ? '#ff9f43' : '#ff7675'));
       if (held && held.maxDurability) damageHeldTool(1);
       if (mob.hp <= 0) handleMobDeath(mob, i);
+      else if (mob.isEyeman && mob.dormant) wakeEyemanAndSealTemple(mob);
       return;
     }
   }
@@ -400,12 +402,12 @@ export function performAttack() {
       const mt = state.world.mineTiles[hgy][hgx];
       const cx = hgx * TILE_SIZE + 24;
       const cy = hgy * TILE_SIZE + 24;
-      if (mt === 0) {
+      if (mt === 0 || mt === 6) {
         playSfx('denied');
-        addParticles(cx, cy, '#334155', 3);
+        addParticles(cx, cy, mt === 6 ? '#38bdf8' : '#334155', mt === 6 ? 6 : 3);
         return;
       }
-      if (mt === 1) {
+      if (mt === 1 || mt === 4 || mt === 5) {
         if (!held || held.toolType !== 'pick') {
           playSfx('denied');
           addParticles(cx, cy, '#64748b', 4);
@@ -414,18 +416,27 @@ export function performAttack() {
         }
         if (!state.world.mineWallHp) state.world.mineWallHp = {};
         const wKey = `${hgx},${hgy}`;
-        const curHp = typeof state.world.mineWallHp[wKey] === 'number' ? state.world.mineWallHp[wKey] : 72;
+        const curHp = typeof state.world.mineWallHp[wKey] === 'number' ? state.world.mineWallHp[wKey] : (mt === 4 ? 48 : 72);
         const dmg = held.id === 'iron_pick' ? 72 : (held.id === 'flint_pick' ? 36 : (held.id === 'stone_pick' || held.id === 'stone_pick_birch' ? 40 : 18));
         const nextHp = curHp - dmg;
         playSfx('stone');
         state.screenShake = Math.max(state.screenShake, 0.22);
-        addParticles(cx, cy, '#94a3b8', 7);
+        addParticles(cx, cy, mt === 5 ? '#efd2d8' : '#94a3b8', 7);
         if (held.maxDurability) damageHeldTool(1);
         if (nextHp <= 0) {
           state.world.mineTiles[hgy][hgx] = 2;
           delete state.world.mineWallHp[wKey];
           addItem('stone', 1);
           addFloatingText(cx, cy - 14, '+1 Pierre', '#ffeaa7');
+          if (mt === 4) {
+            playSfx('craft');
+            addFloatingText(cx, cy - 32, 'Passage secret decouvert !', '#7dd3fc', true);
+          } else if (mt === 5) {
+            const bonusRoll = Math.random();
+            if (bonusRoll < 0.35) { addItem('iron_ore', 1); addFloatingText(cx, cy - 32, '+1 Minerai de Fer enfoui !', '#efd2d8'); }
+            else if (bonusRoll < 0.72) { addItem('coal', 1); addFloatingText(cx, cy - 32, '+1 Charbon enfoui', '#cbd5e1'); }
+            else { addItem('flint', 1); addFloatingText(cx, cy - 32, '+1 Silex enfoui', '#a4b0be'); }
+          }
           state.zombieFlowField = null;
         } else {
           state.world.mineWallHp[wKey] = nextHp;
@@ -608,8 +619,8 @@ export function useSelectedItem(allowBedClick = false) {
       id: Date.now() + Math.random(), itemId: item.id,
       durability: heldSlotObj && typeof heldSlotObj.durability === 'number' ? heldSlotObj.durability : (item.maxDurability || 85),
       x: state.player.x + Math.cos(angle) * 18, y: state.player.y + Math.sin(angle) * 18,
-      vx: Math.cos(angle) * 560, vy: Math.sin(angle) * 560, angle,
-      dmg: item.throwDmg || item.dmg || 24, stuckTargetId: null, life: 10
+      vx: Math.cos(angle) * 520, vy: Math.sin(angle) * 520, angle,
+      dmg: item.throwDmg || item.dmg || 24, stuckTargetId: null, life: 0.72
     });
     consumeItem(item.id, 1, state.player.selectedSlot);
     playSfx('swing');

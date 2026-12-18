@@ -796,17 +796,13 @@ export function createBasePlateWorld() {
   for (const [gx, gy] of [[8, -11], [9, -9]]) world.objects.push(makeObject('iron_ore_rock', gx, gy));
   for (const [gx, gy] of [[-4, 10], [-2, 10], [2, 10], [4, 10]]) world.objects.push(makeObject('bush', gx, gy));
 
-  // Cabanon abandonne + entree de mine profonde juste a cote du cabanon (sur sol sec, loin du lac)
+  // Cabanon abandonne + LES 3 TYPES DE MINES sur la Base Plate (Profonde, Standard, Etroite)
   buildAbandonedCabin(world, -14, -12, { gx: 16, gy: 10 });
-  const mineGx = -10;
-  const mineGy = -12;
-  world.mineEntrances.push({
-    id: 'bp_mine_deep',
-    kind: 'deep',
-    gx: mineGx, gy: mineGy,
-    x: mineGx * TILE_SIZE + 24,
-    y: mineGy * TILE_SIZE + 24
-  });
+  world.mineEntrances.push(
+    { id: 'bp_mine_deep', mineSeed: 913001, kind: 'deep', gx: -9, gy: -12, x: -9 * TILE_SIZE + 24, y: -12 * TILE_SIZE + 24 },
+    { id: 'bp_mine_large', mineSeed: 913002, kind: 'large', gx: -4, gy: -14, x: -4 * TILE_SIZE + 24, y: -14 * TILE_SIZE + 24 },
+    { id: 'bp_mine_tight', mineSeed: 913003, kind: 'tight', gx: -14, gy: -17, x: -14 * TILE_SIZE + 24, y: -17 * TILE_SIZE + 24 }
+  );
 
 
   // Tous les animaux reunis ensemble, avec les poulets juste a cote des champs (gx 10..13, gy -2..1)
@@ -1626,109 +1622,217 @@ export function computeFleePathTileByTile(world, startX, startY, avoidX, avoidY,
 
 export function generateMineInstance(mineType = 'deep', seed = Date.now()) {
   const kind = ['tight', 'large', 'deep'].includes(mineType) ? mineType : 'deep';
-  const widthTiles = kind === 'tight' ? 24 : (kind === 'large' ? 40 : 46);
-  const heightTiles = kind === 'tight' ? 24 : (kind === 'large' ? 38 : 44);
-  const corridorWidth = kind === 'tight' ? 2 : 3;
+  const widthTiles = kind === 'tight' ? 42 : (kind === 'large' ? 54 : 66);
+  const heightTiles = kind === 'tight' ? 42 : (kind === 'large' ? 50 : 60);
 
+  // Legende mineTiles: 0=bordure indestructible, 1=paroi cassable (+1 pierre), 2=sol grotte, 3=sol Temple de l'Oeil, 4=paroi fissuree (salle secrete), 5=filon enfoui dans mur, 6=porte scellee du Temple
   const tiles = [];
   for (let y = 0; y < heightTiles; y++) {
     const row = [];
     for (let x = 0; x < widthTiles; x++) {
-      row.push((x === 0 || y === 0 || x === widthTiles - 1 || y === heightTiles - 1) ? 0 : 1);
+      row.push((x <= 1 || y <= 1 || x >= widthTiles - 2 || y >= heightTiles - 2) ? 0 : 1);
     }
     tiles.push(row);
   }
 
-  let cx = 3, cy = Math.floor(heightTiles / 2);
-  const exitPos = { gx: cx, gy: cy };
-  let rng = (seed >>> 0) || 1337;
+  let rng = ((seed ^ (kind === 'deep' ? 0x51a7 : (kind === 'large' ? 0x2c93 : 0x77b1))) >>> 0) || 1337;
   const rand = () => { rng = (rng * 1664525 + 1013904223) >>> 0; return rng / 4294967296; };
 
-  const carveRoom = (rx, ry, rw, rh) => {
-    for (let yy = Math.max(2, ry); yy < Math.min(heightTiles - 2, ry + rh); yy++) {
-      for (let xx = Math.max(2, rx); xx < Math.min(widthTiles - 2, rx + rw); xx++) tiles[yy][xx] = 2;
+  const exitPos = { gx: 4, gy: Math.floor(heightTiles / 2) };
+  const carveTile = (x, y, val = 2) => {
+    if (x >= 2 && x <= widthTiles - 3 && y >= 2 && y <= heightTiles - 3) tiles[y][x] = val;
+  };
+  const carveRoom = (rx, ry, rw, rh, val = 2) => {
+    for (let yy = ry; yy < ry + rh; yy++) {
+      for (let xx = rx; xx < rx + rw; xx++) carveTile(xx, yy, val);
     }
   };
 
-  carveRoom(cx - 1, cy - 1, 4, 4);
-  const steps = kind === 'tight' ? 54 : (kind === 'large' ? 115 : 140);
-  for (let i = 0; i < steps; i++) {
-    const dir = Math.floor(rand() * 4);
-    cx = Math.max(3, Math.min(widthTiles - 5, cx + (dir === 1 ? 1 : (dir === 3 ? -1 : 0))));
-    cy = Math.max(3, Math.min(heightTiles - 5, cy + (dir === 0 ? 1 : (dir === 2 ? -1 : 0))));
-    for (let oy = 0; oy < corridorWidth; oy++) {
-      for (let ox = 0; ox < corridorWidth; ox++) {
-        tiles[Math.min(heightTiles - 2, cy + oy)][Math.min(widthTiles - 2, cx + ox)] = 2;
+  carveRoom(exitPos.gx - 1, exitPos.gy - 1, 4, 4, 2);
+
+  const branchCount = kind === 'tight' ? 4 : (kind === 'large' ? 6 : 8);
+  const stepsPerBranch = kind === 'tight' ? 58 : (kind === 'large' ? 75 : 95);
+  const rooms = [];
+  let deepestX = exitPos.gx, deepestY = exitPos.gy;
+
+  for (let b = 0; b < branchCount; b++) {
+    let cx = b === 0 ? exitPos.gx + 2 : (rooms.length > 0 ? rooms[Math.floor(rand() * rooms.length)].x : exitPos.gx + 3);
+    let cy = b === 0 ? exitPos.gy : (rooms.length > 0 ? rooms[Math.floor(rand() * rooms.length)].y : exitPos.gy);
+    let dir = b === 0 ? 1 : Math.floor(rand() * 4);
+
+    for (let s = 0; s < stepsPerBranch; s++) {
+      if (rand() < 0.34) {
+        if (b === 0 && rand() < 0.52) dir = 1;
+        else dir = Math.floor(rand() * 4);
+      }
+      const dx = dir === 1 ? 1 : (dir === 3 ? -1 : 0);
+      const dy = dir === 0 ? 1 : (dir === 2 ? -1 : 0);
+      cx = Math.max(3, Math.min(widthTiles - 13, cx + dx));
+      cy = Math.max(3, Math.min(heightTiles - 5, cy + dy));
+
+      const cw = kind === 'tight'
+        ? (rand() < 0.72 ? 1 : 2)
+        : (kind === 'deep' ? (rand() < 0.45 ? 1 : 3) : (rand() < 0.35 ? 2 : 3));
+      for (let oy = 0; oy < cw; oy++) {
+        for (let ox = 0; ox < cw; ox++) carveTile(cx + ox, cy + oy, 2);
+      }
+
+      if (cx > deepestX) { deepestX = cx; deepestY = cy; }
+
+      const roomChance = kind === 'tight' ? 0.055 : (kind === 'large' ? 0.11 : 0.095);
+      if (rand() < roomChance) {
+        const rw = kind === 'tight' ? 3 : (4 + Math.floor(rand() * 3));
+        const rh = kind === 'tight' ? 3 : (4 + Math.floor(rand() * 3));
+        carveRoom(cx - 1, cy - 1, rw, rh, 2);
+        rooms.push({ x: cx, y: cy, w: rw, h: rh });
       }
     }
-    if (rand() < 0.14) carveRoom(cx - 2, cy - 2, 5, 5);
   }
 
-  // Relier proprement vers le fond le plus profond de la mine (Temple des Yeux)
-  const bossRoomX = Math.max(6, widthTiles - 11);
-  const bossRoomY = Math.max(6, Math.floor(heightTiles / 2) - 4);
-  let tx = cx, ty = cy;
-  while (tx < bossRoomX) {
-    tx++;
-    tiles[ty][tx] = 2;
-    if (ty + 1 < heightTiles - 2) tiles[ty + 1][tx] = 2;
-  }
-  while (ty !== bossRoomY + 3) {
-    ty += ty < bossRoomY + 3 ? 1 : -1;
-    tiles[ty][tx] = 2;
-    if (tx - 1 > 1) tiles[ty][tx - 1] = 2;
+  const objects = [];
+  const mobs = [];
+  let templePos = null;
+  let templeDoorTiles = [];
+  let bossRoomX = widthTiles - 12;
+  let bossRoomY = Math.max(6, Math.min(heightTiles - 14, deepestY - 4));
+
+  if (kind === 'deep') {
+    let tx = deepestX, ty = deepestY;
+    const doorX = bossRoomX - 1;
+    const doorY = bossRoomY + 4;
+    while (tx < doorX - 1) { tx++; carveTile(tx, ty, 2); carveTile(tx, ty + 1, 2); }
+    while (ty !== doorY) { ty += ty < doorY ? 1 : -1; carveTile(tx, ty, 2); carveTile(tx - 1, ty, 2); }
+    for (let yy = bossRoomY - 1; yy <= bossRoomY + 9; yy++) {
+      for (let xx = bossRoomX - 1; xx <= bossRoomX + 9; xx++) {
+        if (xx >= 2 && xx <= widthTiles - 3 && yy >= 2 && yy <= heightTiles - 3) tiles[yy][xx] = 0;
+      }
+    }
+    carveRoom(bossRoomX, bossRoomY, 9, 9, 3);
+    tiles[doorY][doorX] = 3;
+    tiles[doorY + 1][doorX] = 3;
+    carveTile(doorX - 1, doorY, 2);
+    carveTile(doorX - 1, doorY + 1, 2);
+    templeDoorTiles = [[doorX, doorY], [doorX, doorY + 1]];
+    templePos = { gx: bossRoomX + 4, gy: bossRoomY + 4 };
+
+    mobs.push({
+      id: nextObjId++, mobType: 'eyeman', isEyeman: true, dormant: true,
+      x: (bossRoomX + 4) * TILE_SIZE + 24, y: (bossRoomY + 4) * TILE_SIZE + 24,
+      hp: 210, maxHp: 210, radius: 16, speed: 152, wanderSpeed: 55, dmg: 26,
+      aiState: 'wander', state: 'dormant', angle: Math.PI,
+      wanderAngle: Math.PI, wanderTimer: 2, loseAggroTimer: 0,
+      hitCooldown: 0, shootCooldown: 0, tpCooldown: 0,
+      hurtTimer: 0, stunTimer: 0, burnTimer: 0, burnTickTimer: 0,
+      spawnTimer: 0, spawnDuration: 0.6
+    });
   }
 
-  // Temple des Yeux au plus profond de la mine (dalles sacrees mt === 3 pour les mines profondes)
-  const templeTile = kind === 'deep' ? 3 : 2;
-  for (let yy = Math.max(2, bossRoomY); yy < Math.min(heightTiles - 2, bossRoomY + 8); yy++) {
-    for (let xx = Math.max(2, bossRoomX); xx < Math.min(widthTiles - 2, bossRoomX + 8); xx++) {
-      tiles[yy][xx] = templeTile;
+  const makeMineChest = (gx, gy, isSecret = false) => {
+    const ch = makeObject('chest', gx, gy, 0);
+    ch.naturalStructure = true;
+    const pool = isSecret
+      ? [['iron_ingot', 2 + Math.floor(rand() * 3)], ['iron_ore', 3 + Math.floor(rand() * 4)], ['coal', 5 + Math.floor(rand() * 6)], ['bone_torch', 3], ['egg_cooked', 2], ['bread', 3]]
+      : [['coal', 3 + Math.floor(rand() * 5)], ['iron_ore', 1 + Math.floor(rand() * 3)], ['torch', 3 + Math.floor(rand() * 4)], ['arrow', 8 + Math.floor(rand() * 10)], ['bread', 2], ['flint', 4]];
+    let slotIdx = 0;
+    const count = isSecret ? 4 : 3;
+    for (let k = 0; k < count; k++) {
+      const pick = pool[Math.floor(rand() * pool.length)];
+      ch.items[slotIdx++] = { id: pick[0], count: pick[1] };
+    }
+    return ch;
+  };
+
+  // Mecanique 1 : Salles secretes cachees derriere des parois fissurees (mt === 4)
+  const secretCount = kind === 'tight' ? 2 : (kind === 'large' ? 3 : 4);
+  let placedSecrets = 0;
+  for (let tries = 0; tries < 90 && placedSecrets < secretCount; tries++) {
+    const sx = 5 + Math.floor(rand() * (widthTiles - 16));
+    const sy = 5 + Math.floor(rand() * (heightTiles - 10));
+    if (tiles[sy][sx] !== 2) continue;
+    if (Math.hypot(sx - exitPos.gx, sy - exitPos.gy) < 8) continue;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const wx = sx + dx, wy = sy + dy;
+      const rx = sx + dx * 2, ry = sy + dy * 2;
+      if (rx < 4 || rx > widthTiles - 14 || ry < 4 || ry > heightTiles - 6) continue;
+      if (tiles[wy][wx] !== 1) continue;
+      let allRock = true;
+      for (let oy = -1; oy <= 1 && allRock; oy++) {
+        for (let ox = -1; ox <= 1 && allRock; ox++) {
+          if (tiles[ry + oy][rx + ox] !== 1) allRock = false;
+        }
+      }
+      if (allRock) {
+        tiles[wy][wx] = 4;
+        carveRoom(rx - 1, ry - 1, 3, 3, 2);
+        objects.push(makeMineChest(rx, ry, true));
+        placedSecrets++;
+        break;
+      }
     }
   }
 
-  const objects = [], mobs = [];
+  // Mecanique 2 : Filons enfouis dans certaines parois rocheuses cassables (mt === 5)
+  for (let y = 2; y < heightTiles - 2; y++) {
+    for (let x = 2; x < widthTiles - 2; x++) {
+      if (tiles[y][x] !== 1) continue;
+      const touchesFloor = tiles[y - 1][x] === 2 || tiles[y + 1][x] === 2 || tiles[y][x - 1] === 2 || tiles[y][x + 1] === 2;
+      if (touchesFloor && rand() < 0.032) tiles[y][x] = 5;
+    }
+  }
+
+  const chestTarget = kind === 'large' ? 5 : (kind === 'deep' ? 2 : 1);
+  let placedChests = 0;
+  for (const rm of rooms) {
+    if (placedChests >= chestTarget) break;
+    if (Math.hypot(rm.x - exitPos.gx, rm.y - exitPos.gy) < 7) continue;
+    if (tiles[rm.y][rm.x] === 2 && !objects.some(o => o.gx === rm.x && o.gy === rm.y)) {
+      objects.push(makeMineChest(rm.x, rm.y, false));
+      placedChests++;
+    }
+  }
+
+  const maxMobs = kind === 'tight' ? 22 : (kind === 'large' ? 24 : 34);
+  const mobChance = kind === 'tight' ? 0.068 : (kind === 'large' ? 0.048 : 0.056);
+  const hpMult = kind === 'deep' ? 1.35 : (kind === 'tight' ? 1.15 : 1.0);
+  const dmgBonus = kind === 'deep' ? 5 : (kind === 'tight' ? 2 : 0);
+
   for (let y = 2; y < heightTiles - 2; y++) {
     for (let x = 2; x < widthTiles - 2; x++) {
       if (tiles[y][x] !== 2) continue;
-      if (Math.hypot(x - exitPos.gx, y - exitPos.gy) < 3.5) continue;
-      if (x >= bossRoomX && x < bossRoomX + 7 && y >= bossRoomY && y < bossRoomY + 7) continue;
+      if (Math.hypot(x - exitPos.gx, y - exitPos.gy) < 4.5) continue;
+      if (objects.some(o => o.gx === x && o.gy === y)) continue;
 
       const roll = rand();
-      if (roll < 0.024) {
+      if (roll < 0.011) {
         objects.push({ id: nextObjId++, type: 'iron_ore_rock', gx: x, gy: y, x: x * TILE_SIZE + 24, y: y * TILE_SIZE + 24, hp: 110, maxHp: 110, radius: 18, solid: true, drop: 'iron_ore', dropAmount: 2 });
-      } else if (roll < 0.044) {
+      } else if (roll < 0.025) {
         objects.push({ id: nextObjId++, type: 'coal_rock', gx: x, gy: y, x: x * TILE_SIZE + 24, y: y * TILE_SIZE + 24, hp: 90, maxHp: 90, radius: 17, solid: true, drop: 'coal', dropAmount: 2 });
-      } else if (roll < 0.078 && mobs.length < 10) {
-        const mobKind = rand() < 0.55 ? 'zombie' : 'skeleton';
+      } else if (roll < 0.025 + mobChance && mobs.length < maxMobs) {
+        const mobKind = rand() < 0.52 ? 'zombie' : 'skeleton';
+        const baseHp = mobKind === 'zombie' ? 75 : 60;
+        const maxHp = Math.round(baseHp * hpMult);
         mobs.push({
           id: nextObjId++, mobType: mobKind, x: x * TILE_SIZE + 24, y: y * TILE_SIZE + 24,
-          hp: mobKind === 'zombie' ? 65 : 55, maxHp: mobKind === 'zombie' ? 65 : 55,
-          radius: 15, speed: mobKind === 'zombie' ? 68 : 76, dmg: mobKind === 'zombie' ? 14 : 16,
-          state: 'patrol', attackCooldown: 0, hurtTimer: 0, stunTimer: 0, burnTimer: 0, burnTickTimer: 0,
-          spawnTimer: 0, spawnDuration: 0.6
+          hp: maxHp, maxHp, radius: 15,
+          speed: mobKind === 'zombie' ? 76 : 84, wanderSpeed: 38,
+          dmg: (mobKind === 'zombie' ? 15 : 16) + dmgBonus,
+          aiState: 'wander', state: 'patrol', angle: rand() * Math.PI * 2,
+          wanderAngle: rand() * Math.PI * 2, wanderTimer: 1 + rand() * 2, loseAggroTimer: 0,
+          hitCooldown: 0, shootCooldown: 0.4 + rand() * 0.8,
+          hurtTimer: 0, stunTimer: 0, burnTimer: 0, burnTickTimer: 0,
+          spawnTimer: 0, spawnDuration: 0.5
         });
       }
     }
   }
 
-  if (kind === 'deep' || kind === 'large') {
-    mobs.push({
-      id: nextObjId++, mobType: 'eyeman', isEyeman: true, dormant: true,
-      x: (bossRoomX + 3) * TILE_SIZE + 24, y: (bossRoomY + 3) * TILE_SIZE + 24,
-      hp: 165, maxHp: 165, radius: 16, speed: 145, dmg: 22, tpCooldown: 0,
-      state: 'dormant', attackCooldown: 0, hurtTimer: 0, stunTimer: 0, burnTimer: 0, burnTickTimer: 0,
-      spawnTimer: 0, spawnDuration: 0.8
-    });
-  }
-
   return {
-    id: 'mine_' + seed, isMine: true, kind, profileName: `Mine (${kind})`,
-    widthTiles, heightTiles, mineTiles: tiles, mineWallHp: {}, exitPos, templePos: kind === 'deep' ? { gx: bossRoomX + 4, gy: bossRoomY + 4 } : null,
-    spawnX: exitPos.gx * TILE_SIZE + 24, spawnY: exitPos.gy * TILE_SIZE + 24,
+    id: 'mine_' + seed, isMine: true, kind, profileName: kind === 'deep' ? 'Mine Profonde' : (kind === 'large' ? 'Mine Standard' : 'Mine Etroite'),
+    widthTiles, heightTiles, mineTiles: tiles, mineWallHp: {}, exitPos, templePos, templeDoorTiles, templeDoorSealed: false,
     chunks: {}, floors: {}, roofs: {}, holes: {}, treasures: [], waypoints: [],
     saplings: [], droppedItems: [], tilledPlots: {}, mineEntrances: [], thrownSpears: [],
     objects, mobs, animals: [], corpses: [], projectiles: [], footprints: [],
-    particles: [], slashes: [], floatingTexts: []
+    particles: [], slashes: [], floatingTexts: [],
+    spawnX: exitPos.gx * TILE_SIZE + 24, spawnY: exitPos.gy * TILE_SIZE + 24
   };
 }

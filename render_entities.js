@@ -516,7 +516,9 @@ function drawMob(ctx, mob, now, world) {
   ctx.rotate(mob.angle || 0);
 
   if (mob.mobType === 'eyeman' || mob.isEyeman) {
-    const pulse = 0.78 + Math.sin(now * 0.008) * 0.22;
+    const isCrouched = Boolean(mob.dormant);
+    const pulse = isCrouched ? (0.45 + Math.sin(now * 0.004) * 0.15) : (0.78 + Math.sin(now * 0.008) * 0.22);
+    if (isCrouched) ctx.scale(0.86, 0.86);
     ctx.save();
     const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
     aura.addColorStop(0, `rgba(56, 189, 248, ${0.34 * pulse})`);
