@@ -6,6 +6,7 @@ import {
 import { playSfx } from './audio.js';
 import { drawItemSprite } from './sprites.js';
 import { findNearestOpenHole, tryShovelDig, tryShovelRefill, tryCollectHoleLootAt } from './holes.js';
+import { tryInteractMinePortal } from './v013_mines.js';
 import { openTreasureMapModal, closeTreasureMapModal } from './treasure.js';
 import {
   dom, state, mouse, screenToWorld, addFloatingText, addParticles, spawnArrow, closeAllModals
@@ -877,7 +878,9 @@ export function useSelectedItem(allowBedClick = false) {
 
 export function handleInteractKey() {
   if (state.isDead || state.paused || state.mode !== 'playing') return;
-  if (state.invOpen || state.activeFurnace || state.activeSmelter || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen) { closeAllModals(); refreshInventoryUI(); return; }
+  if (state.invOpen || state.activeFurnace || state.activeSmelter || state.activePurifier || state.activeChest || state.activeCorpse || state.bestiaryOpen || state.bucketTransferOpen || state.bookModalItemSlot !== null) { closeAllModals(); refreshInventoryUI(); return; }
+
+  if (tryInteractMinePortal()) return;
 
   const near = findNearestInteractable(state.world, state.player.x, state.player.y, 74);
   if (near) {

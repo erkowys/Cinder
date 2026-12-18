@@ -466,15 +466,22 @@ export function drawItemSprite(ctx, itemId, size = 32, slotData = null) {
     }
 
     case 'entity_rock':
-    case 'entity_coal_rock': {
+    case 'entity_coal_rock':
+    case 'entity_iron_ore_rock': {
       const isCoal = itemId === 'entity_coal_rock';
-      ctx.fillStyle = isCoal ? '#4b5257' : '#6c767d'; ctx.strokeStyle = '#202426'; ctx.lineWidth = 1.5;
+      const isIron = itemId === 'entity_iron_ore_rock';
+      ctx.fillStyle = isCoal ? '#4b5257' : (isIron ? '#545c66' : '#6c767d'); ctx.strokeStyle = '#202426'; ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(-10, 4); ctx.lineTo(-7, -8); ctx.lineTo(4, -10); ctx.lineTo(11, -1); ctx.lineTo(7, 9); ctx.lineTo(-6, 9);
       ctx.closePath(); ctx.fill(); ctx.stroke();
       if (isCoal) {
         ctx.fillStyle = '#141618';
         ctx.beginPath(); ctx.arc(-3, -2, 3, 0, Math.PI * 2); ctx.arc(4, 2, 3.2, 0, Math.PI * 2); ctx.fill();
+      } else if (isIron) {
+        ctx.fillStyle = '#9c4722';
+        ctx.beginPath(); ctx.arc(-3.5, -2.5, 3, 0, Math.PI * 2); ctx.arc(4, 2, 3.2, 0, Math.PI * 2); ctx.arc(1, -5, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#d47c48';
+        ctx.fillRect(-4.5, -3.5, 2, 2); ctx.fillRect(3, 1, 2, 2);
       }
       break;
     }
@@ -1065,16 +1072,37 @@ export function drawItemSprite(ctx, itemId, size = 32, slotData = null) {
       break;
     }
     case 'iron_ore': {
-      ctx.fillStyle = '#6b7280'; ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 1.6;
-      roundRect(ctx, -9, -8, 18, 16, 4); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(-5, -4, 4, 4); ctx.fillRect(1, 0, 4, 4);
+      // Vrai bloc de minerai de fer brut : pierre sombre + pepites brun-rouille / ocre-orange + eclats metalliques
+      ctx.fillStyle = '#4e555e'; ctx.strokeStyle = '#1c1f24'; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-10, 3); ctx.lineTo(-7, -8); ctx.lineTo(3, -10);
+      ctx.lineTo(10, -3); ctx.lineTo(8, 8); ctx.lineTo(-5, 9);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      for (const [ox, oy, orad] of [[-4, -3, 3.3], [4, -2, 2.8], [2, 4, 3.4], [-4, 4, 2.5]]) {
+        ctx.fillStyle = '#9c4722';
+        ctx.beginPath(); ctx.arc(ox, oy, orad, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#d47c48';
+        ctx.beginPath(); ctx.arc(ox - 0.7, oy - 0.7, orad * 0.5, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = '#e5e7eb';
+      ctx.fillRect(-5, -4, 1.8, 1.5); ctx.fillRect(3, 3, 1.8, 1.5);
       break;
     }
     case 'iron_ingot': {
-      ctx.fillStyle = '#cbd5e1'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(-10, 5); ctx.lineTo(-7, -5); ctx.lineTo(8, -5); ctx.lineTo(10, 5); ctx.closePath();
+      // Vrai lingot d'acier 3D biseaute avec reflets metalliques
+      ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.6;
+      ctx.fillStyle = '#64748b';
+      ctx.beginPath(); ctx.moveTo(-11, 5); ctx.lineTo(-6, -1); ctx.lineTo(11, -1); ctx.lineTo(9, 7); ctx.lineTo(-9, 7); ctx.closePath();
       ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath(); ctx.moveTo(-10, 3); ctx.lineTo(-6, -6); ctx.lineTo(9, -6); ctx.lineTo(11, 1); ctx.lineTo(-7, 3); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#94a3b8';
+      ctx.beginPath(); ctx.moveTo(9, -6); ctx.lineTo(11, 1); ctx.lineTo(9, 7); ctx.lineTo(7, 2); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.moveTo(-5, -4.5); ctx.lineTo(5, -4.5); ctx.lineTo(3, -2); ctx.lineTo(-6, -2); ctx.closePath();
+      ctx.fill();
       break;
     }
     case 'iron_sword':
@@ -1088,12 +1116,41 @@ export function drawItemSprite(ctx, itemId, size = 32, slotData = null) {
       ctx.beginPath(); ctx.moveTo(-6, 1); ctx.lineTo(0, 7); ctx.moveTo(-8, 8); ctx.lineTo(-2, 2); ctx.stroke();
       break;
     }
-    case 'iron_helmet':
-    case 'iron_chestplate':
+    case 'iron_helmet': {
+      ctx.fillStyle = '#cbd5e1'; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.arc(0, -1, 10, Math.PI, 0);
+      ctx.lineTo(10, 8); ctx.lineTo(4, 8); ctx.lineTo(4, 3);
+      ctx.lineTo(-4, 3); ctx.lineTo(-4, 8); ctx.lineTo(-10, 8);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-6, -2, 12, 3.2);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(-2, -9.5, 4, 5.5);
+      break;
+    }
+    case 'iron_chestplate': {
+      ctx.fillStyle = '#cbd5e1'; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.moveTo(-11, -7); ctx.lineTo(-5, -10); ctx.lineTo(0, -6); ctx.lineTo(5, -10); ctx.lineTo(11, -7);
+      ctx.lineTo(9, 1); ctx.lineTo(7, 10); ctx.lineTo(-7, 10); ctx.lineTo(-9, 1);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(0, -5); ctx.lineTo(0, 9); ctx.moveTo(-6, -1); ctx.lineTo(6, -1); ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(-6, -6, 3, 4); ctx.fillRect(3, -6, 3, 4);
+      break;
+    }
     case 'iron_leggings': {
-      ctx.fillStyle = '#c4ced9'; ctx.strokeStyle = '#27303f'; ctx.lineWidth = 1.7;
-      roundRect(ctx, -9, -9, 18, 18, 4); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#94a3b8'; ctx.fillRect(-6, -2, 12, 3);
+      ctx.fillStyle = '#cbd5e1'; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.moveTo(-8, -10); ctx.lineTo(8, -10); ctx.lineTo(9, 10); ctx.lineTo(2.5, 10);
+      ctx.lineTo(1.5, -2); ctx.lineTo(-1.5, -2); ctx.lineTo(-2.5, 10); ctx.lineTo(-9, 10);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(-8, -10, 16, 3);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(-6.5, -4, 2.5, 11); ctx.fillRect(4, -4, 2.5, 11);
       break;
     }
     case 'eyeman_eye': {

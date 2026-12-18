@@ -1,4 +1,4 @@
-export const GAME_VERSION = '0.13.6';
+export const GAME_VERSION = '0.13.7';
 export const TILE_SIZE = 48;
 export const CHUNK_SIZE = 16;
 
@@ -139,7 +139,7 @@ export const ITEMS = {
   book_item: { id: 'book_item', name: 'Livre', type: 'tool', toolType: 'book', sortGroup: 2, maxStack: 8, color: '#8f5934', writtenTitle: '', writtenAuthor: '', writtenPages: [''], signed: false, info: 'Clic droit pour ouvrir, ecrire et signer votre livre.' },
 
   // --- v0.13 Fer, Outils/Armures en Fer, Eyeman, Eye & Eye Sword ---
-  iron_ore: { id: 'iron_ore', name: 'Minerai de Fer', type: 'resource', sortGroup: 1, maxStack: 64, color: '#8e99a6', info: 'Se fond dans une Fonderie / Four pour obtenir du Lingot de Fer.' },
+  iron_ore: { id: 'iron_ore', name: 'Minerai de Fer', type: 'resource', sortGroup: 1, maxStack: 64, color: '#b35a2e', info: 'Minerai brut couleur rouille/ocre extrait dans les mines ou en surface. Se fond dans une Fonderie / Four en Lingot de Fer.' },
   iron_ingot: { id: 'iron_ingot', name: 'Lingot de Fer', type: 'resource', sortGroup: 1, maxStack: 64, color: '#c9d3de', info: 'Metal forge polyvalent pour outils, armes, armure, arrosoir et seau.' },
   iron_axe: { id: 'iron_axe', name: 'Hache en Fer', type: 'tool', toolType: 'axe', tier: 4, power: 42, speedMult: 2.35, sortGroup: 2, maxStack: 1, durability: 340, maxDurability: 340, color: '#c9d3de', info: 'Abat rapidement tous les arbres et grands arbres.' },
   iron_pick: { id: 'iron_pick', name: 'Pioche en Fer', type: 'tool', toolType: 'pick', tier: 4, power: 42, speedMult: 2.35, sortGroup: 2, maxStack: 1, durability: 340, maxDurability: 340, color: '#c9d3de', info: 'Mine rapidement la pierre, le charbon et le minerai de fer.' },
@@ -438,6 +438,14 @@ export const CODEX_ENTITIES = [
     lore: "Bloc rocheux sombre traverse de veines noires et luisantes, niche principalement dans les secteurs rocailleux. Plus dur qu un rocher ordinaire, il requiert une pioche pour etre exploite et libere a la fois du charbon combustible et un peu de pierre brute."
   },
   {
+    id: "entity_iron_ore_rock",
+    tab: "nature",
+    name: "Filon de Fer",
+    sprite: "entity_iron_ore_rock",
+    stats: "110 PV",
+    lore: "Roche sombre traversee de veines brun-rouille et ocre-orange riches en oxyde de fer naturel. Rare en surface mais abondant dans les mines, il exige une pioche pour en extraire le minerai de fer brut a fondre en lingots."
+  },
+  {
     id: "entity_bush",
     tab: "nature",
     name: "Buisson a Baies",
@@ -483,6 +491,7 @@ export const CODEX_BASE_INFO = {
   eye_sword: "Epee surpuissante forgee au Combineur. Clic droit : teleportation aleatoire toutes les 30 secondes.",
   entity_chicken: "Oiseau vif vivant en groupe qui picore le sol et fuit 10% plus vite que vous.",
   entity_eyeman: "Gardien teleporteur des mines profondes. Sa defaite libere les Eyemen dans l Overworld.",
+  entity_iron_ore_rock: "Filon de minerai de fer brut couleur rouille/ocre. Se mine a la pioche pour obtenir du Minerai de Fer a fondre en lingots.",
   wood: "Rondins de bois brut issus des arbres communs de l archipel. C est le materiau fondateur de toute survie : il sert a tailler les premiers manches d outils, a batir vos murs et toits de depart, ainsi qu a alimenter vos foyers et feux de camp.",
   birch_wood: "Bois pale au grain fin et regulier, recolte exclusivement sur les bouleaux et les Grands Bouleaux. Plus elastique et resistant aux fissures que le bois ordinaire, il est prise pour l artisanat de haute durabilite.",
   stone: "Blocs de granit gris extraits des rochers a l aide d une pioche. Bien plus solide et lourd que le bois, ce materiau constitue le passage oblige vers des outils performants, des fours resistants a la chaleur et des fortifications durables.",

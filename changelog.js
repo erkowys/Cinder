@@ -1,6 +1,14 @@
 // ==================== HISTORIQUE DES MISES A JOUR (EXTERNALISE DE index.html) ====================
 export const CHANGELOG = [
   {
+    versionHtml: 'v0.13.7 &mdash; Entree de Mine Arche Rocheuse [E] &amp; Refonte Complete du Fer',
+    itemsHtml: [
+      "Entree de mine refaite : vrai massif rocheux en arche facon ARK avec poutres en bois, gravats, lanterne et lueur cyan pour les mines profondes. Interaction manuelle avec la touche [E] pour entrer et sortir.",
+      "Refonte complete du Fer : minerai brut (rocher + item) en vraies couleurs brun-rouille / ocre-orange d oxyde de fer naturel, lingot 3D biseaute en acier brillant, et vrais sprites distincts pour le Casque, le Plastron et les Jambieres en fer.",
+      "Codex : ajout de la fiche et du sprite Filon de Fer (entity_iron_ore_rock)."
+    ]
+  },
+  {
     versionHtml: 'v0.13.6 &mdash; Base Plate Villa Propre, Codex 100% Debloque &amp; Menu v0.13.6',
     itemsHtml: [
       "Base Plate Villa : lac 100% propre (fini les bouleaux dans l eau), vrai biome bouleaux rempli au nord-est (15, -10), entree de mine profonde juste a cote du cabanon (-10, -12), et tous les animaux passifs reunis (poulets, cochons, vaches, moutons) a cote de la villa.",

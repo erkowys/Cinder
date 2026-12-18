@@ -545,30 +545,118 @@ export function renderWorldGroundAndObjects(ctx, rCtx) {
       const ey = world.exitPos.gy * TILE_SIZE + 24;
       ctx.save();
       ctx.translate(ex, ey);
-      ctx.fillStyle = '#1e293b'; ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 3;
+      const exGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, 28);
+      exGlow.addColorStop(0, 'rgba(255, 226, 150, 0.35)');
+      exGlow.addColorStop(1, 'rgba(255, 226, 150, 0)');
+      ctx.fillStyle = exGlow;
+      ctx.beginPath(); ctx.arc(0, 0, 28, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#1e293b'; ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 2.8;
       ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#ffd27a';
-      ctx.fillRect(-6, -10, 3, 20); ctx.fillRect(3, -10, 3, 20);
-      for (const ry of [-6, 0, 6]) ctx.fillRect(-5, ry, 10, 2.2);
+      ctx.fillStyle = '#c88b4b';
+      ctx.fillRect(-7, -11, 3.2, 22); ctx.fillRect(3.8, -11, 3.2, 22);
+      for (const ry of [-7, -2, 3, 8]) ctx.fillRect(-6, ry, 12, 2.2);
+      if (player && Math.hypot(player.x - ex, player.y - ey) <= 68) {
+        ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(10, 14, 22, 0.85)';
+        ctx.fillRect(-64, -38, 128, 18);
+        ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 1.2;
+        ctx.strokeRect(-64, -38, 128, 18);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText('[E] Sortir de la mine', 0, -25);
+      }
       ctx.restore();
     }
   }
 
-  // Entrees de mines
+  // Entrees de mines monumentales (arche rocheuse facon ARK + poutres + invite [E])
   if (Array.isArray(world.mineEntrances)) {
     for (const me of world.mineEntrances) {
-      if (me.x < camera.x - halfW - 60 || me.x > camera.x + halfW + 60 || me.y < camera.y - halfH - 60 || me.y > camera.y + halfH + 60) continue;
+      if (me.x < camera.x - halfW - 90 || me.x > camera.x + halfW + 90 || me.y < camera.y - halfH - 90 || me.y > camera.y + halfH + 90) continue;
+      const isDeep = me.kind === 'deep';
       ctx.save();
       ctx.translate(me.x, me.y);
-      ctx.fillStyle = '#1b1613';
-      ctx.strokeStyle = '#6b4f35';
-      ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#090706';
-      ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#ffd27a';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.moveTo(-14, -14); ctx.lineTo(14, -14); ctx.stroke();
+
+      // Ombre portee massive au sol
+      ctx.fillStyle = 'rgba(6, 9, 14, 0.44)';
+      ctx.beginPath(); ctx.ellipse(2, 16, 40, 15, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Gravats / sol de pierre devant l'entree
+      ctx.fillStyle = '#525861'; ctx.strokeStyle = '#1e2126'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.ellipse(0, 14, 30, 11, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      for (const [rx, ry, rr] of [[-24, 18, 4.5], [22, 17, 5], [-13, 21, 3.2], [11, 22, 3.5]]) {
+        ctx.fillStyle = '#6c737d';
+        ctx.beginPath(); ctx.arc(rx, ry, rr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+
+      // Massif rocheux exterieur (arche de grotte qui sort du sol)
+      ctx.fillStyle = '#484f57'; ctx.strokeStyle = '#181b20'; ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-36, 14);
+      ctx.lineTo(-33, -10);
+      ctx.lineTo(-22, -28);
+      ctx.lineTo(-4, -35);
+      ctx.lineTo(18, -30);
+      ctx.lineTo(32, -13);
+      ctx.lineTo(36, 14);
+      ctx.lineTo(22, 16);
+      ctx.lineTo(-22, 16);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      // Facettes rocheuses eclairees en haut de l'arche
+      ctx.fillStyle = '#68717c';
+      ctx.beginPath();
+      ctx.moveTo(-26, -12); ctx.lineTo(-18, -25); ctx.lineTo(-3, -31); ctx.lineTo(14, -26); ctx.lineTo(18, -14);
+      ctx.closePath(); ctx.fill();
+
+      // Ouverture sombre profonde de la caverne
+      const cavGrad = ctx.createRadialGradient(0, 6, 3, 0, 2, 24);
+      cavGrad.addColorStop(0, isDeep ? '#072133' : '#050507');
+      cavGrad.addColorStop(0.6, '#090a0e');
+      cavGrad.addColorStop(1, '#181a20');
+      ctx.fillStyle = cavGrad;
+      ctx.beginPath();
+      ctx.moveTo(-20, 15);
+      ctx.lineTo(-19, -4);
+      ctx.quadraticCurveTo(0, -24, 19, -4);
+      ctx.lineTo(20, 15);
+      ctx.closePath();
+      ctx.fill();
+
+      // Lueur cyan mystique au fond des mines profondes
+      if (isDeep) {
+        const pulse = 0.65 + Math.sin(now * 0.005) * 0.35;
+        const deepGlow = ctx.createRadialGradient(0, 2, 1, 0, 2, 16);
+        deepGlow.addColorStop(0, `rgba(56, 189, 248, ${0.42 * pulse})`);
+        deepGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = deepGlow;
+        ctx.beginPath(); ctx.arc(0, 2, 16, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Poutres de soutenement en bois a l'entree de la mine
+      ctx.fillStyle = '#7c4d25'; ctx.strokeStyle = '#2e1a0a'; ctx.lineWidth = 1.6;
+      ctx.fillRect(-23, -10, 6, 26); ctx.strokeRect(-23, -10, 6, 26);
+      ctx.fillRect(17, -10, 6, 26); ctx.strokeRect(17, -10, 6, 26);
+      ctx.fillRect(-26, -14, 52, 6); ctx.strokeRect(-26, -14, 52, 6);
+
+      // Lanterne suspendue a la poutre
+      ctx.fillStyle = isDeep ? '#38bdf8' : '#fbbf24';
+      ctx.beginPath(); ctx.arc(14, -5, 3.2, 0, Math.PI * 2); ctx.fill();
+
+      // Invite [E] quand le joueur s'approche de la mine
+      if (!isMenu && player && Math.hypot(player.x - me.x, player.y - me.y) <= 78) {
+        const label = isDeep ? '[E] Entrer : Mine Profonde' : (me.kind === 'large' ? '[E] Entrer : Grande Mine' : '[E] Entrer : Mine');
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        const tw = ctx.measureText(label).width + 16;
+        ctx.fillStyle = 'rgba(10, 14, 22, 0.88)';
+        ctx.fillRect(-tw / 2, -56, tw, 19);
+        ctx.strokeStyle = isDeep ? '#38bdf8' : '#ffd27a';
+        ctx.lineWidth = 1.3;
+        ctx.strokeRect(-tw / 2, -56, tw, 19);
+        ctx.fillStyle = isDeep ? '#bae6fd' : '#fef08a';
+        ctx.fillText(label, 0, -43);
+      }
       ctx.restore();
     }
   }
@@ -1080,10 +1168,16 @@ function drawObject(ctx, obj, now, spawnBedId, sun = { sx: 5, sy: 12, alpha: 0.2
         ctx.fillStyle = '#484f57'; ctx.fillRect(vx - 1.5, vy - 1.5, 2, 1.5); ctx.fillStyle = '#181a1c';
       }
     } else if (isIron) {
-      ctx.fillStyle = '#d8dee9'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 1;
-      for (const [vx, vy, vr] of [[-8, -4, 4.2], [6, -6, 3.8], [6, 5, 4.6], [-4, 6, 3.6]]) {
+      // Veines de minerai de fer brut (vrai brun-rouille / ocre-orange d'oxyde de fer + eclats metalliques)
+      for (const [vx, vy, vr] of [[-8, -4, 4.6], [6, -6, 4.2], [7, 5, 4.8], [-4, 6, 4.0], [0, -1, 3.4]]) {
+        ctx.fillStyle = '#8c3f1d';
+        ctx.strokeStyle = '#3d1909';
+        ctx.lineWidth = 1.1;
         ctx.beginPath(); ctx.arc(vx, vy, vr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#f8fafc'; ctx.fillRect(vx - 1.5, vy - 1.5, 2, 1.5); ctx.fillStyle = '#d8dee9';
+        ctx.fillStyle = '#cf723e';
+        ctx.beginPath(); ctx.arc(vx - 1, vy - 1, vr * 0.52, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#e5e7eb';
+        ctx.fillRect(vx - 1.8, vy - 1.8, 1.8, 1.4);
       }
     } else {
       ctx.fillStyle = '#38424a'; ctx.beginPath(); ctx.ellipse(5, 6, 4.5, 2.5, -0.4, 0, Math.PI * 2); ctx.fill();

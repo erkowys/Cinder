@@ -805,18 +805,7 @@ export function createBasePlateWorld() {
     x: mineGx * TILE_SIZE + 24,
     y: mineGy * TILE_SIZE + 24
   });
-  world.objects.push({
-    id: nextObjId++,
-    type: 'mine_shaft_deep',
-    mineKind: 'deep',
-    gx: mineGx, gy: mineGy,
-    x: mineGx * TILE_SIZE + 24,
-    y: mineGy * TILE_SIZE + 24,
-    hp: 99999, maxHp: 99999,
-    radius: 20,
-    solid: true,
-    naturalStructure: true
-  });
+
 
   // Tous les animaux reunis ensemble, avec les poulets juste a cote des champs (gx 10..13, gy -2..1)
   const roster = [
